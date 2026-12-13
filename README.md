@@ -1,40 +1,35 @@
-# Lumina Photo Studio
+# Camma Photo Studio
 
-**Lumina Photo** is a 100% on-device Android photo editor and portrait retouching studio built with Kotlin and Jetpack Compose (Material 3). Every edit, skin analysis, and background bokeh effect runs locally on your phone—no images or facial metrics are ever uploaded to external servers.
+**Camma** is a 100% on-device Android photo editor, pro camera studio, and portrait retouching suite built with Kotlin and Jetpack Compose (Material 3). Every edit, skin analysis, 3D LUT color grade, and optical lens effect runs locally on your phone—no images or facial metrics are ever uploaded to external servers.
 
-**Current Version:** `v3.0.0-beta.1` (Build `24`)  
+**Current Version:** `v3.0.0-beta.4` (Build `27`)  
 **Min SDK:** Android 7.0 (API 24) · **Target / Compile SDK:** Android 16 (API 36)
 
 ---
 
 ## Features
 
-### Portrait Retouching Studio
-- **Gaussian Mask Skin Smoothing:** Feathered localized skin smoothing with a **Detail** (`0%–75%`) texture-preservation slider and 1-tap **Auto Smooth**.
-- **Precision Portrait Brushes & Restore Brush:** Teeth Whiten, Eye Pop, directional **Sculpt & Warp**, Detail Sharpen, Highlighter Glow, adjustable **S / M / L** brush presets, and an interactive **Restore** brush to paint pixels cleanly back to the original photo.
+### Camera Studio & Quick Review
+- **Hardware-Accelerated Viewfinder:** Smooth low-latency CameraX `PreviewView` with tap-to-focus AF/AE lock, pinch & preset zoom pills scoped per lens, live EV exposure slider, horizon level indicator, and aspect framing (`Full`, `4:3`, `16:9`, `1:1`).
+- **Front & Rear Capture Accuracy:** Decoupled physical sensor orientation capture, per-lens state isolation, automatic fallback when a lens is unavailable, and bounded high-MP JPEG decoding with on-device Shot-On Studio Stamps.
 
-### Background Blur & Optical Bokeh
-- **Background Blur (`Blur BG`):** Non-destructive two-pass optical bokeh under **Adjust → Effects** (plus a quick **Blur BG** shortcut in **Retouch**).
-- **Interactive Tap-to-Focus:** Tap anywhere on the photo to move the sharp focus zone, adjust **Focus Size (`15%–70%`)**, and toggle **Protect Subject** to keep detected portrait subjects crisp.
+### Creative Film Looks, 3D LUTs & Optical Lens Effects
+- **Analog Film Stocks & 3D LUTs:** Curated presets including CineStill 800T, Velvia 50, HP5 400, and Kodak Gold alongside calibrated 3D `.cube` LUTs (`CinePrint 2383`, `Nordic Mist`, `Sunlit Gold`) synced across Camera, Editor, and Batch Export.
+- **Optical Film Halation & Anamorphic Streak:** On-device 35mm red-amber Film Halation, horizontal Anamorphic Lens Streak flares, and 1-tap Lens Mood quick chips inside **Adjust → Effects**.
 
-### Color Grading, Tone & Filters
-- **20+ Filters & Live CameraX Viewfinder:** Preview film, portrait, monochrome, and cinematic looks live in the camera before capturing.
-- **Adjustments & 1-Tap Auto Enhance:** Exposure, Contrast, Highlights, Shadows, Whites, Blacks, Warmth, Tint, Saturation, Vibrance, Clarity, Sharpness, Soft Glow, Vignette, Film Grain, and Film Fade.
-- **Tone Curves & HSL:** Interactive RGB / Red / Green / Blue curve editor with live histogram underlay, plus 8-channel selective HSL (`Red` through `Magenta`).
-
-### Studio Workspace & Export
-- **Precision Canvas Zoom (`1.0x–6.0x`):** Quick `+` / `-` / `1.0x` pill controls, double-tap focal zoom, and two-finger pinch/pan right inside Retouch mode.
-- **Interactive Crop & Studio Frames:** Draggable canvas crop handles, locked aspect ratios (`1:1`, `3:4`, `4:5`, `2:3`, `16:9`, `9:16`), Rule-of-Thirds overlay, and Classic White, Polaroid, Cinema, and Obsidian frames.
-- **Compare & Histograms:** Split Before/After slider, Hold-to-Compare original preview, and live RGB + Luminance Histogram HUD.
-- **Export & Bilingual UI:** Full-resolution JPEG/PNG export to `Pictures/Lumina`, share sheet integration, Undo/Redo history, and full **English** + **Khmer (`ភាសាខ្មែរ`)** localization.
+### Portrait Retouching & Darkroom Editor
+- **Gaussian Mask Skin Smoothing & Sculpt:** Localized skin smoothing with detail preservation, Teeth Whiten, Eye Pop, directional **Sculpt & Warp**, Detail Sharpen, Highlighter Glow, and an interactive **Restore** brush.
+- **Background Blur & Motion Blur:** Two-pass optical bokeh and directional Motion Blur with subject focus protection.
+- **Smart Enhance, Tone Curves & HSL:** Faster 4K quality engine, intensity-adjustable on-device Smart Enhance scenes, cubic spline RGB Curves with live histogram, 3-way Color Grading wheels, and 8-channel selective HSL.
+- **Projects Library, Batch Export & Bilingual UI:** Room-persisted edit recipes, batch export with custom watermarks via the Android Photo Picker to `Pictures/Camma`, and full **English** + **Khmer (`ភាសាខ្មែរ`)** localization.
 
 ---
 
 ## Tech Stack
 
-- **Language & UI:** Kotlin 2.2, Jetpack Compose, Material Design 3
+- **Language & UI:** Kotlin, Jetpack Compose, Material Design 3
 - **Camera:** AndroidX CameraX (`camera-core`, `camera2`, `lifecycle`, `view`)
-- **Image Processing:** Native Android `Bitmap` / `ColorMatrix` / custom multi-pass DSP (`BitmapProcessor`)
+- **Storage & Image Processing:** Room Database, DataStore, Native Android `Bitmap` / `ColorMatrix` / custom multi-pass DSP
 - **Networking & Updates:** OkHttp + Moshi (`AppUpdateChecker`)
 - **Testing:** JUnit 4 & Robolectric
 
@@ -61,7 +56,7 @@ The generated APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## GitHub Actions APK Releases & In-App Updates
 
-This repository includes an automated release workflow (`.github/workflows/release-apk.yml`) triggered by pushing changes to `version.json` / `app/build.gradle.kts`, pushing a `v*` tag (e.g. `v3.0.0-beta.1`), or manually from **Actions → Release Lumina Photo APK → Run workflow**.
+This repository includes an automated release workflow (`.github/workflows/release-apk.yml`) triggered by pushing changes to `version.json` / `app/build.gradle.kts`, pushing a `v*` tag (e.g. `v3.0.0-beta.4`), or manually from **Actions → Release Camma APK → Run workflow**.
 
 ### 1. Consistent Signing Key (for In-Place APK Updates)
 To allow users to install new APK releases directly over older versions without uninstalling:
@@ -70,11 +65,11 @@ To allow users to install new APK releases directly over older versions without 
 3. Create a secret named **`DEBUG_KEYSTORE_BASE64`** and paste the base64 string.
 
 ### 2. Customizing Release Name / Tag
-When running **Release Lumina Photo APK** manually via **Run workflow**, you can set:
-- **`tag`:** Release tag (e.g. `v3.0.0-beta.1` or `v3.0.0-beta.2`)
-- **`apk_name`:** Optional APK asset filename (default `LuminaPhoto.apk`)
+When running **Release Camma APK** manually via **Run workflow**, you can set:
+- **`tag`:** Release tag (e.g. `v3.0.0-beta.4`)
+- **`apk_name`:** Optional APK asset filename (default `Camma.apk`)
 - **`release_title`:** Optional GitHub Release title
 
 ### 3. Built-In In-App Update Checker
-In the app, open **Settings → Check for Updates** (or tap the **Check for Updates** button on the Home screen). The official release feed (`https://github.com/jobicam/Lumina-photo-studio`) is locked into the app—custom and external update links are disabled in Beta 1.
+In the app, open **Settings → Check for Updates** (or tap the **Check for Updates** button on the Home screen). The official release feed (`https://github.com/jobicam/Camma-photo-studio`) is preconfigured, with custom update feed links supported.
 *(Requires the repository to be Public with at least one published Release.)*

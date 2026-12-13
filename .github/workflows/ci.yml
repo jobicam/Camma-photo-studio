@@ -129,5 +129,5 @@ jobs:
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v6
         with:
-          name: LuminaPhoto-ci-apk
+          name: Camma-ci-apk
           path: app/build/outputs/apk/debug/app-debug.apk
