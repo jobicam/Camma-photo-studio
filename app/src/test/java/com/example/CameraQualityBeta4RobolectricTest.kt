@@ -550,4 +550,92 @@ class CameraQualityBeta4RobolectricTest {
         assertEquals("3.0.0-beta.4", BuildConfig.VERSION_NAME)
         assertEquals(27, BuildConfig.VERSION_CODE)
     }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun fullModeViewfinderCrop_matchesVisibleScreenAspectInPortraitAndLandscape() {
+        val portraitSensor = Bitmap.createBitmap(300, 400, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(Color.rgb(20, 90, 150))
+        }
+        // Portrait screen (1080x2160 -> 1:2 ratio), portrait capture -> crops width to 200x400
+        val fullPortrait = CameraStudioUtils.transformCapturedBitmap(
+            source = portraitSensor,
+            rotationDegrees = 0,
+            mirrorHorizontal = false,
+            aspectRatio = CameraAspectRatio.FULL,
+            maxDimension = 2048,
+            viewfinderWidth = 1080,
+            viewfinderHeight = 2160
+        )
+        assertEquals(200, fullPortrait.width)
+        assertEquals(400, fullPortrait.height)
+
+        // Same portrait-locked viewfinder (1080x2160) rotated physically 90deg to landscape capture -> 400x200
+        val fullRotatedLandscape = CameraStudioUtils.transformCapturedBitmap(
+            source = portraitSensor,
+            rotationDegrees = 90,
+            mirrorHorizontal = false,
+            aspectRatio = CameraAspectRatio.FULL,
+            maxDimension = 2048,
+            viewfinderWidth = 1080,
+            viewfinderHeight = 2160
+        )
+        assertEquals(400, fullRotatedLandscape.width)
+        assertEquals(200, fullRotatedLandscape.height)
+    }
+
+    @Test
+    fun focusReticleInlineEv_andQuickReviewBadge_updateExposureAndRenderModeTag() {
+        var evIndex = 0
+        val sampleBmp = Bitmap.createBitmap(240, 180, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(Color.rgb(55, 85, 115))
+        }
+        composeTestRule.setContent {
+            CammaTheme {
+                var currentEv by remember { mutableStateOf(0) }
+                var showReview by remember { mutableStateOf(false) }
+                Box(modifier = Modifier.fillMaxSize()) {
+                    FocusReticleOverlay(
+                        focusPoint = CameraFocusPoint(
+                            x = 180f,
+                            y = 320f,
+                            locked = true,
+                            isAeAfLocked = false,
+                            timestampMs = 5L
+                        ),
+                        lang = AppLanguage.ENGLISH,
+                        exposureSupported = true,
+                        exposureIndex = currentEv,
+                        exposureMin = -6,
+                        exposureMax = 6,
+                        exposureStep = 0.5f,
+                        onAdjustExposure = { next ->
+                            currentEv = next
+                            evIndex = next
+                        },
+                        onToggleAeAfLock = { showReview = true }
+                    )
+                    if (showReview) {
+                        CameraQuickReviewOverlay(
+                            bitmap = sampleBmp,
+                            colorFilter = null,
+                            aspectRatio = CameraAspectRatio.RATIO_4_3,
+                            captureMode = CameraCaptureMode.HDR_STUDIO,
+                            lang = AppLanguage.ENGLISH,
+                            onRetake = {},
+                            onUsePhoto = {}
+                        )
+                    }
+                }
+            }
+        }
+
+        composeTestRule.onNodeWithTag("camera_reticle_ev_bar").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("camera_reticle_ev_plus").performClick()
+        assertEquals(2, evIndex)
+        composeTestRule.onNodeWithTag("camera_reticle_ev_minus").performClick()
+        assertEquals(0, evIndex)
+        composeTestRule.onNodeWithTag("camera_af_ae_lock_pill").performClick()
+        composeTestRule.onNodeWithTag("camera_quick_review").assertIsDisplayed()
+    }
 }

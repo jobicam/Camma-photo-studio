@@ -282,6 +282,8 @@ object AppStrings {
     }
     fun cameraAfAeLocked(lang: AppLanguage) = if (isKhmer(lang)) "ចាក់សោ AF/AE" else "AF/AE LOCK"
     fun cameraAfAeLockHint(lang: AppLanguage) = if (isKhmer(lang)) "ចុចជាប់ដើម្បីចាក់សោ" else "Hold to lock"
+    fun cameraExposureDecrease(lang: AppLanguage) = if (isKhmer(lang)) "បន្ថយពន្លឺ EV" else "Decrease exposure"
+    fun cameraExposureIncrease(lang: AppLanguage) = if (isKhmer(lang)) "បង្កើនពន្លឺ EV" else "Increase exposure"
     fun cameraEnhancingPhoto(lang: AppLanguage) = if (isKhmer(lang)) "កំពុងបង្កើនភាពច្បាស់រូបភាព..." else "Enhancing photo quality..."
     fun cameraReviewSavePhoto(lang: AppLanguage) = if (isKhmer(lang)) "រក្សាទុក" else "Save"
     fun cameraReviewZoomHint(lang: AppLanguage) = if (isKhmer(lang)) "ចុចពីរដង ឬពង្រីកដើម្បីពិនិត្យ" else "Pinch or double-tap to inspect"

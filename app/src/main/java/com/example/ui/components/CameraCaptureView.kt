@@ -1,7 +1,9 @@
 package com.example.ui.components
 
 import android.Manifest
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
@@ -13,11 +15,14 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.hardware.camera2.CaptureRequest
 import android.hardware.display.DisplayManager
+import android.media.AudioManager
+import android.media.MediaActionSound
 import android.net.Uri
 import android.provider.Settings
 import android.view.OrientationEventListener
 import android.view.Surface
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -179,17 +184,26 @@ import com.example.ui.theme.StudioCard
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.util.AppStrings
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
 
 private data class PendingCameraShot(
     val bitmap: Bitmap,
     val preset: FilterPreset,
     val intensity: Float,
-    val stamp: StudioStampState
+    val stamp: StudioStampState,
+    val captureMode: CameraCaptureMode = CameraCaptureMode.MAX_QUALITY
 )
 
 private val StudioStampSaver = listSaver<StudioStampState, Any?>(
@@ -266,7 +280,8 @@ private fun buildProImageCaptureUseCase(
     captureMode: CameraCaptureMode,
     aspectRatio: CameraAspectRatio,
     whiteBalance: CameraWhiteBalance,
-    allowZsl: Boolean = true
+    allowZsl: Boolean = true,
+    allowExtendedCamera2: Boolean = true
 ): ImageCapture {
     val aspectStrategy = if (aspectRatio == CameraAspectRatio.RATIO_16_9) {
         AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY
@@ -297,13 +312,32 @@ private fun buildProImageCaptureUseCase(
     runCatching {
         val extender = Camera2Interop.Extender(builder)
             .setCaptureRequestOption(CaptureRequest.CONTROL_AWB_MODE, whiteBalance.awbMetadataMode)
-        if (captureMode != CameraCaptureMode.FAST_ZSL) {
+        if (allowExtendedCamera2 && captureMode != CameraCaptureMode.FAST_ZSL) {
             extender
                 .setCaptureRequestOption(CaptureRequest.EDGE_MODE, CaptureRequest.EDGE_MODE_HIGH_QUALITY)
                 .setCaptureRequestOption(
                     CaptureRequest.NOISE_REDUCTION_MODE,
                     CaptureRequest.NOISE_REDUCTION_MODE_HIGH_QUALITY
                 )
+                .setCaptureRequestOption(
+                    CaptureRequest.COLOR_CORRECTION_ABERRATION_MODE,
+                    CaptureRequest.COLOR_CORRECTION_ABERRATION_MODE_HIGH_QUALITY
+                )
+                .setCaptureRequestOption(
+                    CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE,
+                    CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE_ON
+                )
+            if (captureMode == CameraCaptureMode.HDR_STUDIO) {
+                extender
+                    .setCaptureRequestOption(
+                        CaptureRequest.CONTROL_MODE,
+                        CaptureRequest.CONTROL_MODE_USE_SCENE_MODE
+                    )
+                    .setCaptureRequestOption(
+                        CaptureRequest.CONTROL_SCENE_MODE,
+                        CaptureRequest.CONTROL_SCENE_MODE_HDR
+                    )
+            }
         }
     }
     return builder.build()
@@ -642,6 +676,53 @@ fun CameraCaptureView(
         }
     }
 
+    // Temporarily boost window brightness for effective front-camera fill flash and always restore
+    val hostWindow = remember(context) { context.findActivity()?.window }
+    val savedScreenBrightness = remember(hostWindow) {
+        hostWindow?.attributes?.screenBrightness ?: WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+    }
+    LaunchedEffect(showFrontScreenFlash, hostWindow) {
+        val window = hostWindow ?: return@LaunchedEffect
+        runCatching {
+            val lp = window.attributes
+            lp.screenBrightness = if (showFrontScreenFlash) {
+                WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_FULL
+            } else {
+                savedScreenBrightness
+            }
+            window.attributes = lp
+        }
+    }
+    DisposableEffect(hostWindow) {
+        onDispose {
+            val window = hostWindow ?: return@onDispose
+            runCatching {
+                val lp = window.attributes
+                lp.screenBrightness = savedScreenBrightness
+                window.attributes = lp
+            }
+        }
+    }
+
+    // Preload native camera shutter sound cleanly and release on dispose
+    val shutterSound = remember { runCatching { MediaActionSound() }.getOrNull() }
+    var shutterSoundReady by remember { mutableStateOf(false) }
+    LaunchedEffect(shutterSound) {
+        val sound = shutterSound ?: return@LaunchedEffect
+        val loaded = withContext(Dispatchers.Default) {
+            runCatching {
+                sound.load(MediaActionSound.SHUTTER_CLICK)
+                true
+            }.getOrDefault(false)
+        }
+        shutterSoundReady = loaded
+    }
+    DisposableEffect(shutterSound) {
+        onDispose {
+            runCatching { shutterSound?.release() }
+        }
+    }
+
     val captureExecutor = remember { Executors.newSingleThreadExecutor() }
     DisposableEffect(captureExecutor) {
         onDispose {
@@ -930,7 +1011,8 @@ fun CameraCaptureView(
                     captureMode = captureMode,
                     aspectRatio = effectiveStreamAspect,
                     whiteBalance = whiteBalance,
-                    allowZsl = true
+                    allowZsl = true,
+                    allowExtendedCamera2 = true
                 )
 
                 val camera = try {
@@ -942,7 +1024,7 @@ fun CameraCaptureView(
                         boundCapture
                     )
                 } catch (_: Exception) {
-                    // Fallback: retry without preview stabilization & ZSL if unsupported by sensor/device
+                    // Fallback: retry without preview stabilization, ZSL & extended Camera2 scene/OIS metadata
                     boundPreview = buildProPreviewUseCase(
                         initialRotation = initialRotation,
                         aspectRatio = effectiveStreamAspect,
@@ -956,7 +1038,8 @@ fun CameraCaptureView(
                         captureMode = captureMode,
                         aspectRatio = effectiveStreamAspect,
                         whiteBalance = whiteBalance,
-                        allowZsl = false
+                        allowZsl = false,
+                        allowExtendedCamera2 = false
                     )
                     cameraProvider.unbindAll()
                     cameraProvider.bindToLifecycle(
@@ -1027,6 +1110,7 @@ fun CameraCaptureView(
             val appliedPreset = selectedPreset
             val appliedIntensity = filterIntensity
             val appliedAspect = aspectRatio
+            val appliedViewfinderSize = viewfinderSize
             val appliedStamp = cameraStamp
             val appliedCaptureMode = captureMode
             val appliedEnhanceLevel = enhanceLevel
@@ -1047,14 +1131,29 @@ fun CameraCaptureView(
                             return@launch
                         }
                     }
-                    // Visual shutter blink runs concurrently without blocking hardware capture
-                    showShutterBlink = true
 
                     val mainExec = ContextCompat.getMainExecutor(context)
                     capture.takePicture(
                         captureExecutor,
                         object : ImageCapture.OnImageCapturedCallback() {
+                            override fun onCaptureStarted() {
+                                mainExec.execute {
+                                    if (!isViewActive || captureSessionToken != requestToken) return@execute
+                                    showShutterBlink = true
+                                    if (shutterSoundReady) {
+                                        val audioMgr = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+                                        if (audioMgr?.ringerMode == AudioManager.RINGER_MODE_NORMAL) {
+                                            runCatching { shutterSound?.play(MediaActionSound.SHUTTER_CLICK) }
+                                        }
+                                    }
+                                }
+                            }
+
                             override fun onCaptureSuccess(imageProxy: ImageProxy) {
+                                // End front screen fill-flash immediately once exposure completes
+                                if (needScreenFillFlash) {
+                                    mainExec.execute { showFrontScreenFlash = false }
+                                }
                                 var decodedBitmap: Bitmap? = null
                                 var boundedBitmap: Bitmap? = null
                                 var finalBitmap: Bitmap? = null
@@ -1100,13 +1199,15 @@ fun CameraCaptureView(
                                         return
                                     }
 
-                                    // Single-pass orientation, selfie mirror, aspect crop & resolution bound transform
+                                    // Single-pass orientation, selfie mirror, Full/ratio WYSIWYG crop & resolution bound transform
                                     boundedBitmap = CameraStudioUtils.transformCapturedBitmap(
                                         source = rawBitmap,
                                         rotationDegrees = rotationDegrees,
                                         mirrorHorizontal = shouldMirrorSelfie,
                                         aspectRatio = appliedAspect,
-                                        maxDimension = appliedResolutionTier.maxDimension
+                                        maxDimension = appliedResolutionTier.maxDimension,
+                                        viewfinderWidth = appliedViewfinderSize.width,
+                                        viewfinderHeight = appliedViewfinderSize.height
                                     )
                                     if (boundedBitmap !== rawBitmap && !rawBitmap.isRecycled) {
                                         rawBitmap.recycle()
@@ -1168,7 +1269,8 @@ fun CameraCaptureView(
                                                 bitmap = outputBitmap,
                                                 preset = appliedPreset,
                                                 intensity = appliedIntensity,
-                                                stamp = appliedStamp
+                                                stamp = appliedStamp,
+                                                captureMode = appliedCaptureMode
                                             )
                                             if (old != null && old !== outputBitmap && !old.isRecycled && !isSavingReviewPhoto) {
                                                 old.recycle()
@@ -1387,10 +1489,19 @@ fun CameraCaptureView(
             // Live WYSIWYG Shot-On Stamp Overlay
             CameraShotOnStampOverlay(stamp = cameraStamp, aspectRatio = aspectRatio)
 
-            // Animated Tap-to-Focus & AF/AE Lock Reticle
+            // Animated Tap-to-Focus, AF/AE Lock & Inline EV Reticle
             FocusReticleOverlay(
                 focusPoint = focusPoint,
                 lang = lang,
+                exposureSupported = exposureSupported,
+                exposureIndex = exposureIndex,
+                exposureMin = exposureMin,
+                exposureMax = exposureMax,
+                exposureStep = exposureStep,
+                onAdjustExposure = { nextEv ->
+                    applyExposureIndex(nextEv)
+                    focusPoint = focusPoint?.copy(timestampMs = System.currentTimeMillis())
+                },
                 onToggleAeAfLock = {
                     val current = focusPoint ?: return@FocusReticleOverlay
                     val cam = currentBoundCamera
@@ -2090,6 +2201,7 @@ fun CameraCaptureView(
                 stamp = reviewShot.stamp,
                 lang = lang,
                 isSavingPhoto = isSavingReviewPhoto,
+                captureMode = reviewShot.captureMode,
                 onRetake = {
                     if (!isSavingReviewPhoto) {
                         val bmp = reviewShot.bitmap

@@ -206,6 +206,29 @@ object CameraStudioUtils {
     }
 
     /**
+     * Resolves the crop width-to-height ratio for [aspectRatio]. For [CameraAspectRatio.FULL],
+     * aligns to the visible edge-to-edge [viewfinderWidth] x [viewfinderHeight] orientation
+     * whenever known so what fills the viewfinder matches the captured frame.
+     */
+    fun resolveCaptureAspectRatio(
+        aspectRatio: CameraAspectRatio,
+        orientedWidth: Int,
+        orientedHeight: Int,
+        viewfinderWidth: Int = 0,
+        viewfinderHeight: Int = 0
+    ): Float? {
+        if (aspectRatio != CameraAspectRatio.FULL) {
+            return aspectRatio.targetWidthToHeight(orientedWidth, orientedHeight)
+        }
+        if (viewfinderWidth <= 1 || viewfinderHeight <= 1) return null
+        val shortSide = minOf(viewfinderWidth, viewfinderHeight).toFloat()
+        val longSide = maxOf(viewfinderWidth, viewfinderHeight).toFloat()
+        val isLandscapeCapture = orientedWidth > orientedHeight
+        val rawRatio = if (isLandscapeCapture) longSide / shortSide else shortSide / longSide
+        return rawRatio.coerceIn(0.35f, 2.85f)
+    }
+
+    /**
      * Combines orientation rotation, horizontal selfie mirroring, centered aspect-ratio cropping,
      * and bounded resolution downscaling into a single output bitmap allocation to minimize
      * capture latency and peak memory pressure on high-megapixel sensors.
@@ -215,7 +238,9 @@ object CameraStudioUtils {
         rotationDegrees: Int,
         mirrorHorizontal: Boolean,
         aspectRatio: CameraAspectRatio,
-        maxDimension: Int
+        maxDimension: Int,
+        viewfinderWidth: Int = 0,
+        viewfinderHeight: Int = 0
     ): Bitmap {
         if (source.isRecycled || source.width <= 1 || source.height <= 1) return source
 
@@ -224,7 +249,13 @@ object CameraStudioUtils {
         val orientedW = if (swapAxes) source.height else source.width
         val orientedH = if (swapAxes) source.width else source.height
 
-        val targetRatio = aspectRatio.targetWidthToHeight(orientedW, orientedH)
+        val targetRatio = resolveCaptureAspectRatio(
+            aspectRatio = aspectRatio,
+            orientedWidth = orientedW,
+            orientedHeight = orientedH,
+            viewfinderWidth = viewfinderWidth,
+            viewfinderHeight = viewfinderHeight
+        )
         val cropW: Int
         val cropH: Int
         if (targetRatio == null) {

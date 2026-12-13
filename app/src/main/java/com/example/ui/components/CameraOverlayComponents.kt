@@ -56,6 +56,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CalendarToday
@@ -70,6 +71,7 @@ import androidx.compose.material.icons.filled.Hd
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.Visibility
@@ -410,7 +412,13 @@ fun FocusReticleOverlay(
     focusPoint: CameraFocusPoint?,
     modifier: Modifier = Modifier,
     lang: AppLanguage = AppLanguage.ENGLISH,
-    onToggleAeAfLock: (() -> Unit)? = null
+    onToggleAeAfLock: (() -> Unit)? = null,
+    exposureSupported: Boolean = false,
+    exposureIndex: Int = 0,
+    exposureMin: Int = 0,
+    exposureMax: Int = 0,
+    exposureStep: Float = 0.33f,
+    onAdjustExposure: ((Int) -> Unit)? = null
 ) {
     if (focusPoint == null) return
 
@@ -528,6 +536,70 @@ fun FocusReticleOverlay(
                         maxLines = 1,
                         softWrap = false
                     )
+                }
+            }
+            if (exposureSupported && exposureMax > exposureMin && onAdjustExposure != null) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color.Black.copy(alpha = 0.72f))
+                        .border(
+                            width = 1.dp,
+                            color = if (exposureIndex != 0) AccentAmber.copy(alpha = 0.75f) else Color.White.copy(alpha = 0.22f),
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                        .padding(horizontal = 4.dp, vertical = 2.dp)
+                        .testTag("camera_reticle_ev_bar"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    val evStepJump = (1f / exposureStep.coerceAtLeast(0.15f)).roundToInt().coerceAtLeast(1)
+                    val canDecrease = exposureIndex > exposureMin
+                    val canIncrease = exposureIndex < exposureMax
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .clickable(enabled = canDecrease) {
+                                onAdjustExposure((exposureIndex - evStepJump).coerceIn(exposureMin, exposureMax))
+                            }
+                            .testTag("camera_reticle_ev_minus"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Remove,
+                            contentDescription = AppStrings.cameraExposureDecrease(lang),
+                            tint = if (canDecrease) Color.White else Color.White.copy(alpha = 0.30f),
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                    Text(
+                        text = CameraStudioUtils.formatExposureEv(exposureIndex, exposureStep),
+                        color = if (exposureIndex != 0) AccentAmber else TextPrimary,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.testTag("camera_reticle_ev_value")
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .clickable(enabled = canIncrease) {
+                                onAdjustExposure((exposureIndex + evStepJump).coerceIn(exposureMin, exposureMax))
+                            }
+                            .testTag("camera_reticle_ev_plus"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = AppStrings.cameraExposureIncrease(lang),
+                            tint = if (canIncrease) Color.White else Color.White.copy(alpha = 0.30f),
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
                 }
             }
         }
@@ -1587,7 +1659,8 @@ fun CameraQuickReviewOverlay(
     onUsePhoto: () -> Unit,
     modifier: Modifier = Modifier,
     onSavePhoto: (() -> Unit)? = null,
-    isSavingPhoto: Boolean = false
+    isSavingPhoto: Boolean = false,
+    captureMode: CameraCaptureMode? = null
 ) {
     var reviewZoom by remember(bitmap) { mutableFloatStateOf(1f) }
     var reviewOffsetX by remember(bitmap) { mutableFloatStateOf(0f) }
@@ -1618,8 +1691,9 @@ fun CameraQuickReviewOverlay(
             .testTag("camera_quick_review")
     ) {
         val isLandscape = maxWidth > maxHeight
+        val modePrefix = if (captureMode != null) "${captureMode.shortBadge} • " else ""
         val stampNote = if (stamp.hasVisibleEffect) " • ${stamp.style.label}" else ""
-        val badgeText = "${AppStrings.cameraRatioLabel(aspectRatio, lang)} • ${bitmap.width}×${bitmap.height}$stampNote"
+        val badgeText = "$modePrefix${AppStrings.cameraRatioLabel(aspectRatio, lang)} • ${bitmap.width}×${bitmap.height}$stampNote"
 
         val inspectGestureModifier = Modifier
             .pointerInput(bitmap) {
