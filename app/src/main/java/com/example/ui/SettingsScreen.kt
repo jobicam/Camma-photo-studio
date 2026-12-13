@@ -1415,22 +1415,78 @@ fun SettingsScreen(
                                     compareSemVer = AppUpdateChecker::compareSemanticVersions
                                 )
                             }
-                            upcomingMilestones.forEach { milestone ->
-                                val daysLeft = remember(milestone.id) { BetaReleaseSchedule.daysUntil(milestone) }
-                                val schedColor = when {
-                                    daysLeft <= 0L -> SuccessGreen
-                                    milestone.id == "beta4" -> AccentPurple
-                                    milestone.id == "beta3" -> AccentCyan
-                                    else -> AccentAmber
+                            if (upcomingMilestones.isNotEmpty()) {
+                                upcomingMilestones.forEach { milestone ->
+                                    val daysLeft = remember(milestone.id) { BetaReleaseSchedule.daysUntil(milestone) }
+                                    val schedColor = when {
+                                        daysLeft <= 0L -> SuccessGreen
+                                        milestone.id == "beta4" -> AccentPurple
+                                        milestone.id == "beta3" -> AccentCyan
+                                        else -> AccentAmber
+                                    }
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .bounceClickable(pressedScale = 0.98f) {
+                                                viewModel.checkForUpdates(openDialog = true)
+                                            }
+                                            .padding(14.dp)
+                                            .testTag("settings_${milestone.id}_schedule_row"),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            SettingsIconBadge(icon = Icons.Default.Schedule, tint = schedColor)
+                                            Spacer(modifier = Modifier.width(12.dp))
+                                            Column {
+                                                Text(
+                                                    text = AppStrings.betaMilestoneTitle(milestone, lang),
+                                                    fontSize = 14.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = TextPrimary
+                                                )
+                                                Text(
+                                                    text = AppStrings.betaMilestoneDateLabel(milestone, lang),
+                                                    fontSize = 11.sp,
+                                                    color = TextSecondary
+                                                )
+                                            }
+                                        }
+
+                                        Spacer(modifier = Modifier.width(8.dp))
+
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(schedColor.copy(alpha = 0.16f))
+                                                .border(1.dp, schedColor.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                                        ) {
+                                            Text(
+                                                text = AppStrings.beta2CountdownBadge(daysLeft, lang),
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = schedColor,
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                        }
+                                    }
+
+                                    SettingsHairlineDivider()
                                 }
+                            } else if (BuildConfig.VERSION_NAME.contains("beta.4", ignoreCase = true)) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .bounceClickable(pressedScale = 0.98f) {
-                                            viewModel.checkForUpdates(openDialog = true)
+                                            showWhatsNew = true
                                         }
                                         .padding(14.dp)
-                                        .testTag("settings_${milestone.id}_schedule_row"),
+                                        .testTag("settings_beta4_active_row"),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -1438,17 +1494,17 @@ fun SettingsScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                         modifier = Modifier.weight(1f)
                                     ) {
-                                        SettingsIconBadge(icon = Icons.Default.Schedule, tint = schedColor)
+                                        SettingsIconBadge(icon = Icons.Default.Verified, tint = SuccessGreen)
                                         Spacer(modifier = Modifier.width(12.dp))
                                         Column {
                                             Text(
-                                                text = AppStrings.betaMilestoneTitle(milestone, lang),
+                                                text = AppStrings.beta4ActiveTitle(lang),
                                                 fontSize = 14.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = TextPrimary
                                             )
                                             Text(
-                                                text = AppStrings.betaMilestoneDateLabel(milestone, lang),
+                                                text = AppStrings.beta4ReleaseDateLabel(lang),
                                                 fontSize = 11.sp,
                                                 color = TextSecondary
                                             )
@@ -1460,15 +1516,15 @@ fun SettingsScreen(
                                     Box(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(8.dp))
-                                            .background(schedColor.copy(alpha = 0.16f))
-                                            .border(1.dp, schedColor.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                                            .background(SuccessGreen.copy(alpha = 0.16f))
+                                            .border(1.dp, SuccessGreen.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
                                             .padding(horizontal = 10.dp, vertical = 6.dp)
                                     ) {
                                         Text(
-                                            text = AppStrings.beta2CountdownBadge(daysLeft, lang),
+                                            text = AppStrings.beta4ActiveBadge(lang),
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = schedColor,
+                                            color = SuccessGreen,
                                             maxLines = 1,
                                             softWrap = false
                                         )

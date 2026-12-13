@@ -229,8 +229,8 @@ class PhotoEditorViewModel @JvmOverloads constructor(
         const val KEY_HAS_ENTERED_EDITOR = "nav_has_entered_editor"
     }
 
-    private val prefs = application.getSharedPreferences("lumina_settings_prefs", Context.MODE_PRIVATE)
-    private val versionPrefs = application.getSharedPreferences("lumina_version_prefs", Context.MODE_PRIVATE)
+    private val prefs = application.getSharedPreferences("camma_settings_prefs", Context.MODE_PRIVATE)
+    private val versionPrefs = application.getSharedPreferences("camma_version_prefs", Context.MODE_PRIVATE)
     private val initialSettings = loadSettings()
     private val initialStampLabel = prefs.getString("stamp_saved_label", StudioStampState.DEFAULT_STAMP_LABEL)
         ?.takeIf { it.isNotBlank() } ?: StudioStampState.DEFAULT_STAMP_LABEL

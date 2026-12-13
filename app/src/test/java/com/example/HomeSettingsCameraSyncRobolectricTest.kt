@@ -27,7 +27,7 @@ import com.example.model.SettingsCategory
 import com.example.ui.HomeScreen
 import com.example.ui.SettingsScreen
 import com.example.ui.components.CameraCaptureView
-import com.example.ui.theme.LuminaTheme
+import com.example.ui.theme.CammaTheme
 import com.example.viewmodel.AppScreen
 import com.example.viewmodel.PhotoEditorViewModel
 import org.junit.Assert.assertEquals
@@ -56,7 +56,7 @@ class HomeSettingsCameraSyncRobolectricTest {
             (field.get(null) as? MutableMap<*, *>)?.clear()
         }
         val app = ApplicationProvider.getApplicationContext<Application>()
-        app.getSharedPreferences("lumina_version_prefs", Context.MODE_PRIVATE)
+        app.getSharedPreferences("camma_version_prefs", Context.MODE_PRIVATE)
             .edit()
             .putString("last_seen_version", "${BuildConfig.VERSION_NAME}+${BuildConfig.VERSION_CODE}")
             .apply()
@@ -130,7 +130,7 @@ class HomeSettingsCameraSyncRobolectricTest {
         vm.navigateTo(AppScreen.HOME)
 
         composeTestRule.setContent {
-            LuminaTheme {
+            CammaTheme {
                 HomeScreen(viewModel = vm)
             }
         }
@@ -155,7 +155,7 @@ class HomeSettingsCameraSyncRobolectricTest {
         vm.updateSettings { it.copy(appLanguage = AppLanguage.ENGLISH) }
 
         composeTestRule.setContent {
-            LuminaTheme {
+            CammaTheme {
                 HomeScreen(viewModel = vm)
             }
         }
@@ -174,7 +174,7 @@ class HomeSettingsCameraSyncRobolectricTest {
         vm.openSettings(SettingsCategory.CAMERA)
 
         composeTestRule.setContent {
-            LuminaTheme {
+            CammaTheme {
                 SettingsScreen(viewModel = vm)
             }
         }
@@ -216,7 +216,7 @@ class HomeSettingsCameraSyncRobolectricTest {
         Shadows.shadowOf(app).denyPermissions(Manifest.permission.CAMERA)
 
         composeTestRule.setContent {
-            LuminaTheme {
+            CammaTheme {
                 CameraCaptureView(
                     lang = AppLanguage.ENGLISH,
                     onPhotoCaptured = { _, _, _, _ -> },
@@ -228,7 +228,7 @@ class HomeSettingsCameraSyncRobolectricTest {
         composeTestRule.onNodeWithTag("grant_camera_permission_button").assertIsDisplayed()
         composeTestRule.onNodeWithTag("open_camera_app_settings_button").assertIsDisplayed()
         composeTestRule.onNodeWithTag("cancel_camera_button").assertIsDisplayed()
-        assertEquals("3.0.0-beta.3", BuildConfig.VERSION_NAME)
-        assertEquals(26, BuildConfig.VERSION_CODE)
+        assertEquals("3.0.0-beta.4", BuildConfig.VERSION_NAME)
+        assertEquals(27, BuildConfig.VERSION_CODE)
     }
 }

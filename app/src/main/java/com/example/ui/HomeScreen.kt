@@ -157,7 +157,7 @@ fun HomeScreen(
 
     // Automatically show What's New modal whenever the app is updated to a new version or build
     androidx.compose.runtime.LaunchedEffect(Unit) {
-        val prefs = context.getSharedPreferences("lumina_version_prefs", android.content.Context.MODE_PRIVATE)
+        val prefs = context.getSharedPreferences("camma_version_prefs", android.content.Context.MODE_PRIVATE)
         val currentVer = "${BuildConfig.VERSION_NAME}+${BuildConfig.VERSION_CODE}"
         val lastSeenVer = prefs.getString("last_seen_version", "")
         if (lastSeenVer != currentVer) {

@@ -804,6 +804,14 @@ fun UpdateCheckerModal(
                         )
                     }
                 }
+            } else if (updateStatus !is UpdateStatus.UpdateAvailable &&
+                BuildConfig.VERSION_NAME.contains("beta.4", ignoreCase = true)
+            ) {
+                Spacer(modifier = Modifier.height(12.dp))
+                ActiveBetaReleaseCard(
+                    lang = lang,
+                    onClick = if (updateStatus !is UpdateStatus.Checking) onCheckAgain else null
+                )
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -981,6 +989,84 @@ fun BetaMilestoneCard(
         }
         Text(
             text = AppStrings.betaMilestoneSummary(milestone, lang),
+            fontSize = 11.sp,
+            color = TextSecondary,
+            lineHeight = 15.sp
+        )
+    }
+}
+
+@Composable
+fun ActiveBetaReleaseCard(
+    lang: AppLanguage,
+    onClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    val cardModifier = modifier
+        .fillMaxWidth()
+        .clip(RoundedCornerShape(12.dp))
+        .background(StudioCard)
+        .border(1.dp, SuccessGreen.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+        .let { base ->
+            if (onClick != null) {
+                base.bounceClickable(
+                    pressedScale = 0.98f,
+                    onClick = onClick
+                )
+            } else {
+                base
+            }
+        }
+        .padding(12.dp)
+        .testTag("beta4_active_release_card")
+
+    Column(
+        modifier = cardModifier,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.CheckCircle,
+                    contentDescription = null,
+                    tint = SuccessGreen,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = AppStrings.beta4ActiveTitle(lang),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(SuccessGreen.copy(alpha = 0.16f))
+                    .border(1.dp, SuccessGreen.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+            ) {
+                Text(
+                    text = AppStrings.beta4ActiveBadge(lang),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = SuccessGreen,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
+        Text(
+            text = AppStrings.beta4ActiveSummary(lang),
             fontSize = 11.sp,
             color = TextSecondary,
             lineHeight = 15.sp

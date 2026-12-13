@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 
 /**
- * Shared motion tokens and tactile press modifiers for Lumina Photo Studio.
+ * Shared motion tokens and tactile press modifiers for Camma Photo Studio.
  */
 object StudioMotion {
     val PressSpring = spring<Float>(

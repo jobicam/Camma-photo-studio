@@ -34,6 +34,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -44,6 +45,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -1628,185 +1630,195 @@ private fun TopEditorBar(
 ) {
     var showMenu by remember { mutableStateOf(false) }
 
-    Row(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .height(52.dp)
+            .heightIn(min = 52.dp)
             .clip(RoundedCornerShape(26.dp))
             .background(DarkroomGlass)
             .border(1.dp, DarkroomPillBorder, RoundedCornerShape(26.dp))
-            .padding(horizontal = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = 4.dp)
     ) {
-        // Left Actions: Navigation, Edit History & Split View
+        val actionWidth = when {
+            maxWidth >= 460.dp -> 44.dp
+            maxWidth >= 370.dp -> 40.dp
+            else -> 36.dp
+        }
         Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(0.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            val backInteraction = remember { MutableInteractionSource() }
-            IconButton(
-                onClick = onNavigateHome,
-                interactionSource = backInteraction,
-                modifier = Modifier
-                    .width(36.dp)
-                    .height(48.dp)
-                    .pressBounce(backInteraction, pressedScale = 0.88f)
-                    .testTag("editor_back_to_home")
+            // Left Actions: Navigation, Edit History & Split View
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(0.dp)
             ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = AppStrings.backToHome(lang),
-                    tint = TextPrimary,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-
-            val undoInteraction = remember { MutableInteractionSource() }
-            val undoTint by animateColorAsState(
-                targetValue = if (canUndo) TextPrimary else TextDisabled,
-                animationSpec = tween(160),
-                label = "undo_tint"
-            )
-            IconButton(
-                onClick = onUndo,
-                enabled = canUndo,
-                interactionSource = undoInteraction,
-                modifier = Modifier
-                    .width(34.dp)
-                    .height(48.dp)
-                    .pressBounce(undoInteraction, pressedScale = 0.88f, enabled = canUndo)
-                    .testTag("undo_button")
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.Undo,
-                    contentDescription = AppStrings.undo(lang),
-                    tint = undoTint,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-
-            val redoInteraction = remember { MutableInteractionSource() }
-            val redoTint by animateColorAsState(
-                targetValue = if (canRedo) TextPrimary else TextDisabled,
-                animationSpec = tween(160),
-                label = "redo_tint"
-            )
-            IconButton(
-                onClick = onRedo,
-                enabled = canRedo,
-                interactionSource = redoInteraction,
-                modifier = Modifier
-                    .width(34.dp)
-                    .height(48.dp)
-                    .pressBounce(redoInteraction, pressedScale = 0.88f, enabled = canRedo)
-                    .testTag("redo_button")
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.Redo,
-                    contentDescription = AppStrings.redo(lang),
-                    tint = redoTint,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-
-            val splitInteraction = remember { MutableInteractionSource() }
-            val splitTint by animateColorAsState(
-                targetValue = if (isSplitView) AccentCyan else TextSecondary,
-                animationSpec = tween(180),
-                label = "split_tint"
-            )
-            val splitBg by animateColorAsState(
-                targetValue = if (isSplitView) AccentCyan.copy(alpha = 0.16f) else Color.Transparent,
-                animationSpec = tween(180),
-                label = "split_bg"
-            )
-            IconButton(
-                onClick = onToggleSplit,
-                interactionSource = splitInteraction,
-                modifier = Modifier
-                    .width(36.dp)
-                    .height(48.dp)
-                    .pressBounce(splitInteraction, pressedScale = 0.88f)
-                    .testTag("toggle_split_view_button")
-            ) {
-                Box(
+                val backInteraction = remember { MutableInteractionSource() }
+                IconButton(
+                    onClick = onNavigateHome,
+                    interactionSource = backInteraction,
                     modifier = Modifier
-                        .size(30.dp)
-                        .clip(CircleShape)
-                        .background(splitBg),
-                    contentAlignment = Alignment.Center
+                        .width(actionWidth)
+                        .height(48.dp)
+                        .pressBounce(backInteraction, pressedScale = 0.88f)
+                        .testTag("editor_back_to_home")
                 ) {
                     Icon(
-                        imageVector = Icons.Default.VerticalSplit,
-                        contentDescription = AppStrings.splitView(lang),
-                        tint = splitTint,
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = AppStrings.backToHome(lang),
+                        tint = TextPrimary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+
+                val undoInteraction = remember { MutableInteractionSource() }
+                val undoTint by animateColorAsState(
+                    targetValue = if (canUndo) TextPrimary else TextDisabled,
+                    animationSpec = tween(160),
+                    label = "undo_tint"
+                )
+                IconButton(
+                    onClick = onUndo,
+                    enabled = canUndo,
+                    interactionSource = undoInteraction,
+                    modifier = Modifier
+                        .width(actionWidth)
+                        .height(48.dp)
+                        .pressBounce(undoInteraction, pressedScale = 0.88f, enabled = canUndo)
+                        .testTag("undo_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.Undo,
+                        contentDescription = AppStrings.undo(lang),
+                        tint = undoTint,
                         modifier = Modifier.size(18.dp)
                     )
                 }
-            }
 
-            val focusInteraction = remember { MutableInteractionSource() }
-            IconButton(
-                onClick = onToggleFocusMode,
-                interactionSource = focusInteraction,
-                modifier = Modifier
-                    .width(34.dp)
-                    .height(48.dp)
-                    .pressBounce(focusInteraction, pressedScale = 0.88f)
-                    .testTag("zen_focus_toggle_button")
-            ) {
-                Icon(
-                    imageVector = Icons.Default.CenterFocusWeak,
-                    contentDescription = AppStrings.zenFocusEnter(lang),
-                    tint = TextSecondary,
-                    modifier = Modifier.size(18.dp)
+                val redoInteraction = remember { MutableInteractionSource() }
+                val redoTint by animateColorAsState(
+                    targetValue = if (canRedo) TextPrimary else TextDisabled,
+                    animationSpec = tween(160),
+                    label = "redo_tint"
                 )
-            }
-        }
-
-        // Right Actions: Share, More Overflow Menu, and HERO SAVE BUTTON
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            val shareInteraction = remember { MutableInteractionSource() }
-            IconButton(
-                onClick = onShare,
-                interactionSource = shareInteraction,
-                modifier = Modifier
-                    .width(34.dp)
-                    .height(48.dp)
-                    .pressBounce(shareInteraction, pressedScale = 0.88f)
-                    .testTag("share_button")
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Share,
-                    contentDescription = AppStrings.share(lang),
-                    tint = TextPrimary,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-
-            // More Menu Dropdown
-            Box {
-                val moreInteraction = remember { MutableInteractionSource() }
                 IconButton(
-                    onClick = { showMenu = true },
-                    interactionSource = moreInteraction,
+                    onClick = onRedo,
+                    enabled = canRedo,
+                    interactionSource = redoInteraction,
                     modifier = Modifier
-                        .width(34.dp)
+                        .width(actionWidth)
                         .height(48.dp)
-                        .pressBounce(moreInteraction, pressedScale = 0.88f)
-                        .testTag("editor_more_options_button")
+                        .pressBounce(redoInteraction, pressedScale = 0.88f, enabled = canRedo)
+                        .testTag("redo_button")
                 ) {
                     Icon(
-                        imageVector = Icons.Default.MoreVert,
-                        contentDescription = AppStrings.moreOptions(lang),
+                        imageVector = Icons.AutoMirrored.Filled.Redo,
+                        contentDescription = AppStrings.redo(lang),
+                        tint = redoTint,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+
+                val splitInteraction = remember { MutableInteractionSource() }
+                val splitTint by animateColorAsState(
+                    targetValue = if (isSplitView) AccentCyan else TextSecondary,
+                    animationSpec = tween(180),
+                    label = "split_tint"
+                )
+                val splitBg by animateColorAsState(
+                    targetValue = if (isSplitView) AccentCyan.copy(alpha = 0.16f) else Color.Transparent,
+                    animationSpec = tween(180),
+                    label = "split_bg"
+                )
+                IconButton(
+                    onClick = onToggleSplit,
+                    interactionSource = splitInteraction,
+                    modifier = Modifier
+                        .width(actionWidth)
+                        .height(48.dp)
+                        .pressBounce(splitInteraction, pressedScale = 0.88f)
+                        .testTag("toggle_split_view_button")
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clip(CircleShape)
+                            .background(splitBg),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.VerticalSplit,
+                            contentDescription = AppStrings.splitView(lang),
+                            tint = splitTint,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+
+                val focusInteraction = remember { MutableInteractionSource() }
+                IconButton(
+                    onClick = onToggleFocusMode,
+                    interactionSource = focusInteraction,
+                    modifier = Modifier
+                        .width(actionWidth)
+                        .height(48.dp)
+                        .pressBounce(focusInteraction, pressedScale = 0.88f)
+                        .testTag("zen_focus_toggle_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.CenterFocusWeak,
+                        contentDescription = AppStrings.zenFocusEnter(lang),
                         tint = TextSecondary,
                         modifier = Modifier.size(18.dp)
                     )
                 }
+            }
+
+            // Right Actions: Share, More Overflow Menu, and HERO SAVE BUTTON
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                val shareInteraction = remember { MutableInteractionSource() }
+                IconButton(
+                    onClick = onShare,
+                    interactionSource = shareInteraction,
+                    modifier = Modifier
+                        .width(actionWidth)
+                        .height(48.dp)
+                        .pressBounce(shareInteraction, pressedScale = 0.88f)
+                        .testTag("share_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Share,
+                        contentDescription = AppStrings.share(lang),
+                        tint = TextPrimary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+
+                // More Menu Dropdown
+                Box {
+                    val moreInteraction = remember { MutableInteractionSource() }
+                    IconButton(
+                        onClick = { showMenu = true },
+                        interactionSource = moreInteraction,
+                        modifier = Modifier
+                            .width(actionWidth)
+                            .height(48.dp)
+                            .pressBounce(moreInteraction, pressedScale = 0.88f)
+                            .testTag("editor_more_options_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = AppStrings.moreOptions(lang),
+                            tint = TextSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
 
                 DropdownMenu(
                     expanded = showMenu,
@@ -2015,5 +2027,6 @@ private fun TopEditorBar(
                 )
             }
         }
+    }
     }
 }

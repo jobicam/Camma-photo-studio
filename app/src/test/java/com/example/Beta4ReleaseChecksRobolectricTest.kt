@@ -26,7 +26,7 @@ import com.example.processing.BuiltInLuts
 import com.example.ui.components.AdjustPanel
 import com.example.ui.components.UpdateCheckerModal
 import com.example.ui.components.WhatsNewModal
-import com.example.ui.theme.LuminaTheme
+import com.example.ui.theme.CammaTheme
 import com.example.util.AppStrings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -46,13 +46,19 @@ class Beta4ReleaseChecksRobolectricTest {
     val composeTestRule = createComposeRule()
 
     @Test
-    fun versionFreezeAndBeta4RoadmapSemVer_areConsistent() {
-        assertEquals("3.0.0-beta.3", BuildConfig.VERSION_NAME)
-        assertEquals(26, BuildConfig.VERSION_CODE)
+    fun versionPromotionAndBeta4RoadmapSemVer_areConsistent() {
+        assertEquals("3.0.0-beta.4", BuildConfig.VERSION_NAME)
+        assertEquals(27, BuildConfig.VERSION_CODE)
 
         assertTrue(
             AppUpdateChecker.compareSemanticVersions(
-                BetaReleaseSchedule.BETA_4.versionName,
+                BuildConfig.VERSION_NAME,
+                BetaReleaseSchedule.BETA_3.versionName
+            ) > 0
+        )
+        assertTrue(
+            AppUpdateChecker.compareSemanticVersions(
+                "3.0.0-rc.1",
                 BuildConfig.VERSION_NAME
             ) > 0
         )
@@ -62,7 +68,7 @@ class Beta4ReleaseChecksRobolectricTest {
             currentVersionName = BuildConfig.VERSION_NAME,
             compareSemVer = AppUpdateChecker::compareSemanticVersions
         )
-        assertEquals(listOf(BetaReleaseSchedule.BETA_4), upcoming)
+        assertTrue("No upcoming beta milestone should remain once Beta 4 is installed", upcoming.isEmpty())
     }
 
     @Test
@@ -196,18 +202,24 @@ class Beta4ReleaseChecksRobolectricTest {
             AppStrings.beta4ReleaseDateLabel(en) to AppStrings.beta4ReleaseDateLabel(km),
             AppStrings.beta4ScheduleSummary(en) to AppStrings.beta4ScheduleSummary(km),
             AppStrings.betaMilestoneTitle(BetaReleaseSchedule.BETA_4, en) to
-                AppStrings.betaMilestoneTitle(BetaReleaseSchedule.BETA_4, km)
+                AppStrings.betaMilestoneTitle(BetaReleaseSchedule.BETA_4, km),
+            AppStrings.beta4ActiveBadge(en) to AppStrings.beta4ActiveBadge(km),
+            AppStrings.beta4ActiveTitle(en) to AppStrings.beta4ActiveTitle(km),
+            AppStrings.beta4ActiveSummary(en) to AppStrings.beta4ActiveSummary(km),
+            AppStrings.introReleaseBadge("3.0.0-beta.4", en) to
+                AppStrings.introReleaseBadge("3.0.0-beta.4", km)
         ).forEach { (enStr, kmStr) ->
             assertTrue(enStr.isNotBlank())
             assertTrue(kmStr.isNotBlank())
         }
+        assertTrue(AppStrings.introReleaseBadge("3.0.0-beta.4", en).contains("Beta 4"))
     }
 
     @Test
     fun effectsPanelAndReleaseModals_renderOpticalLensControlsAndBeta4Card() {
         var latestAdjustments = AdjustmentState()
         composeTestRule.setContent {
-            LuminaTheme {
+            CammaTheme {
                 var state by remember { mutableStateOf(AdjustmentState()) }
                 AdjustPanel(
                     adjustments = state,
@@ -246,10 +258,10 @@ class Beta4ReleaseChecksRobolectricTest {
     }
 
     @Test
-    fun updateAndWhatsNewModals_displayBeta4MilestoneCard() {
+    fun updateAndWhatsNewModals_displayActiveBeta4ReleaseCard() {
         var showWhatsNew by mutableStateOf(false)
         composeTestRule.setContent {
-            LuminaTheme {
+            CammaTheme {
                 if (!showWhatsNew) {
                     UpdateCheckerModal(
                         updateStatus = UpdateStatus.UpToDate(
@@ -266,6 +278,7 @@ class Beta4ReleaseChecksRobolectricTest {
                     )
                 } else {
                     WhatsNewModal(
+                        upgradedFromVersion = "3.0.0-beta.3",
                         lang = AppLanguage.ENGLISH,
                         onCheckUpdates = {},
                         onDismiss = { showWhatsNew = false }
@@ -275,10 +288,12 @@ class Beta4ReleaseChecksRobolectricTest {
         }
 
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("beta4_schedule_card").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("beta4_active_release_card").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("beta4_schedule_card").assertDoesNotExist()
 
         showWhatsNew = true
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("beta4_schedule_card").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("upgraded_from_banner").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("beta4_active_release_card").performScrollTo().assertIsDisplayed()
     }
 }

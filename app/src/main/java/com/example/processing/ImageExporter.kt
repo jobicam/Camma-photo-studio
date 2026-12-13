@@ -23,7 +23,7 @@ import java.util.Locale
 
 object ImageExporter {
 
-    const val ALBUM_DIRECTORY = "Pictures/Lumina"
+    const val ALBUM_DIRECTORY = "Pictures/Camma"
 
     suspend fun saveToGallery(
         context: Context,
@@ -41,7 +41,7 @@ object ImageExporter {
 
             val rawBaseName = customFilename?.trim()?.takeIf { it.isNotEmpty() } ?: run {
                 val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-                "Lumina_$timestamp"
+                "Camma_$timestamp"
             }
             val baseName = rawBaseName.replace(Regex("""[\\/:*?"<>|]"""), "_").trim().ifEmpty {
                 val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
@@ -165,7 +165,7 @@ object ImageExporter {
                 }
             }
 
-            val file = File(cachePath, "lumina_share_${System.currentTimeMillis()}.jpg")
+            val file = File(cachePath, "camma_share_${System.currentTimeMillis()}.jpg")
             val compressed = BufferedOutputStream(FileOutputStream(file), 32 * 1024).use { out ->
                 val ok = bitmap.compress(Bitmap.CompressFormat.JPEG, 95, out)
                 out.flush()

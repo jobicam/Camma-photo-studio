@@ -297,7 +297,7 @@ private fun IntroBeta3Chip(lang: AppLanguage) {
         )
         Spacer(modifier = Modifier.width(6.dp))
         Text(
-            text = AppStrings.introBeta3Badge(lang),
+            text = AppStrings.introReleaseBadge(lang = lang),
             color = AccentCyan,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,

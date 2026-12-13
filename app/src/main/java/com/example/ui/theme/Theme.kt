@@ -29,7 +29,7 @@ private val DarkColorScheme = darkColorScheme(
 )
 
 @Composable
-fun LuminaTheme(
+fun CammaTheme(
     content: @Composable () -> Unit
 ) {
     MaterialTheme(

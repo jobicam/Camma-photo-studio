@@ -1,6 +1,7 @@
 package com.example.model
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
@@ -9,6 +10,7 @@ import android.view.Surface
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.atan2
+import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
@@ -122,6 +124,33 @@ object CameraStudioUtils {
         val left = ((srcW - cropW) / 2).coerceAtLeast(0)
         val top = ((srcH - cropH) / 2).coerceAtLeast(0)
         return Bitmap.createBitmap(source, left, top, cropW, cropH)
+    }
+
+    /**
+     * Decodes captured JPEG bytes with power-of-2 [BitmapFactory.Options.inSampleSize] when the
+     * sensor image is at least 2x larger than [maxDimension], avoiding unnecessary 48MP+ heap spikes.
+     */
+    fun decodeJpegBytesBounded(
+        jpegBytes: ByteArray,
+        maxDimension: Int
+    ): Bitmap? {
+        if (jpegBytes.isEmpty()) return null
+        val boundsOpts = BitmapFactory.Options().apply {
+            inJustDecodeBounds = true
+        }
+        BitmapFactory.decodeByteArray(jpegBytes, 0, jpegBytes.size, boundsOpts)
+        val rawLongest = max(boundsOpts.outWidth, boundsOpts.outHeight)
+        var sampleSize = 1
+        if (maxDimension > 0 && rawLongest > maxDimension * 2) {
+            while ((rawLongest / (sampleSize * 2)) >= maxDimension) {
+                sampleSize *= 2
+            }
+        }
+        val decodeOpts = BitmapFactory.Options().apply {
+            inSampleSize = sampleSize
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        return BitmapFactory.decodeByteArray(jpegBytes, 0, jpegBytes.size, decodeOpts)
     }
 
     /**

@@ -249,16 +249,20 @@ fun WhatsNewModal(
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = if (isKhmer) {
-                        if (versionName.contains("beta.3", ignoreCase = true)) {
-                            "កំណែថ្មី v$versionName (Build $versionCode) — កំណែសាកល្បង Beta 3"
-                        } else {
-                            "កំណែថ្មី v$versionName (Build $versionCode) — Major Updates 3.0 Preview"
+                        when {
+                            versionName.contains("beta.4", ignoreCase = true) ->
+                                "កំណែថ្មី v$versionName (Build $versionCode) — កំណែ Beta 4 ផ្លូវការ"
+                            versionName.contains("beta.3", ignoreCase = true) ->
+                                "កំណែថ្មី v$versionName (Build $versionCode) — កំណែសាកល្បង Beta 3"
+                            else -> "កំណែថ្មី v$versionName (Build $versionCode) — Major Updates 3.0 Preview"
                         }
                     } else {
-                        if (versionName.contains("beta.3", ignoreCase = true)) {
-                            "What's New in v$versionName — Beta 3 Preview"
-                        } else {
-                            "What's New in v$versionName — Studio UI 3.0 Preview"
+                        when {
+                            versionName.contains("beta.4", ignoreCase = true) ->
+                                "What's New in v$versionName — Beta 4 Release"
+                            versionName.contains("beta.3", ignoreCase = true) ->
+                                "What's New in v$versionName — Beta 3 Preview"
+                            else -> "What's New in v$versionName — Studio UI 3.0 Preview"
                         }
                     },
                     fontSize = 11.sp,
@@ -271,9 +275,19 @@ fun WhatsNewModal(
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 WhatsNewItem(
+                    icon = Icons.Default.PhotoCamera,
+                    iconTint = AccentCyan,
+                    title = if (isKhmer) "កាមេរ៉ា Viewfinder រលូនភ្លាមៗ & កញ្ចក់មុខ/ក្រោយ (Beta 4)" else "Instant Camera Viewfinder & Front/Rear Fixes",
+                    description = if (isKhmer)
+                        "បង្កើនល្បឿនកាមេរ៉ាដោយប្រើ Hardware Surface ផ្ទាល់ កាត់បន្ថយ RAM ពេលថត បែងចែក Zoom តាមកញ្ចក់មុខ/ក្រោយ និងថតត្រឹមត្រូវតាមទិសដៅឧបករណ៍។"
+                    else
+                        "Hardware-accelerated viewfinder without live filter lag, bounded high-MP JPEG decode, per-lens zoom isolation, and decoupled physical orientation capture."
+                )
+
+                WhatsNewItem(
                     icon = Icons.Default.Palette,
                     iconTint = AccentAmber,
-                    title = if (isKhmer) "តម្រងហ្វីល & 3D LUTs ថ្មី (Beta 4 Preview)" else "New Analog Film Stocks & 3D LUTs (Beta 4 Preview)",
+                    title = if (isKhmer) "តម្រងហ្វីល & 3D LUTs ថ្មី" else "New Analog Film Stocks & Calibrated 3D LUTs",
                     description = if (isKhmer)
                         "បន្ថែម CineStill 800T, Velvia 50, HP5 400, Kodak Gold និង 3D LUT ថ្មីចំនួន ៣ (CinePrint 2383, Nordic Mist, Sunlit Gold) សម្រាប់ទាំងកាមេរ៉ា និងកម្មវិធីកែរូប។"
                     else
@@ -287,87 +301,27 @@ fun WhatsNewModal(
                     description = if (isKhmer)
                         "បន្ថែមមុខងារពន្លឺគែមហ្វីលក្រហម 35mm Halation, ខ្សែពន្លឺកែវ Anamorphic និងប៊ូតុង Lens Mood រហ័សនៅក្នុង Effects។"
                     else
-                        "New on-device 35mm red-amber Film Halation, horizontal Anamorphic Lens Streak flare, and 1-tap Lens Mood quick chips inside Adjust > Effects."
+                        "On-device 35mm red-amber Film Halation, horizontal Anamorphic Lens Streak flare, and 1-tap Lens Mood quick chips inside Adjust > Effects."
                 )
 
                 WhatsNewItem(
-                    icon = Icons.Default.AutoAwesome,
+                    icon = Icons.Default.Speed,
                     iconTint = AccentCyan,
-                    title = if (isKhmer) "ម៉ាកសញ្ញាថ្មី Camma Studio (Beta 3)" else "Camma Brand Identity & Polish (Beta 3)",
+                    title = if (isKhmer) "ម៉ាស៊ីនកែលម្អ 4K លឿនជាងមុន & Smart Enhance" else "Faster 4K Quality Engine & Smart Enhance",
                     description = if (isKhmer)
-                        "ឈ្មោះកម្មវិធីថ្មី Camma រូបតំណាងកញ្ចក់កាមេរ៉ា Adaptive ថ្មី និងអេក្រង់ចាប់ផ្តើម CAMMA ជំនាន់ v$versionName។"
+                        "កាត់បន្ថយការប្រើប្រាស់អង្គចងចាំដល់ ៣ដងសម្រាប់រូបភាព 4K បន្ថែមកម្រិតខ្លាំង-ស្រាលលើ Smart Enhance និងការពង្រឹងល្បឿនក្នុង Editor។"
                     else
-                        "Rebranded studio experience to Camma with refreshed adaptive icon, CAMMA intro branding, and landscape 8-tool darkroom layout."
-                )
-
-                WhatsNewItem(
-                    icon = Icons.Default.AutoAwesome,
-                    iconTint = AccentCyan,
-                    title = if (isKhmer) "អេក្រង់ចាប់ផ្តើម Intro First Loading (Beta 3)" else "Intro First Loading Screen (Beta 3)",
-                    description = if (isKhmer)
-                        "អេក្រង់ស្វាគមន៍មានចលនាកញ្ចក់កាមេរ៉ា វឌ្ឍនភាពផ្ទុកស្ទូឌីយោពីរភាសា (ខ្មែរ/អង់គ្លេស) គាំទ្រទាំងទម្រង់បញ្ឈរ និងផ្តេក ព្រមទាំងប៊ូតុងរំលងរហ័ស។"
-                    else
-                        "Animated orbital lens emblem with bilingual engine warm-up progress, adaptive portrait & landscape layouts, and instant Skip control."
-                )
-
-                WhatsNewItem(
-                    icon = Icons.Default.PhotoCamera,
-                    iconTint = AccentPurple,
-                    title = if (isKhmer) "កាមេរ៉ាទម្រង់ផ្តេក Cockpit & កែបញ្ហាបង្វិល CameraX" else "3-Zone Landscape Camera Cockpit & Rotation Fixes",
-                    description = if (isKhmer)
-                        "របារបញ្ជាឆ្វេង-ស្តាំសម្រាប់ទម្រង់ផ្តេក Viewfinder ១៦:៩ ពេញអេក្រង់ និងការកំណត់ទិសដៅរូបថត CameraX ត្រឹមត្រូវ។"
-                    else
-                        "Ergonomic left/right landscape rails, unobstructed viewfinder, live filter strip, and CameraX display rotation sync fixes."
+                        "3-row sliding buffer sharpen and shadow denoise cut 4K memory overhead, paired with intensity-adjustable Smart Enhance scenes and faster interactive edits."
                 )
 
                 WhatsNewItem(
                     icon = Icons.Default.Verified,
-                    iconTint = AccentAmber,
-                    title = if (isKhmer) "គាំទ្រ Android 17 Adaptive Multi-Window & តំណអាប់ដេត" else "Android 17 Adaptive Support & Update Channels",
-                    description = if (isKhmer)
-                        "រចនាសម្ព័ន្ធសម្របខ្លួនតាមទំហំអេក្រង់ ចែកអេក្រង់ Multi-Window Edge-to-Edge និងបើកតំណអាប់ដេតឡើងវិញក្នុង Beta 3។"
-                    else
-                        "Full multi-window resizability compliance, edge-to-edge WindowInsets polish, and re-enabled custom update feed links."
-                )
-
-                WhatsNewItem(
-                    icon = Icons.Default.AutoFixHigh,
-                    iconTint = AccentCyan,
-                    title = if (isKhmer) "Smart Enhance & Subject Pop (លើទូរសព្ទ ១០០%)" else "Offline Smart Enhance & Subject Retouching",
-                    description = if (isKhmer)
-                        "វិភាគឈុតឆាកដោយស្វ័យប្រវត្តិ (Portrait / Landscape / Low-Light), Portrait Glow, Night Lift, Subject Pop និង Subject Skin Polish ដោយមិនប្រើ Cloud AI ឡើយ។"
-                    else
-                        "100% on-device scene detection (Portrait / Landscape / Low-Light), 1-tap Smart Looks, Subject Pop foreground separation, and Subject Skin Polish."
-                )
-
-                WhatsNewItem(
-                    icon = Icons.Default.BookmarkAdd,
-                    iconTint = AccentAmber,
-                    title = if (isKhmer) "បណ្ណាល័យគម្រោង & សេចក្តីព្រាង Room" else "Editable Projects & Auto-Drafts Library",
-                    description = if (isKhmer)
-                        "រក្សាទុកស្វ័យប្រវត្តិ បង្កើតគម្រោង ប្តូរឈ្មោះ ចម្លង និងបើកកែសម្រួលបន្តជាមួយរូបមន្តកែពណ៌ពេញលេញលើទូរសព្ទ។"
-                    else
-                        "Room-persisted projects with auto-drafting, rename, duplicate, delete, and instant re-opening of your full non-destructive edit recipe."
-                )
-
-                WhatsNewItem(
-                    icon = Icons.Default.Collections,
                     iconTint = AccentPurple,
-                    title = if (isKhmer) "នាំចេញជាក្រុម & Watermark ផ្ទាល់ខ្លួន" else "Batch Filter Export & Custom Watermarks",
+                    title = if (isKhmer) "ម៉ាក Camma ពេញលេញ & ការកែលម្អ Studio UI" else "Unified Camma Identity & Studio Polish",
                     description = if (isKhmer)
-                        "ជ្រើសរូបភាពរហូតដល់ ២០ តាម Photo Picker ដើម្បីអនុវត្ត Preset/LUT និង Watermark ជ្រុង កណ្ដាល ឬលំនាំទ្រេតព្រមគ្នា។"
+                        "ប្ដូរឈ្មោះម៉ាក ម៉ាស៊ីនបោះត្រា ថតឯកសារនាំចេញ និងការពិនិត្យកំណែទៅជា Camma ព្រមទាំងកែលម្អទំហំប៊ូតុង និងផ្ទៃអេក្រង់គ្រប់ទម្រង់។"
                     else
-                        "Pick up to 20 photos via Android Photo Picker to batch apply presets, 3D LUTs, and corner, badge, signature, or diagonal tiled watermarks."
-                )
-
-                WhatsNewItem(
-                    icon = Icons.Default.TouchApp,
-                    iconTint = AccentPink,
-                    title = if (isKhmer) "Studio UI 3.0 Darkroom, Zen Focus & កាយវិការ" else "Studio UI 3.0 Darkroom & Multi-Touch Gestures",
-                    description = if (isKhmer)
-                        "របារបញ្ជាអណ្តែតថ្លា ទម្រង់ផ្តោត Zen បង្រួមផ្ទាំងឧបករណ៍ ចុចម្រាម ២ Undo ចុចម្រាម ៣ Redo និងសង្កត់លើរូបដើម្បីប្រៀបធៀប។"
-                    else
-                        "Translucent floating Darkroom bar, collapsible tool dock, Zen Focus mode, 2-finger Undo, 3-finger Redo, and hold-on-canvas compare."
+                        "Complete Camma branding across studio exports, stamps, and update feeds, plus refined 48dp Darkroom controls and adaptive release polish."
                 )
             }
 
@@ -390,6 +344,12 @@ fun WhatsNewModal(
                         )
                     }
                 }
+                Spacer(modifier = Modifier.height(14.dp))
+            } else if (versionName.contains("beta.4", ignoreCase = true)) {
+                ActiveBetaReleaseCard(
+                    lang = lang,
+                    onClick = onCheckUpdates
+                )
                 Spacer(modifier = Modifier.height(14.dp))
             }
 
@@ -443,6 +403,13 @@ fun WhatsNewModal(
                 Column {
                     Spacer(modifier = Modifier.height(10.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        WhatsNewItem(
+                            icon = Icons.Default.AutoAwesome,
+                            iconTint = AccentCyan,
+                            title = "v3.0.0-beta.3: Camma Intro, Landscape Cockpit & Darkroom 3.0",
+                            description = "Camma rebrand, animated orbital lens Intro loading screen, 3-zone landscape Camera Studio, Android 17 adaptive multi-window support, Room Projects library, Batch watermark export, and offline Smart Enhance."
+                        )
+
                         WhatsNewItem(
                             icon = Icons.Default.Speed,
                             iconTint = AccentCyan,

@@ -275,7 +275,7 @@ object StampRenderer {
                 letterSpacing = 0.12f
                 textAlign = Paint.Align.CENTER
             }
-            canvas.drawText("★ LUMINA ★", cx, cy - radius * 0.46f, metaPaint)
+            canvas.drawText("★ CAMMA ★", cx, cy - radius * 0.46f, metaPaint)
             canvas.drawText(yearStr, cx, cy + radius * 0.58f, metaPaint)
         }
     }

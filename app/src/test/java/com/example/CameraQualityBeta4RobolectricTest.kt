@@ -31,14 +31,19 @@ import com.example.model.CameraStudioUtils
 import com.example.model.CameraTimerMode
 import com.example.model.CameraWhiteBalance
 import com.example.model.StudioStampState
+import com.example.model.StudioStampStyle
+import com.example.processing.AppUpdateChecker
 import com.example.processing.CameraPhotoQualityProcessor
+import com.example.processing.ImageExporter
+import com.example.processing.StampRenderer
 import com.example.ui.components.CameraCaptureView
 import com.example.ui.components.CameraGridOverlay
 import com.example.ui.components.CameraProControlDrawer
 import com.example.ui.components.CameraQuickReviewOverlay
 import com.example.ui.components.FocusReticleOverlay
-import com.example.ui.theme.LuminaTheme
+import com.example.ui.theme.CammaTheme
 import com.example.viewmodel.PhotoEditorViewModel
+import java.io.ByteArrayOutputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -50,6 +55,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import kotlin.math.abs
 
 @RunWith(RobolectricTestRunner::class)
@@ -210,7 +216,7 @@ class CameraQualityBeta4RobolectricTest {
         }
 
         composeTestRule.setContent {
-            LuminaTheme {
+            CammaTheme {
                 var showReview by remember { mutableStateOf(false) }
                 Box(modifier = Modifier.fillMaxSize()) {
                     CameraProControlDrawer(
@@ -301,7 +307,7 @@ class CameraQualityBeta4RobolectricTest {
         Shadows.shadowOf(app).grantPermissions(Manifest.permission.CAMERA)
 
         composeTestRule.setContent {
-            LuminaTheme {
+            CammaTheme {
                 CameraCaptureView(
                     defaultCaptureMode = CameraCaptureMode.HDR_STUDIO,
                     defaultResolutionTier = CameraResolutionTier.ULTRA_4K,
@@ -313,7 +319,172 @@ class CameraQualityBeta4RobolectricTest {
         }
 
         composeTestRule.onNodeWithTag("camera_quality_telemetry_pill").assertIsDisplayed()
-        assertEquals("3.0.0-beta.3", BuildConfig.VERSION_NAME)
-        assertEquals(26, BuildConfig.VERSION_CODE)
+        assertEquals("3.0.0-beta.4", BuildConfig.VERSION_NAME)
+        assertEquals(27, BuildConfig.VERSION_CODE)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun transformCapturedBitmap_rotationsAndMirroringProduceUprightPixels() {
+        // Quadrant bitmap (80x40): TL=Red, TR=Green, BL=Blue, BR=Yellow
+        val src = Bitmap.createBitmap(80, 40, Bitmap.Config.ARGB_8888)
+        for (y in 0 until 40) {
+            for (x in 0 until 80) {
+                val color = when {
+                    x < 40 && y < 20 -> Color.RED
+                    x >= 40 && y < 20 -> Color.GREEN
+                    x < 40 && y >= 20 -> Color.BLUE
+                    else -> Color.YELLOW
+                }
+                src.setPixel(x, y, color)
+            }
+        }
+
+        // Rotation 0, no mirror -> preserved quadrants
+        val r0 = CameraStudioUtils.transformCapturedBitmap(
+            source = src,
+            rotationDegrees = 0,
+            mirrorHorizontal = false,
+            aspectRatio = CameraAspectRatio.FULL,
+            maxDimension = 2048
+        )
+        assertEquals(80, r0.width)
+        assertEquals(40, r0.height)
+        assertEquals(Color.RED, r0.getPixel(10, 5))
+        assertEquals(Color.GREEN, r0.getPixel(70, 5))
+        assertEquals(Color.BLUE, r0.getPixel(10, 35))
+        assertEquals(Color.YELLOW, r0.getPixel(70, 35))
+
+        // Rotation 0, mirrored front camera -> left/right swapped
+        val r0Mirrored = CameraStudioUtils.transformCapturedBitmap(
+            source = src,
+            rotationDegrees = 0,
+            mirrorHorizontal = true,
+            aspectRatio = CameraAspectRatio.FULL,
+            maxDimension = 2048
+        )
+        assertEquals(Color.GREEN, r0Mirrored.getPixel(10, 5))
+        assertEquals(Color.RED, r0Mirrored.getPixel(70, 5))
+        assertEquals(Color.YELLOW, r0Mirrored.getPixel(10, 35))
+        assertEquals(Color.BLUE, r0Mirrored.getPixel(70, 35))
+
+        // Rotation 90 CW -> axes swap to 40x80: old BL(Blue)->TL, old TL(Red)->TR, old BR(Yellow)->BL, old TR(Green)->BR
+        val r90 = CameraStudioUtils.transformCapturedBitmap(
+            source = src,
+            rotationDegrees = 90,
+            mirrorHorizontal = false,
+            aspectRatio = CameraAspectRatio.FULL,
+            maxDimension = 2048
+        )
+        assertEquals(40, r90.width)
+        assertEquals(80, r90.height)
+        assertEquals(Color.BLUE, r90.getPixel(5, 10))
+        assertEquals(Color.RED, r90.getPixel(35, 10))
+        assertEquals(Color.YELLOW, r90.getPixel(5, 70))
+        assertEquals(Color.GREEN, r90.getPixel(35, 70))
+
+        // Rotation 90 CW + mirrorHorizontal -> swaps left/right of r90
+        val r90Mirrored = CameraStudioUtils.transformCapturedBitmap(
+            source = src,
+            rotationDegrees = 90,
+            mirrorHorizontal = true,
+            aspectRatio = CameraAspectRatio.FULL,
+            maxDimension = 2048
+        )
+        assertEquals(Color.RED, r90Mirrored.getPixel(5, 10))
+        assertEquals(Color.BLUE, r90Mirrored.getPixel(35, 10))
+
+        // Rotation 180 -> TL becomes Yellow, TR becomes Blue
+        val r180 = CameraStudioUtils.transformCapturedBitmap(
+            source = src,
+            rotationDegrees = 180,
+            mirrorHorizontal = false,
+            aspectRatio = CameraAspectRatio.FULL,
+            maxDimension = 2048
+        )
+        assertEquals(80, r180.width)
+        assertEquals(40, r180.height)
+        assertEquals(Color.YELLOW, r180.getPixel(10, 5))
+        assertEquals(Color.BLUE, r180.getPixel(70, 5))
+
+        // Rotation 270 CW -> axes swap to 40x80: old TR(Green)->TL, old BR(Yellow)->TR
+        val r270 = CameraStudioUtils.transformCapturedBitmap(
+            source = src,
+            rotationDegrees = 270,
+            mirrorHorizontal = false,
+            aspectRatio = CameraAspectRatio.FULL,
+            maxDimension = 2048
+        )
+        assertEquals(40, r270.width)
+        assertEquals(80, r270.height)
+        assertEquals(Color.GREEN, r270.getPixel(5, 10))
+        assertEquals(Color.YELLOW, r270.getPixel(35, 10))
+    }
+
+    @Test
+    fun decodeJpegBytesBounded_subsamplesOversizedCaptures() {
+        val raw = Bitmap.createBitmap(1600, 1200, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(Color.rgb(44, 118, 182))
+        }
+        val bytes = ByteArrayOutputStream().use { out ->
+            raw.compress(Bitmap.CompressFormat.JPEG, 90, out)
+            out.toByteArray()
+        }
+        val decoded = CameraStudioUtils.decodeJpegBytesBounded(bytes, maxDimension = 400)
+        assertNotNull(decoded)
+        assertEquals(Bitmap.Config.ARGB_8888, decoded!!.config)
+        assertTrue("Expected subsampled width <= 800, got ${decoded.width}", decoded.width <= 800)
+        assertTrue("Expected non-zero height, got ${decoded.height}", decoded.height > 0)
+        assertNull(CameraStudioUtils.decodeJpegBytesBounded(ByteArray(0), maxDimension = 400))
+    }
+
+    @Test
+    fun cameraCaptureView_usesInstantViewfinderWithoutLiveFilterFrameOverlayAndSwitchesLensCleanly() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        Shadows.shadowOf(app).grantPermissions(Manifest.permission.CAMERA)
+
+        composeTestRule.setContent {
+            CammaTheme {
+                CameraCaptureView(
+                    defaultCaptureMode = CameraCaptureMode.FAST_ZSL,
+                    defaultResolutionTier = CameraResolutionTier.STUDIO_2K,
+                    lang = AppLanguage.ENGLISH,
+                    onPhotoCaptured = { _, _, _, _ -> },
+                    onClose = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("camera_live_filter_strip").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("camera_filter_grayscale").performClick()
+        composeTestRule.onNodeWithTag("camera_filter_intensity_slider").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("camera_filtered_viewfinder").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("switch_camera_lens_button").assertIsDisplayed().performClick()
+        composeTestRule.onNodeWithTag("camera_quality_telemetry_pill").assertIsDisplayed()
+    }
+
+    @Test
+    fun cammaBranding_completelyReplacesLuminaAndLumiaAcrossCoreOutputs() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        assertEquals("Camma", app.getString(R.string.app_name))
+        assertEquals("Pictures/Camma", ImageExporter.ALBUM_DIRECTORY)
+        assertTrue(AppUpdateChecker.DEFAULT_UPDATE_FEED_URL.contains("Camma-photo-studio"))
+        assertFalse(AppUpdateChecker.DEFAULT_UPDATE_FEED_URL.contains("Lumina", ignoreCase = true))
+        assertFalse(AppUpdateChecker.DEFAULT_UPDATE_FEED_URL.contains("Lumia", ignoreCase = true))
+
+        val base = Bitmap.createBitmap(400, 300, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(Color.rgb(25, 30, 40))
+        }
+        val stamped = StampRenderer.applyStudioStamp(
+            source = base,
+            stamp = StudioStampState(
+                style = StudioStampStyle.CIRCULAR_SEAL,
+                label = "CAMMA STUDIO"
+            ),
+            dateOverride = "2026.12.13"
+        )
+        assertEquals(400, stamped.width)
+        assertEquals(300, stamped.height)
+        assertFalse(stamped === base)
     }
 }

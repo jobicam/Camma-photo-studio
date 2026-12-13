@@ -150,30 +150,26 @@ object CameraPhotoQualityProcessor {
             toneLut[i] = y.coerceIn(0f, 1f)
         }
 
-        // Optional low-light shadow bilateral-style denoise before sharpening
-        val basePixels = if (denoiseShadows) {
-            applyShadowAwareDenoise(
-                src = pixels,
+        // 1. Optional low-light shadow bilateral-style denoise in-place (3-row sliding window)
+        if (denoiseShadows) {
+            applyShadowAwareDenoiseInPlace(
+                pixels = pixels,
                 width = width,
                 height = height,
                 strength = if (effectiveLevel == CameraEnhanceLevel.NIGHT_CLEAN) 0.65f else 0.35f
             )
-        } else {
-            pixels
         }
 
-        val toned = IntArray(count)
-        val lumaBuffer = FloatArray(count)
-
+        // 2. In-place O(N) tone curve + selective vibrance
         for (i in 0 until count) {
-            val c = basePixels[i]
+            val c = pixels[i]
             val a = (c ushr 24) and 0xFF
             val r = (c ushr 16) and 0xFF
             val g = (c ushr 8) and 0xFF
             val b = c and 0xFF
 
-            val origLuma = (0.299f * r + 0.587f * g + 0.114f * b)
-            val lumaIdx = origLuma.roundToInt().coerceIn(0, 255)
+            val origLuma = 0.299f * r + 0.587f * g + 0.114f * b
+            val lumaIdx = (origLuma + 0.5f).toInt().coerceIn(0, 255)
             val targetLuma = toneLut[lumaIdx] * 255f
 
             val nr: Float
@@ -190,41 +186,38 @@ object CameraPhotoQualityProcessor {
                 ng = (g * scale) * ratioMix + gDirect * (1f - ratioMix)
                 nb = (b * scale) * ratioMix + bDirect * (1f - ratioMix)
             } else {
-                val lift = targetLuma
-                nr = r + (lift - origLuma)
-                ng = g + (lift - origLuma)
-                nb = b + (lift - origLuma)
+                val lift = targetLuma - origLuma
+                nr = r + lift
+                ng = g + lift
+                nb = b + lift
             }
 
             // Selective vibrance (boost muted colors softly, protect already saturated tones / skin)
             val maxC = max(nr, max(ng, nb))
             val minC = min(nr, min(ng, nb))
             val sat = if (maxC > 1f) (maxC - minC) / maxC else 0f
-            val vibScale = 1f + vibranceBoost * (1f - sat) * (if (sat > 0.04f) 1f else 0f)
+            val vibScale = if (sat > 0.04f) 1f + vibranceBoost * (1f - sat) else 1f
             val midLuma = 0.299f * nr + 0.587f * ng + 0.114f * nb
-            val fr = (midLuma + (nr - midLuma) * vibScale).roundToInt().coerceIn(0, 255)
-            val fg = (midLuma + (ng - midLuma) * vibScale).roundToInt().coerceIn(0, 255)
-            val fb = (midLuma + (nb - midLuma) * vibScale).roundToInt().coerceIn(0, 255)
+            val fr = (midLuma + (nr - midLuma) * vibScale + 0.5f).toInt().coerceIn(0, 255)
+            val fg = (midLuma + (ng - midLuma) * vibScale + 0.5f).toInt().coerceIn(0, 255)
+            val fb = (midLuma + (nb - midLuma) * vibScale + 0.5f).toInt().coerceIn(0, 255)
 
-            toned[i] = (a shl 24) or (fr shl 16) or (fg shl 8) or fb
-            lumaBuffer[i] = 0.299f * fr + 0.587f * fg + 0.114f * fb
+            pixels[i] = (a shl 24) or (fr shl 16) or (fg shl 8) or fb
         }
 
-        val finalPixels = if (sharpenStrength > 0.01f && width >= 4 && height >= 4) {
-            applyEdgeAwareLuminanceSharpen(
-                pixels = toned,
-                luma = lumaBuffer,
+        // 3. In-place unsharp-mask luminance crispness using 3-row sliding luma buffers
+        if (sharpenStrength > 0.01f && width >= 4 && height >= 4) {
+            applyEdgeAwareLuminanceSharpenInPlace(
+                pixels = pixels,
                 width = width,
                 height = height,
                 strength = sharpenStrength,
                 noiseCoring = if (effectiveLevel == CameraEnhanceLevel.NIGHT_CLEAN) 4.5f else 2.2f
             )
-        } else {
-            toned
         }
 
         val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        output.setPixels(finalPixels, 0, width, 0, 0, width, height)
+        output.setPixels(pixels, 0, width, 0, 0, width, height)
         if (working !== source && !working.isRecycled) {
             working.recycle()
         }
@@ -232,23 +225,31 @@ object CameraPhotoQualityProcessor {
     }
 
     /**
-     * Smooths dark-region sensor noise without blurring bright textures or strong edges.
+     * Smooths dark-region sensor noise without blurring bright textures or strong edges,
+     * using a tiny 3-row sliding window to avoid allocating a second full-frame pixel buffer.
      */
-    private fun applyShadowAwareDenoise(
-        src: IntArray,
+    private fun applyShadowAwareDenoiseInPlace(
+        pixels: IntArray,
         width: Int,
         height: Int,
         strength: Float
-    ): IntArray {
-        val dst = src.copyOf()
-        if (width < 3 || height < 3 || strength <= 0.01f) return dst
+    ) {
+        if (width < 3 || height < 3 || strength <= 0.01f) return
 
         val edgeThreshold = 26f
+        var prevRow = IntArray(width)
+        var currRow = IntArray(width)
+        var nextRow = IntArray(width)
+
+        System.arraycopy(pixels, 0, prevRow, 0, width)
+        System.arraycopy(pixels, width, currRow, 0, width)
+
         for (y in 1 until height - 1) {
-            val rowOffset = y * width
+            val dstOffset = y * width
+            System.arraycopy(pixels, (y + 1) * width, nextRow, 0, width)
+
             for (x in 1 until width - 1) {
-                val idx = rowOffset + x
-                val c = src[idx]
+                val c = currRow[x]
                 val a = (c ushr 24) and 0xFF
                 val cr = (c ushr 16) and 0xFF
                 val cg = (c ushr 8) and 0xFF
@@ -265,10 +266,14 @@ object CameraPhotoQualityProcessor {
                 var wSum = 1f
 
                 for (dy in -1..1) {
-                    val nRow = (y + dy) * width
+                    val neighborSrc = when (dy) {
+                        -1 -> prevRow
+                        0 -> currRow
+                        else -> nextRow
+                    }
                     for (dx in -1..1) {
                         if (dx == 0 && dy == 0) continue
-                        val nc = src[nRow + x + dx]
+                        val nc = neighborSrc[x + dx]
                         val nr = (nc ushr 16) and 0xFF
                         val ng = (nc ushr 8) and 0xFF
                         val nb = nc and 0xFF
@@ -290,37 +295,44 @@ object CameraPhotoQualityProcessor {
                 val outR = (cr + (avgR - cr) * shadowWeight).roundToInt().coerceIn(0, 255)
                 val outG = (cg + (avgG - cg) * shadowWeight).roundToInt().coerceIn(0, 255)
                 val outB = (cb + (avgB - cb) * shadowWeight).roundToInt().coerceIn(0, 255)
-                dst[idx] = (a shl 24) or (outR shl 16) or (outG shl 8) or outB
+                pixels[dstOffset + x] = (a shl 24) or (outR shl 16) or (outG shl 8) or outB
             }
+
+            val recycledPrev = prevRow
+            prevRow = currRow
+            currRow = nextRow
+            nextRow = recycledPrev
         }
-        return dst
     }
 
     /**
-     * Unsharp-mask luminance crispness pass with noise coring and halo clamping.
+     * Unsharp-mask luminance crispness pass with noise coring and halo clamping,
+     * computed row-by-row with a 3-row luminance ring buffer in-place.
      */
-    private fun applyEdgeAwareLuminanceSharpen(
+    private fun applyEdgeAwareLuminanceSharpenInPlace(
         pixels: IntArray,
-        luma: FloatArray,
         width: Int,
         height: Int,
         strength: Float,
         noiseCoring: Float
-    ): IntArray {
-        val out = pixels.copyOf()
+    ) {
+        var prevLuma = FloatArray(width)
+        var currLuma = FloatArray(width)
+        var nextLuma = FloatArray(width)
+
+        fillRowLuma(pixels, 0, width, prevLuma)
+        fillRowLuma(pixels, width, width, currLuma)
+
         for (y in 1 until height - 1) {
             val row = y * width
-            val prevRow = row - width
-            val nextRow = row + width
-            for (x in 1 until width - 1) {
-                val idx = row + x
-                val cLuma = luma[idx]
+            fillRowLuma(pixels, (y + 1) * width, width, nextLuma)
 
-                // 3x3 weighted Gaussian-like blur of luminance
+            for (x in 1 until width - 1) {
+                val cLuma = currLuma[x]
                 val blurLuma = (
-                    luma[prevRow + x - 1] + 2f * luma[prevRow + x] + luma[prevRow + x + 1] +
-                        2f * luma[row + x - 1] + 4f * cLuma + 2f * luma[row + x + 1] +
-                        luma[nextRow + x - 1] + 2f * luma[nextRow + x] + luma[nextRow + x + 1]
+                    prevLuma[x - 1] + 2f * prevLuma[x] + prevLuma[x + 1] +
+                        2f * currLuma[x - 1] + 4f * cLuma + 2f * currLuma[x + 1] +
+                        nextLuma[x - 1] + 2f * nextLuma[x] + nextLuma[x + 1]
                     ) / 16f
 
                 val detail = cLuma - blurLuma
@@ -330,14 +342,29 @@ object CameraPhotoQualityProcessor {
                 val cored = if (detail > 0f) detail - noiseCoring else detail + noiseCoring
                 val delta = (cored * strength * 1.45f).coerceIn(-28f, 28f)
 
+                val idx = row + x
                 val c = pixels[idx]
                 val a = (c ushr 24) and 0xFF
                 val r = (((c ushr 16) and 0xFF) + delta).roundToInt().coerceIn(0, 255)
                 val g = (((c ushr 8) and 0xFF) + delta).roundToInt().coerceIn(0, 255)
                 val b = ((c and 0xFF) + delta).roundToInt().coerceIn(0, 255)
-                out[idx] = (a shl 24) or (r shl 16) or (g shl 8) or b
+                pixels[idx] = (a shl 24) or (r shl 16) or (g shl 8) or b
             }
+
+            val recycledPrev = prevLuma
+            prevLuma = currLuma
+            currLuma = nextLuma
+            nextLuma = recycledPrev
         }
-        return out
+    }
+
+    private fun fillRowLuma(pixels: IntArray, rowOffset: Int, width: Int, dest: FloatArray) {
+        for (x in 0 until width) {
+            val c = pixels[rowOffset + x]
+            val r = (c ushr 16) and 0xFF
+            val g = (c ushr 8) and 0xFF
+            val b = c and 0xFF
+            dest[x] = 0.299f * r + 0.587f * g + 0.114f * b
+        }
     }
 }

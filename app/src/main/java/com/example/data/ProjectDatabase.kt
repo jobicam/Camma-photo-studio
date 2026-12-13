@@ -77,7 +77,7 @@ abstract class StudioDatabase : RoomDatabase() {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     StudioDatabase::class.java,
-                    "lumina_studio.db"
+                    "camma_studio.db"
                 )
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()

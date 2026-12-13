@@ -33,9 +33,9 @@ data class PortablePresetBundle(
 
 object PresetLutRepository {
 
-    private const val PRESETS_DIR = "lumina_presets"
+    private const val PRESETS_DIR = "camma_presets"
     private const val PRESETS_FILE = "custom_presets.json"
-    private const val LUTS_DIR = "lumina_luts"
+    private const val LUTS_DIR = "camma_luts"
     private const val SHARE_CACHE_DIR = "shared_presets"
     private const val STALE_SHARE_MAX_AGE_MS = 24L * 60L * 60L * 1000L
 

@@ -225,7 +225,7 @@ class PhotoEditorUnitTest {
               "versionCode": 12,
               "versionName": "2.6.0",
               "releaseNotes": "Added HDR Tone Mapping",
-              "downloadUrl": "https://example.com/lumina-v2.6.0.apk",
+              "downloadUrl": "https://example.com/camma-v2.6.0.apk",
               "mandatory": true
             }
         """.trimIndent()
@@ -234,7 +234,7 @@ class PhotoEditorUnitTest {
         assertEquals(12L, parsedCustom!!.versionCode)
         assertEquals("2.6.0", parsedCustom.versionName)
         assertEquals("Added HDR Tone Mapping", parsedCustom.releaseNotes)
-        assertEquals("https://example.com/lumina-v2.6.0.apk", parsedCustom.downloadUrl)
+        assertEquals("https://example.com/camma-v2.6.0.apk", parsedCustom.downloadUrl)
         assertTrue(parsedCustom.isMandatory)
         assertTrue(com.example.processing.AppUpdateChecker.isUpdateAvailable(10L, "2.4.0", parsedCustom))
 
@@ -243,7 +243,7 @@ class PhotoEditorUnitTest {
             {
               "tag_name": "v2.4.0",
               "body": "Latest stable release",
-              "html_url": "https://github.com/example/lumina/releases/tag/v2.4.0"
+              "html_url": "https://github.com/example/camma/releases/tag/v2.4.0"
             }
         """.trimIndent()
         val parsedGh = com.example.processing.AppUpdateChecker.parseManifestJson(githubJson)
@@ -325,11 +325,11 @@ class PhotoEditorUnitTest {
             {
               "tag_name": "v2.5.0",
               "body": "Localized Gaussian smoothing & detail slider",
-              "html_url": "https://github.com/example/lumina/releases/tag/v2.5.0",
+              "html_url": "https://github.com/example/camma/releases/tag/v2.5.0",
               "assets": [
                 {
-                  "name": "LuminaPhoto.apk",
-                  "browser_download_url": "https://github.com/example/lumina/releases/download/v2.5.0/LuminaPhoto.apk"
+                  "name": "CammaPhoto.apk",
+                  "browser_download_url": "https://github.com/example/camma/releases/download/v2.5.0/CammaPhoto.apk"
                 }
               ]
             }
@@ -338,7 +338,7 @@ class PhotoEditorUnitTest {
         assertTrue(parsed != null)
         assertEquals("2.5.0", parsed!!.versionName)
         assertEquals(
-            "https://github.com/example/lumina/releases/download/v2.5.0/LuminaPhoto.apk",
+            "https://github.com/example/camma/releases/download/v2.5.0/CammaPhoto.apk",
             parsed.downloadUrl
         )
         // Older installs (v2.3.0 Build 9 & v2.4.0 Build 10) must detect v2.5.0 as available
@@ -350,7 +350,7 @@ class PhotoEditorUnitTest {
             versionCode = 11L,
             versionName = "2.5.0",
             releaseNotes = "Gaussian skin smooth",
-            downloadUrl = "https://example.com/LuminaPhoto.apk"
+            downloadUrl = "https://example.com/CammaPhoto.apk"
         )
         val reparsed = com.example.processing.AppUpdateChecker.parseManifestJson(json)
         assertTrue(reparsed != null)
@@ -370,6 +370,7 @@ class PhotoEditorUnitTest {
         assertTrue(com.example.util.AppStrings.externalLinksDisabledInBeta1Note(km).isNotBlank())
         assertFalse(com.example.processing.AppUpdateChecker.isCustomLinkEnabled("3.0.0-beta.1"))
         assertTrue(com.example.processing.AppUpdateChecker.isCustomLinkEnabled("3.0.0-beta.3"))
+        assertTrue(com.example.processing.AppUpdateChecker.isCustomLinkEnabled("3.0.0-beta.4"))
         assertEquals(
             com.example.processing.AppUpdateChecker.DEFAULT_UPDATE_FEED_URL,
             com.example.processing.AppUpdateChecker.resolveEffectiveFeedUrl(
@@ -395,7 +396,7 @@ class PhotoEditorUnitTest {
             )
         )
         assertEquals(
-            "https://github.com/jobicam/Lumina-photo-studio",
+            "https://github.com/jobicam/Camma-photo-studio",
             com.example.processing.AppUpdateChecker.DEFAULT_UPDATE_FEED_URL
         )
         assertEquals(
@@ -405,12 +406,12 @@ class PhotoEditorUnitTest {
 
         // GitHub web URL normalization -> API latest endpoint
         assertEquals(
-            "https://api.github.com/repos/alice/lumina/releases/latest",
-            com.example.processing.AppUpdateChecker.normalizeFeedUrl("https://github.com/alice/lumina")
+            "https://api.github.com/repos/alice/camma/releases/latest",
+            com.example.processing.AppUpdateChecker.normalizeFeedUrl("https://github.com/alice/camma")
         )
         assertEquals(
-            "https://api.github.com/repos/alice/lumina/releases/latest",
-            com.example.processing.AppUpdateChecker.normalizeFeedUrl("https://github.com/alice/lumina/releases")
+            "https://api.github.com/repos/alice/camma/releases/latest",
+            com.example.processing.AppUpdateChecker.normalizeFeedUrl("https://github.com/alice/camma/releases")
         )
         assertTrue(
             com.example.processing.AppUpdateChecker.containsTemplatePlaceholder(
@@ -419,7 +420,7 @@ class PhotoEditorUnitTest {
         )
         assertFalse(
             com.example.processing.AppUpdateChecker.containsTemplatePlaceholder(
-                "https://api.github.com/repos/alice/lumina/releases/latest"
+                "https://api.github.com/repos/alice/camma/releases/latest"
             )
         )
 
@@ -427,35 +428,35 @@ class PhotoEditorUnitTest {
         val tagsArrayJson = """[ { "name": "v2.5.0" } ]"""
         val parsedTag = com.example.processing.AppUpdateChecker.parseManifestJson(
             tagsArrayJson,
-            fallbackReleaseUrl = "https://github.com/alice/lumina/releases"
+            fallbackReleaseUrl = "https://github.com/alice/camma/releases"
         )
         assertTrue(parsedTag != null)
         assertEquals("2.5.0", parsedTag!!.versionName)
-        assertEquals("https://github.com/alice/lumina/releases", parsedTag.downloadUrl)
+        assertEquals("https://github.com/alice/camma/releases", parsedTag.downloadUrl)
     }
 
     @Test
     fun testAppUpdateChecker_prefixedTagsQueryParamsAndEmptyDownloadFallback() {
         // Prefixed and suffixed tag names should parse numeric semver cleanly
-        assertTrue(com.example.processing.AppUpdateChecker.compareSemanticVersions("lumina-v2.6.0-rc1", "2.5.0") > 0)
+        assertTrue(com.example.processing.AppUpdateChecker.compareSemanticVersions("camma-v2.6.0-rc1", "2.5.0") > 0)
         assertEquals(0, com.example.processing.AppUpdateChecker.compareSemanticVersions("android-2.5.0+11", "2.5.0"))
 
         // Asset URL with query parameters should still match as .apk
         val queryAssetJson = """
             {
-              "tag_name": "lumina-v2.6.0",
-              "html_url": "https://github.com/alice/lumina/releases/tag/v2.6.0",
+              "tag_name": "camma-v2.6.0",
+              "html_url": "https://github.com/alice/camma/releases/tag/v2.6.0",
               "assets": [
                 {
-                  "name": "LuminaPhoto",
-                  "browser_download_url": "https://cdn.example.com/LuminaPhoto.apk?download=1"
+                  "name": "CammaPhoto",
+                  "browser_download_url": "https://cdn.example.com/CammaPhoto.apk?download=1"
                 }
               ]
             }
         """.trimIndent()
         val parsedQuery = com.example.processing.AppUpdateChecker.parseManifestJson(queryAssetJson)
         assertTrue(parsedQuery != null)
-        assertEquals("https://cdn.example.com/LuminaPhoto.apk?download=1", parsedQuery!!.downloadUrl)
+        assertEquals("https://cdn.example.com/CammaPhoto.apk?download=1", parsedQuery!!.downloadUrl)
         assertTrue(com.example.processing.AppUpdateChecker.isUpdateAvailable(11L, "2.5.0", parsedQuery))
 
         // Empty downloadUrl should fall back to fallbackReleaseUrl
@@ -468,31 +469,31 @@ class PhotoEditorUnitTest {
         """.trimIndent()
         val parsedEmpty = com.example.processing.AppUpdateChecker.parseManifestJson(
             emptyUrlJson,
-            fallbackReleaseUrl = "https://github.com/alice/lumina/releases"
+            fallbackReleaseUrl = "https://github.com/alice/camma/releases"
         )
         assertTrue(parsedEmpty != null)
-        assertEquals("https://github.com/alice/lumina/releases", parsedEmpty!!.downloadUrl)
+        assertEquals("https://github.com/alice/camma/releases", parsedEmpty!!.downloadUrl)
 
         // GitHub /blob/ file URL normalization & friendly 404 diagnostics
         assertEquals(
-            "https://raw.githubusercontent.com/jobicam/Lumina-photo-studio/main/version.json",
+            "https://raw.githubusercontent.com/jobicam/Camma-photo-studio/main/version.json",
             com.example.processing.AppUpdateChecker.normalizeFeedUrl(
-                "https://github.com/jobicam/Lumina-photo-studio/blob/main/version.json"
+                "https://github.com/jobicam/Camma-photo-studio/blob/main/version.json"
             )
         )
         assertEquals(
-            "https://api.github.com/repos/jobicam/Lumina-photo-studio/releases/latest",
+            "https://api.github.com/repos/jobicam/Camma-photo-studio/releases/latest",
             com.example.processing.AppUpdateChecker.normalizeFeedUrl(
-                "https://github.com/jobicam/Lumina-photo-studio"
+                "https://github.com/jobicam/Camma-photo-studio"
             )
         )
         val msgNoRelease = com.example.processing.AppUpdateChecker.buildFriendly404Message(
-            "https://api.github.com/repos/jobicam/Lumina-photo-studio/releases/latest",
+            "https://api.github.com/repos/jobicam/Camma-photo-studio/releases/latest",
             repoAccessible = true
         )
         assertTrue(msgNoRelease.contains("public") && msgNoRelease.contains("Release"))
         val msgPrivate = com.example.processing.AppUpdateChecker.buildFriendly404Message(
-            "https://api.github.com/repos/jobicam/Lumina-photo-studio/releases/latest",
+            "https://api.github.com/repos/jobicam/Camma-photo-studio/releases/latest",
             repoAccessible = false
         )
         assertTrue(msgPrivate.contains("Private"))
@@ -1147,8 +1148,8 @@ class PhotoEditorUnitTest {
         val withoutYear = withYear.copy(includeYear = false)
         assertEquals("Chanthou Photo", withoutYear.resolvedText(yearOverride = "2026"))
 
-        val alreadyHasYear = withYear.copy(text = "© 2026 Lumina")
-        assertEquals("© 2026 Lumina", alreadyHasYear.resolvedText(yearOverride = "2026"))
+        val alreadyHasYear = withYear.copy(text = "© 2026 Camma")
+        assertEquals("© 2026 Camma", alreadyHasYear.resolvedText(yearOverride = "2026"))
     }
 
     @Test
@@ -1365,6 +1366,13 @@ class PhotoEditorUnitTest {
             com.example.processing.AppUpdateChecker::compareSemanticVersions
         )
         assertEquals(listOf(beta4), upcomingFromBeta3)
+
+        val upcomingFromBeta4 = com.example.model.BetaReleaseSchedule.upcomingMilestones(
+            27L,
+            "3.0.0-beta.4",
+            com.example.processing.AppUpdateChecker::compareSemanticVersions
+        )
+        assertTrue(upcomingFromBeta4.isEmpty())
 
         // 4. Countdown days calculation for Beta 3 (Dec 26, 2026)
         fun decDayMillis(dayOfMonth: Int): Long {

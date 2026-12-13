@@ -32,7 +32,7 @@ import com.example.ui.components.CameraProControlDrawer
 import com.example.ui.components.CameraQuickReviewOverlay
 import com.example.ui.components.FocusReticleOverlay
 import com.example.ui.components.UpdateCheckerModal
-import com.example.ui.theme.LuminaTheme
+import com.example.ui.theme.CammaTheme
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -51,7 +51,7 @@ class LandscapeCameraAndBeta3RobolectricTest {
     @Test
     fun updateCheckerModal_displaysBothBeta2AndBeta3ScheduleCards() {
         composeTestRule.setContent {
-            LuminaTheme {
+            CammaTheme {
                 UpdateCheckerModal(
                     updateStatus = UpdateStatus.UpToDate(
                         currentVersionName = BuildConfig.VERSION_NAME,
@@ -95,7 +95,7 @@ class LandscapeCameraAndBeta3RobolectricTest {
         )
 
         composeTestRule.setContent {
-            LuminaTheme {
+            CammaTheme {
                 CameraCaptureView(
                     lang = AppLanguage.ENGLISH,
                     onPhotoCaptured = { _, _, _, _ -> },
@@ -139,7 +139,7 @@ class LandscapeCameraAndBeta3RobolectricTest {
         Shadows.shadowOf(app).grantPermissions(Manifest.permission.CAMERA)
 
         composeTestRule.setContent {
-            LuminaTheme {
+            CammaTheme {
                 CameraCaptureView(
                     lang = AppLanguage.ENGLISH,
                     onPhotoCaptured = { _, _, _, _ -> },
@@ -165,7 +165,7 @@ class LandscapeCameraAndBeta3RobolectricTest {
         Shadows.shadowOf(app).denyPermissions(Manifest.permission.CAMERA)
 
         composeTestRule.setContent {
-            LuminaTheme {
+            CammaTheme {
                 CameraCaptureView(
                     lang = AppLanguage.ENGLISH,
                     onPhotoCaptured = { _, _, _, _ -> },
@@ -186,7 +186,7 @@ class LandscapeCameraAndBeta3RobolectricTest {
         var usePhotoClicked = false
 
         composeTestRule.setContent {
-            LuminaTheme {
+            CammaTheme {
                 Box(modifier = Modifier.fillMaxSize()) {
                     FocusReticleOverlay(
                         focusPoint = CameraFocusPoint(
@@ -240,7 +240,7 @@ class LandscapeCameraAndBeta3RobolectricTest {
     fun introLoadingScreen_landscapeDisplaysElementsAndSkipTriggersCallback() {
         var finished = false
         composeTestRule.setContent {
-            LuminaTheme {
+            CammaTheme {
                 com.example.ui.components.IntroLoadingScreen(
                     isWorkspaceReady = true,
                     lang = AppLanguage.ENGLISH,
@@ -252,8 +252,8 @@ class LandscapeCameraAndBeta3RobolectricTest {
 
         val app = ApplicationProvider.getApplicationContext<Application>()
         org.junit.Assert.assertEquals("Camma", app.getString(R.string.app_name))
-        org.junit.Assert.assertEquals("3.0.0-beta.3", BuildConfig.VERSION_NAME)
-        org.junit.Assert.assertEquals(26, BuildConfig.VERSION_CODE)
+        org.junit.Assert.assertEquals("3.0.0-beta.4", BuildConfig.VERSION_NAME)
+        org.junit.Assert.assertEquals(27, BuildConfig.VERSION_CODE)
 
         composeTestRule.onNodeWithTag("intro_loading_screen").assertIsDisplayed()
         composeTestRule.onNodeWithTag("intro_beta3_badge").assertIsDisplayed()
@@ -269,7 +269,7 @@ class LandscapeCameraAndBeta3RobolectricTest {
     fun introLoadingScreen_portraitDisplaysElementsAndSkipTriggersCallback() {
         var finished = false
         composeTestRule.setContent {
-            LuminaTheme {
+            CammaTheme {
                 com.example.ui.components.IntroLoadingScreen(
                     isWorkspaceReady = false,
                     lang = AppLanguage.KHMER,
@@ -304,7 +304,7 @@ class LandscapeCameraAndBeta3RobolectricTest {
         try {
             var latestStamp = StudioStampState.defaultCameraShotOnStamp(enabled = true, context = app)
             composeTestRule.setContent {
-                LuminaTheme {
+                CammaTheme {
                     var stampState by remember {
                         mutableStateOf(latestStamp)
                     }
@@ -391,7 +391,7 @@ class LandscapeCameraAndBeta3RobolectricTest {
             androidx.compose.runtime.CompositionLocalProvider(
                 androidx.compose.ui.platform.LocalConfiguration provides overrideConfig
             ) {
-                LuminaTheme {
+                CammaTheme {
                     if (vm.uiState.value.isCameraOpen) {
                         CameraCaptureView(
                             lang = AppLanguage.ENGLISH,
@@ -518,7 +518,7 @@ class LandscapeCameraAndBeta3RobolectricTest {
         org.robolectric.shadows.ShadowLooper.idleMainLooper()
 
         composeTestRule.setContent {
-            LuminaTheme {
+            CammaTheme {
                 com.example.ui.PhotoEditorScreen(viewModel = vm)
             }
         }

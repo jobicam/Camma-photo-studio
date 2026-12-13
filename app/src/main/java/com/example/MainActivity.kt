@@ -74,7 +74,7 @@ import com.example.ui.theme.AccentCyan
 import com.example.ui.theme.StudioBorder
 import com.example.ui.theme.StudioSurface
 import com.example.ui.theme.TextPrimary
-import com.example.ui.theme.LuminaTheme
+import com.example.ui.theme.CammaTheme
 import com.example.viewmodel.AppScreen
 import com.example.viewmodel.PhotoEditorViewModel
 import kotlinx.coroutines.delay
@@ -102,7 +102,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         )
         setContent {
-            LuminaTheme {
+            CammaTheme {
                 val uiState by viewModel.uiState.collectAsStateWithLifecycle()
                 var visibleStatus by remember { mutableStateOf<String?>(null) }
 

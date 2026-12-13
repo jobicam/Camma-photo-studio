@@ -24,7 +24,7 @@ import java.util.concurrent.TimeUnit
 
 object AppUpdateChecker {
 
-    const val DEFAULT_UPDATE_FEED_URL = "https://github.com/jobicam/Lumina-photo-studio"
+    const val DEFAULT_UPDATE_FEED_URL = "https://github.com/jobicam/Camma-photo-studio"
 
     fun isCustomLinkEnabled(versionName: String = BuildConfig.VERSION_NAME): Boolean =
         !versionName.contains("beta.1", ignoreCase = true)
@@ -35,9 +35,9 @@ object AppUpdateChecker {
         val officialApi = normalizeFeedUrl(DEFAULT_UPDATE_FEED_URL).trimEnd('/')
         return normalized.equals(officialApi, ignoreCase = true) ||
             normalized.equals(DEFAULT_UPDATE_FEED_URL, ignoreCase = true) ||
-            normalized.startsWith("https://api.github.com/repos/jobicam/Lumina-photo-studio/", ignoreCase = true) ||
-            normalized.startsWith("https://raw.githubusercontent.com/jobicam/Lumina-photo-studio/", ignoreCase = true) ||
-            normalized.startsWith("https://github.com/jobicam/Lumina-photo-studio/", ignoreCase = true)
+            normalized.startsWith("https://api.github.com/repos/jobicam/Camma-photo-studio/", ignoreCase = true) ||
+            normalized.startsWith("https://raw.githubusercontent.com/jobicam/Camma-photo-studio/", ignoreCase = true) ||
+            normalized.startsWith("https://github.com/jobicam/Camma-photo-studio/", ignoreCase = true)
     }
 
     fun resolveEffectiveFeedUrl(

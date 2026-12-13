@@ -253,7 +253,7 @@ class PhotoEditorRobolectricTest {
         )
 
         assertEquals(
-            "https://api.github.com/repos/jobicam/Lumina-photo-studio/releases/latest",
+            "https://api.github.com/repos/jobicam/Camma-photo-studio/releases/latest",
             com.example.processing.AppUpdateChecker.normalizeFeedUrl(
                 com.example.processing.AppUpdateChecker.DEFAULT_UPDATE_FEED_URL
             )
@@ -325,8 +325,8 @@ class PhotoEditorRobolectricTest {
     @Test
     fun testUpgradeMigrationFromOldVersion_preservesSettingsAndRecordsPreviousVersion() {
         val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
-        val settingsPrefs = app.getSharedPreferences("lumina_settings_prefs", android.content.Context.MODE_PRIVATE)
-        val versionPrefs = app.getSharedPreferences("lumina_version_prefs", android.content.Context.MODE_PRIVATE)
+        val settingsPrefs = app.getSharedPreferences("camma_settings_prefs", android.content.Context.MODE_PRIVATE)
+        val versionPrefs = app.getSharedPreferences("camma_version_prefs", android.content.Context.MODE_PRIVATE)
 
         // Simulate a device upgrading from v2.4.0 (versionCode 10) with custom settings
         settingsPrefs.edit()
@@ -532,7 +532,7 @@ class PhotoEditorRobolectricTest {
     fun testImageExporter_shareBitmapUsesContentUriAndPrunesStaleCacheFiles() {
         val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
         val cacheImages = java.io.File(app.cacheDir, "images").apply { mkdirs() }
-        val staleFile = java.io.File(cacheImages, "lumina_share_stale.jpg").apply {
+        val staleFile = java.io.File(cacheImages, "camma_share_stale.jpg").apply {
             writeBytes(byteArrayOf(1, 2, 3))
             setLastModified(System.currentTimeMillis() - 100_000_000L)
         }
@@ -775,7 +775,7 @@ class PhotoEditorRobolectricTest {
             lutIntensity = 0.85f
         )
         val json = com.example.processing.PresetLutRepository.exportPresetToJson(preset, importedLut)
-        val presetImport = com.example.processing.PresetLutRepository.importFromText(app, "golden.lumina.json", json)
+        val presetImport = com.example.processing.PresetLutRepository.importFromText(app, "golden.camma.json", json)
         assertTrue(presetImport is com.example.processing.PresetLutImportResult.ImportedPreset)
 
         // 3. Share Intents use FileProvider content:// URIs
@@ -945,23 +945,23 @@ class PhotoEditorRobolectricTest {
         // 1. Direct APK URL detection
         assertTrue(
             com.example.processing.AppUpdateChecker.isDirectApkUrl(
-                "https://github.com/jobicam/Lumina-photo-studio/releases/download/v2.10.1/app-release.apk"
+                "https://github.com/jobicam/Camma-photo-studio/releases/download/v2.10.1/app-release.apk"
             )
         )
         assertTrue(
             com.example.processing.AppUpdateChecker.isDirectApkUrl(
-                "https://cdn.example.com/lumina.apk?dl=1#mirror"
+                "https://cdn.example.com/camma.apk?dl=1#mirror"
             )
         )
         assertTrue(
             !com.example.processing.AppUpdateChecker.isDirectApkUrl(
-                "https://github.com/jobicam/Lumina-photo-studio/releases/tag/v2.10.1"
+                "https://github.com/jobicam/Camma-photo-studio/releases/tag/v2.10.1"
             )
         )
 
         // 2. APK magic header validation (PK\x03\x04) vs invalid HTML/empty file
         val updatesDir = java.io.File(context.cacheDir, "updates").apply { mkdirs() }
-        val validApk = java.io.File(updatesDir, "lumina-update-2.10.1.apk")
+        val validApk = java.io.File(updatesDir, "camma-update-2.10.1.apk")
         validApk.writeBytes(byteArrayOf(0x50, 0x4B, 0x03, 0x04, 0x14, 0x00, 0x00, 0x00))
         assertTrue(com.example.processing.AppUpdateChecker.isValidApkFile(validApk))
 
@@ -969,7 +969,7 @@ class PhotoEditorRobolectricTest {
         htmlFile.writeText("<html><body>404 Not Found</body></html>")
         assertTrue(!com.example.processing.AppUpdateChecker.isValidApkFile(htmlFile))
 
-        val partialFile = java.io.File(updatesDir, "lumina-update-2.10.1.apk.part")
+        val partialFile = java.io.File(updatesDir, "camma-update-2.10.1.apk.part")
         partialFile.writeBytes(byteArrayOf(0x50, 0x4B))
         com.example.processing.AppUpdateChecker.cleanupPartialApkDownloads(context)
         assertTrue(!partialFile.exists())
@@ -1792,12 +1792,12 @@ class PhotoEditorRobolectricTest {
             com.example.processing.ImageExporter.saveToGallery(
                 context = app,
                 bitmap = promoted,
-                customFilename = "lumina_v2124_test"
+                customFilename = "camma_v2124_test"
             )
         }
         assertTrue("Buffered MediaStore saveToGallery should succeed: ${saveRes.exceptionOrNull()}", saveRes.isSuccess)
         val savedInfo = saveRes.getOrThrow()
-        assertEquals("lumina_v2124_test.jpg", savedInfo.filename)
+        assertEquals("camma_v2124_test.jpg", savedInfo.filename)
         assertEquals(1600, savedInfo.width)
         assertEquals(1200, savedInfo.height)
     }
@@ -1873,7 +1873,7 @@ class PhotoEditorRobolectricTest {
                 source = src,
                 watermark = com.example.model.WatermarkState(
                     enabled = true,
-                    text = "Lumina Studio",
+                    text = "Camma Studio",
                     style = style,
                     position = com.example.model.WatermarkPosition.BOTTOM_RIGHT,
                     opacity = 0.90f,
@@ -1895,7 +1895,7 @@ class PhotoEditorRobolectricTest {
             adjustments = AdjustmentState(contrast = 12f),
             watermark = com.example.model.WatermarkState(
                 enabled = true,
-                text = "Lumina Studio",
+                text = "Camma Studio",
                 style = com.example.model.WatermarkStyle.SIGNATURE,
                 opacity = 0.85f
             )
@@ -2027,9 +2027,9 @@ class PhotoEditorRobolectricTest {
         vm.toggleWatermark(true)
         assertTrue(vm.uiState.value.watermark.enabled)
         vm.updateWatermark {
-            it.copy(text = "Lumina Pro", style = com.example.model.WatermarkStyle.SIGNATURE)
+            it.copy(text = "Camma Pro", style = com.example.model.WatermarkStyle.SIGNATURE)
         }
-        assertEquals("Lumina Pro", vm.uiState.value.watermark.text)
+        assertEquals("Camma Pro", vm.uiState.value.watermark.text)
         assertEquals(com.example.model.WatermarkStyle.SIGNATURE, vm.uiState.value.watermark.style)
         vm.undo()
         assertEquals(com.example.model.WatermarkStyle.CORNER_TAG, vm.uiState.value.watermark.style)
@@ -2067,7 +2067,7 @@ class PhotoEditorRobolectricTest {
     @Test
     fun testShotOnDeviceName_settingsGlobalResolutionAndNarrowCanvasRendering() {
         val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
-        val prefs = app.getSharedPreferences("lumina_settings_prefs", android.content.Context.MODE_PRIVATE)
+        val prefs = app.getSharedPreferences("camma_settings_prefs", android.content.Context.MODE_PRIVATE)
         val previousDeviceName = android.provider.Settings.Global.getString(
             app.contentResolver,
             android.provider.Settings.Global.DEVICE_NAME

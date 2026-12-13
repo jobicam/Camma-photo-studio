@@ -815,6 +815,29 @@ object AppStrings {
     fun introSkipButton(lang: AppLanguage) =
         if (isKhmer(lang)) "រំលង" else "Skip"
 
+    fun beta4ActiveBadge(lang: AppLanguage) =
+        if (isKhmer(lang)) "កំណែ Beta 4 ផ្លូវការ" else "Beta 4 Active"
+
+    fun beta4ActiveTitle(lang: AppLanguage) =
+        if (isKhmer(lang)) "កំណែផ្លូវការ៖ v3.0.0-beta.4 (Build 27)" else "Active Release: v3.0.0-beta.4 (Build 27)"
+
+    fun beta4ActiveSummary(lang: AppLanguage) = if (isKhmer(lang)) {
+        "កំណែ Beta 4 ផ្លូវការ៖ កាមេរ៉ា Viewfinder រលូនភ្លាមៗ ប្តូរកញ្ចក់មុខ/ក្រោយត្រឹមត្រូវ តម្រងហ្វីល & 3D LUTs ថ្មី ពន្លឺ Halation/Streak និងម៉ាក Camma ពេញលេញ។"
+    } else {
+        "Official Beta 4 studio build — instant hardware camera viewfinder, front/rear lens fixes, curated film stocks & 3D LUTs, optical halation/streak, and unified Camma polish."
+    }
+
+    fun introReleaseBadge(
+        versionName: String = com.example.BuildConfig.VERSION_NAME,
+        lang: AppLanguage
+    ): String = when {
+        versionName.contains("beta.4", ignoreCase = true) ->
+            if (isKhmer(lang)) "កំណែថ្មី Beta 4 • Camma" else "Beta 4 • Camma Studio"
+        versionName.contains("beta.3", ignoreCase = true) ->
+            if (isKhmer(lang)) "កំណែថ្មី Beta 3 • Intro" else "Beta 3 • Studio Intro"
+        else -> "Camma • v$versionName"
+    }
+
     fun introBeta3Badge(lang: AppLanguage) =
-        if (isKhmer(lang)) "កំណែថ្មី Beta 3 • Intro" else "Beta 3 • Studio Intro"
+        introReleaseBadge(versionName = com.example.BuildConfig.VERSION_NAME, lang = lang)
 }
