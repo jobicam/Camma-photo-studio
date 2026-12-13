@@ -909,30 +909,62 @@ class PhotoEditorViewModel @JvmOverloads constructor(
         initialFilterIntensity: Float = 1.0f,
         initialStamp: StudioStampState = StudioStampState()
     ) {
+        if (bitmap.isRecycled || bitmap.width <= 0 || bitmap.height <= 0) return
         photoLoadJob?.cancel()
         photoLoadJob = viewModelScope.launch {
             _uiState.update { it.copy(isProcessing = true) }
             try {
-                val loaded = withContext(Dispatchers.Default) {
+                var loaded = withContext(Dispatchers.Default) {
                     val settings = _uiState.value.settings
                     val maxDim = maxOf(settings.maxResolution, settings.cameraResolutionTier.maxDimension)
-                    BitmapProcessor.downscaleIfNeeded(bitmap, maxDim)
+                    try {
+                        BitmapProcessor.downscaleIfNeeded(bitmap, maxDim)
+                    } catch (_: OutOfMemoryError) {
+                        System.gc()
+                        BitmapProcessor.downscaleIfNeeded(bitmap, minOf(maxDim, 1600))
+                    }
                 }
                 ensureActive()
+                if (loaded.isRecycled) return@launch
+                if (loaded !== bitmap && !bitmap.isRecycled) {
+                    bitmap.recycle()
+                }
                 if (initialStamp.hasVisibleEffect && initialStamp.label.isNotBlank()) {
                     prefs.edit().putString("stamp_saved_label", initialStamp.label.trim().take(28)).apply()
                 }
-                setNewInitialBitmap(
-                    bitmap = loaded,
-                    autoNavigate = true,
-                    initialPreset = initialPreset,
-                    initialFilterIntensity = initialFilterIntensity,
-                    initialStamp = initialStamp,
-                    sessionSource = PhotoSessionSource.CAMERA
-                )
+                try {
+                    setNewInitialBitmap(
+                        bitmap = loaded,
+                        autoNavigate = true,
+                        initialPreset = initialPreset,
+                        initialFilterIntensity = initialFilterIntensity,
+                        initialStamp = initialStamp,
+                        sessionSource = PhotoSessionSource.CAMERA
+                    )
+                } catch (_: OutOfMemoryError) {
+                    System.gc()
+                    val fallback = withContext(Dispatchers.Default) {
+                        BitmapProcessor.downscaleIfNeeded(loaded, 1600)
+                    }
+                    if (fallback !== loaded && !loaded.isRecycled) {
+                        loaded.recycle()
+                    }
+                    loaded = fallback
+                    setNewInitialBitmap(
+                        bitmap = loaded,
+                        autoNavigate = true,
+                        initialPreset = initialPreset,
+                        initialFilterIntensity = initialFilterIntensity,
+                        initialStamp = initialStamp,
+                        sessionSource = PhotoSessionSource.CAMERA
+                    )
+                }
                 if (initialPreset != FilterPresets.NONE || initialStamp.hasVisibleEffect) {
                     triggerRender()
                 }
+            } catch (_: OutOfMemoryError) {
+                val lang = _uiState.value.settings.appLanguage
+                _uiState.update { it.copy(statusMessage = AppStrings.cameraCaptureFailed(lang, "Low memory")) }
             } finally {
                 _uiState.update { it.copy(isProcessing = false) }
             }
@@ -947,6 +979,11 @@ class PhotoEditorViewModel @JvmOverloads constructor(
     ): Result<SavedImageInfo> {
         val currentSettings = _uiState.value.settings
         val lang = currentSettings.appLanguage
+        if (bitmap.isRecycled || bitmap.width <= 0 || bitmap.height <= 0) {
+            val err = IllegalStateException("Captured bitmap unavailable")
+            _uiState.update { it.copy(statusMessage = AppStrings.statusSaveFailed(lang, err.localizedMessage)) }
+            return Result.failure(err)
+        }
         val rendered = withContext(Dispatchers.Default) {
             val hasFilter = preset != FilterPresets.NONE && intensity > 0.01f
             if (!hasFilter && !stamp.hasVisibleEffect) {
@@ -997,6 +1034,7 @@ class PhotoEditorViewModel @JvmOverloads constructor(
         initialStamp: StudioStampState = StudioStampState(),
         sessionSource: PhotoSessionSource = PhotoSessionSource.SAMPLE_PORTRAIT
     ) {
+        if (bitmap.isRecycled) return
         renderJob?.cancel()
         enhanceJob?.cancel()
         sceneAnalyzeJob?.cancel()
@@ -1008,7 +1046,7 @@ class PhotoEditorViewModel @JvmOverloads constructor(
         undoStack.clear()
         redoStack.clear()
         continuousEditSnapshotted = false
-        val copyBmp = bitmap.copy(Bitmap.Config.ARGB_8888, true)
+        val copyBmp = bitmap.copy(Bitmap.Config.ARGB_8888, true) ?: bitmap
         val lang = _uiState.value.settings.appLanguage
         val now = System.currentTimeMillis()
         _uiState.update {

@@ -487,4 +487,67 @@ class CameraQualityBeta4RobolectricTest {
         assertEquals(300, stamped.height)
         assertFalse(stamped === base)
     }
+
+    @Test
+    fun orientationMappingAndAspectStrategy_remainDeterministicAcrossAngles() {
+        assertNull(CameraStudioUtils.surfaceRotationForOrientationDegrees(-1))
+        assertEquals(Surface.ROTATION_0, CameraStudioUtils.surfaceRotationForOrientationDegrees(0))
+        assertEquals(Surface.ROTATION_270, CameraStudioUtils.surfaceRotationForOrientationDegrees(90))
+        assertEquals(Surface.ROTATION_180, CameraStudioUtils.surfaceRotationForOrientationDegrees(180))
+        assertEquals(Surface.ROTATION_90, CameraStudioUtils.surfaceRotationForOrientationDegrees(270))
+
+        assertEquals(CameraAspectRatio.RATIO_16_9, CameraStudioUtils.effectiveSensorAspectRatio(CameraAspectRatio.RATIO_16_9))
+        assertEquals(CameraAspectRatio.RATIO_4_3, CameraStudioUtils.effectiveSensorAspectRatio(CameraAspectRatio.RATIO_4_3))
+        assertEquals(CameraAspectRatio.RATIO_4_3, CameraStudioUtils.effectiveSensorAspectRatio(CameraAspectRatio.RATIO_1_1))
+        assertEquals(CameraAspectRatio.RATIO_4_3, CameraStudioUtils.effectiveSensorAspectRatio(CameraAspectRatio.FULL))
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun decodeJpegWithOomFallback_andProcessor_handleCorruptBytesAndImmutableInputsSafely() {
+        assertNull(CameraStudioUtils.decodeJpegBytesWithOomFallback(ByteArray(0), maxDimension = 3840))
+        assertNull(CameraStudioUtils.decodeJpegBytesWithOomFallback(byteArrayOf(1, 2, 3, 4), maxDimension = 3840))
+
+        val mutableSrc = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(Color.rgb(30, 40, 50))
+        }
+        val reused = CameraPhotoQualityProcessor.enhanceCapturedPhoto(
+            source = mutableSrc,
+            captureMode = CameraCaptureMode.MAX_QUALITY,
+            enhanceLevel = CameraEnhanceLevel.NATURAL
+        )
+        assertTrue("Mutable ARGB_8888 input should be processed in-place to save peak heap", reused === mutableSrc)
+
+        val immutableSrc = mutableSrc.copy(Bitmap.Config.ARGB_8888, false)
+        val processedCopy = CameraPhotoQualityProcessor.enhanceCapturedPhoto(
+            source = immutableSrc,
+            captureMode = CameraCaptureMode.MAX_QUALITY,
+            enhanceLevel = CameraEnhanceLevel.CRISP_PRO
+        )
+        assertFalse("Immutable input must yield a distinct processed bitmap", processedCopy === immutableSrc)
+        assertFalse(processedCopy.isRecycled)
+    }
+
+    @Test
+    fun viewModel_loadCapturedBitmap_ignoresRecycledInputSafely() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val vm = PhotoEditorViewModel(app, SavedStateHandle())
+        val deadline = System.currentTimeMillis() + 5_000L
+        while (vm.uiState.value.workingBitmap == null && System.currentTimeMillis() < deadline) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(20L)
+        }
+        val initialBitmap = vm.uiState.value.workingBitmap
+        assertNotNull(initialBitmap)
+
+        val recycled = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
+        recycled.recycle()
+        vm.loadCapturedBitmap(recycled)
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+        assertFalse(vm.uiState.value.isProcessing)
+        assertTrue(vm.uiState.value.workingBitmap === initialBitmap)
+        assertEquals("3.0.0-beta.4", BuildConfig.VERSION_NAME)
+        assertEquals(27, BuildConfig.VERSION_CODE)
+    }
 }

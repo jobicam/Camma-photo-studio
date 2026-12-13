@@ -492,6 +492,10 @@ fun CameraCaptureView(
     var isCapturing by remember { mutableStateOf(false) }
     var captureSessionToken by remember { mutableIntStateOf(0) }
     var viewfinderSize by remember { mutableStateOf(IntSize.Zero) }
+    var lastPhysicalRotation by remember { mutableStateOf<Int?>(null) }
+    var availableBackCamera by remember { mutableStateOf(true) }
+    var availableFrontCamera by remember { mutableStateOf(true) }
+    var cameraAvailabilityResolved by remember { mutableStateOf(false) }
 
     // Pro Controls & Shot-On Stamp State
     var showProDrawer by rememberSaveable { mutableStateOf(false) }
@@ -560,22 +564,45 @@ fun CameraCaptureView(
 
     val updateSessionThumbnail: (Bitmap) -> Unit = { source ->
         if (!source.isRecycled && source.width > 1 && source.height > 1) {
-            val scaled = BitmapProcessor.downscaleIfNeeded(source, 160)
-            val safeThumb = if (scaled === source) {
-                source.copy(source.config ?: Bitmap.Config.ARGB_8888, false)
-            } else {
-                scaled
+            try {
+                val scaled = BitmapProcessor.downscaleIfNeeded(source, 160)
+                val safeThumb = if (scaled === source) {
+                    source.copy(source.config ?: Bitmap.Config.ARGB_8888, false)
+                } else {
+                    scaled
+                }
+                if (safeThumb != null) {
+                    val oldThumb = lastShotThumbnail
+                    lastShotThumbnail = safeThumb
+                    if (oldThumb != null && oldThumb !== safeThumb && !oldThumb.isRecycled) {
+                        oldThumb.recycle()
+                    }
+                }
+            } catch (_: OutOfMemoryError) {
+                // Skip optional thumbnail refresh cleanly when memory is tight
             }
-            val oldThumb = lastShotThumbnail
-            lastShotThumbnail = safeThumb
-            if (oldThumb != null && oldThumb !== safeThumb && !oldThumb.isRecycled) {
-                oldThumb.recycle()
+        }
+    }
+
+    // Cancel active countdowns, fill-flash, and torch cleanly whenever app goes to background
+    DisposableEffect(lifecycleOwner) {
+        val pauseObserver = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE) {
+                countdownSeconds = 0
+                showFrontScreenFlash = false
+                showShutterBlink = false
+                runCatching { boundCamera?.cameraControl?.enableTorch(false) }
             }
+        }
+        lifecycleOwner.lifecycle.addObserver(pauseObserver)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(pauseObserver)
         }
     }
 
     BackHandler {
         when {
+            isSavingReviewPhoto -> Unit
             pendingReviewShot != null -> {
                 val bmp = pendingReviewShot?.bitmap
                 pendingReviewShot = null
@@ -598,7 +625,9 @@ fun CameraCaptureView(
             showShutterBlink = false
             val pending = pendingReviewShot?.bitmap
             pendingReviewShot = null
-            if (pending != null && !pending.isRecycled) pending.recycle()
+            if (!isSavingReviewPhoto && pending != null && !pending.isRecycled) {
+                pending.recycle()
+            }
             val thumb = lastShotThumbnail
             lastShotThumbnail = null
             if (thumb != null && !thumb.isRecycled) thumb.recycle()
@@ -742,16 +771,16 @@ fun CameraCaptureView(
         runCatching { boundCamera?.cameraControl?.enableTorch(enableTorch) }
     }
 
-    // Keep Preview aligned with display rotation while driving ImageCapture cleanly from physical orientation
+    // Keep Preview aligned with display rotation while driving ImageCapture cleanly from persistent physical orientation
     DisposableEffect(context, previewView, isLandscapeConfig) {
-        var lastPhysicalRotation: Int? = null
         val syncPreviewRotation: (Int) -> Unit = { rotation ->
             runCatching {
                 if (previewUseCase?.targetRotation != rotation) {
                     previewUseCase?.targetRotation = rotation
                 }
-                if (lastPhysicalRotation == null && imageCapture?.targetRotation != rotation) {
-                    imageCapture?.targetRotation = rotation
+                val resolvedCaptureRotation = lastPhysicalRotation ?: rotation
+                if (imageCapture?.targetRotation != resolvedCaptureRotation) {
+                    imageCapture?.targetRotation = resolvedCaptureRotation
                 }
             }
         }
@@ -786,13 +815,7 @@ fun CameraCaptureView(
 
         val orientationListener = object : OrientationEventListener(context) {
             override fun onOrientationChanged(orientation: Int) {
-                if (orientation == ORIENTATION_UNKNOWN) return
-                val targetRot = when (orientation) {
-                    in 45 until 135 -> Surface.ROTATION_270
-                    in 135 until 225 -> Surface.ROTATION_180
-                    in 225 until 315 -> Surface.ROTATION_90
-                    else -> Surface.ROTATION_0
-                }
+                val targetRot = CameraStudioUtils.surfaceRotationForOrientationDegrees(orientation) ?: return
                 lastPhysicalRotation = targetRot
                 runCatching {
                     if (imageCapture?.targetRotation != targetRot) {
@@ -817,8 +840,20 @@ fun CameraCaptureView(
         }
     }
 
+    val effectiveStreamAspect = CameraStudioUtils.effectiveSensorAspectRatio(aspectRatio)
+    LaunchedEffect(aspectRatio, previewView) {
+        val targetScaleType = if (aspectRatio == CameraAspectRatio.FULL) {
+            PreviewView.ScaleType.FILL_CENTER
+        } else {
+            PreviewView.ScaleType.FIT_CENTER
+        }
+        if (previewView.scaleType != targetScaleType) {
+            previewView.scaleType = targetScaleType
+        }
+    }
+
     // Bind 2-stream hardware CameraX session (Preview + ImageCapture only for instant lag-free framing)
-    DisposableEffect(lensFacing, captureMode, lifecycleOwner) {
+    DisposableEffect(lensFacing, captureMode, effectiveStreamAspect, lifecycleOwner) {
         var activeProvider: ProcessCameraProvider? = null
         var disposed = false
         val mainExecutor = ContextCompat.getMainExecutor(context)
@@ -834,27 +869,47 @@ fun CameraCaptureView(
                 val cameraProvider = cameraProviderFuture.get()
                 activeProvider = cameraProvider
                 val initialRotation = resolveDisplayRotation(context, previewView, isLandscapeConfig)
+                val initialCaptureRotation = lastPhysicalRotation ?: initialRotation
 
-                val requestedSelector = CameraSelector.Builder()
-                    .requireLensFacing(lensFacing)
+                val backSelector = CameraSelector.Builder()
+                    .requireLensFacing(CameraSelector.LENS_FACING_BACK)
                     .build()
-                val fallbackLens = if (lensFacing == CameraSelector.LENS_FACING_FRONT) {
+                val frontSelector = CameraSelector.Builder()
+                    .requireLensFacing(CameraSelector.LENS_FACING_FRONT)
+                    .build()
+                val hasBack = runCatching { cameraProvider.hasCamera(backSelector) }.getOrDefault(false)
+                val hasFront = runCatching { cameraProvider.hasCamera(frontSelector) }.getOrDefault(false)
+                availableBackCamera = hasBack
+                availableFrontCamera = hasFront
+                cameraAvailabilityResolved = hasBack || hasFront
+
+                val wantsFront = lensFacing == CameraSelector.LENS_FACING_FRONT
+                val hasRequested = if (wantsFront) hasFront else hasBack
+                val hasFallback = if (wantsFront) hasBack else hasFront
+                val fallbackLens = if (wantsFront) {
                     CameraSelector.LENS_FACING_BACK
                 } else {
                     CameraSelector.LENS_FACING_FRONT
                 }
-                val fallbackSelector = CameraSelector.Builder()
-                    .requireLensFacing(fallbackLens)
-                    .build()
 
-                val resolvedSelector = when {
-                    runCatching { cameraProvider.hasCamera(requestedSelector) }.getOrDefault(false) -> requestedSelector
-                    runCatching { cameraProvider.hasCamera(fallbackSelector) }.getOrDefault(false) -> {
-                        lensFacing = fallbackLens
-                        fallbackSelector
-                    }
-                    else -> requestedSelector
+                if (!hasRequested && hasFallback) {
+                    lensFacing = fallbackLens
+                    return@addListener
                 }
+                if (!hasRequested && !hasFallback) {
+                    runCatching { cameraProvider.unbindAll() }
+                    boundCamera = null
+                    previewUseCase = null
+                    imageCapture = null
+                    Toast.makeText(
+                        context,
+                        AppStrings.cameraUnavailableToast(lang),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    return@addListener
+                }
+
+                val resolvedSelector = if (wantsFront) frontSelector else backSelector
 
                 val captureFlash = when (flashMode) {
                     CameraFlashMode.OFF -> ImageCapture.FLASH_MODE_OFF
@@ -864,16 +919,16 @@ fun CameraCaptureView(
 
                 var boundPreview = buildProPreviewUseCase(
                     initialRotation = initialRotation,
-                    aspectRatio = CameraAspectRatio.RATIO_4_3,
+                    aspectRatio = effectiveStreamAspect,
                     whiteBalance = whiteBalance,
                     enableStabilization = true,
                     surfaceProvider = previewView.surfaceProvider
                 )
                 var boundCapture = buildProImageCaptureUseCase(
-                    initialRotation = initialRotation,
+                    initialRotation = initialCaptureRotation,
                     captureFlash = captureFlash,
                     captureMode = captureMode,
-                    aspectRatio = CameraAspectRatio.RATIO_4_3,
+                    aspectRatio = effectiveStreamAspect,
                     whiteBalance = whiteBalance,
                     allowZsl = true
                 )
@@ -890,16 +945,16 @@ fun CameraCaptureView(
                     // Fallback: retry without preview stabilization & ZSL if unsupported by sensor/device
                     boundPreview = buildProPreviewUseCase(
                         initialRotation = initialRotation,
-                        aspectRatio = CameraAspectRatio.RATIO_4_3,
+                        aspectRatio = effectiveStreamAspect,
                         whiteBalance = whiteBalance,
                         enableStabilization = false,
                         surfaceProvider = previewView.surfaceProvider
                     )
                     boundCapture = buildProImageCaptureUseCase(
-                        initialRotation = initialRotation,
+                        initialRotation = initialCaptureRotation,
                         captureFlash = captureFlash,
                         captureMode = captureMode,
-                        aspectRatio = CameraAspectRatio.RATIO_4_3,
+                        aspectRatio = effectiveStreamAspect,
                         whiteBalance = whiteBalance,
                         allowZsl = false
                     )
@@ -913,6 +968,7 @@ fun CameraCaptureView(
                 }
 
                 previewUseCase = boundPreview
+                boundCapture.targetRotation = lastPhysicalRotation ?: initialRotation
                 imageCapture = boundCapture
                 boundCamera = camera
                 val zs = camera.cameraInfo.zoomState.value
@@ -936,6 +992,9 @@ fun CameraCaptureView(
             } catch (e: Exception) {
                 e.printStackTrace()
                 if (!disposed) {
+                    boundCamera = null
+                    previewUseCase = null
+                    imageCapture = null
                     Toast.makeText(
                         context,
                         AppStrings.cameraUnavailableToast(lang),
@@ -955,7 +1014,7 @@ fun CameraCaptureView(
             isCapturing = false
             isEnhancingPhoto = false
             showFrontScreenFlash = false
-            activeProvider?.unbindAll()
+            runCatching { activeProvider?.unbindAll() }
         }
     }
 
@@ -996,93 +1055,146 @@ fun CameraCaptureView(
                         captureExecutor,
                         object : ImageCapture.OnImageCapturedCallback() {
                             override fun onCaptureSuccess(imageProxy: ImageProxy) {
-                                val rotationDegrees = imageProxy.imageInfo.rotationDegrees
-                                val rawBitmap = try {
-                                    if (imageProxy.format == ImageFormat.JPEG && imageProxy.planes.isNotEmpty()) {
+                                var decodedBitmap: Bitmap? = null
+                                var boundedBitmap: Bitmap? = null
+                                var finalBitmap: Bitmap? = null
+                                try {
+                                    val rotationDegrees = imageProxy.imageInfo.rotationDegrees
+                                    decodedBitmap = if (imageProxy.format == ImageFormat.JPEG && imageProxy.planes.isNotEmpty()) {
                                         val buffer = imageProxy.planes[0].buffer
                                         val bytes = ByteArray(buffer.remaining())
                                         buffer.get(bytes)
-                                        CameraStudioUtils.decodeJpegBytesBounded(
+                                        CameraStudioUtils.decodeJpegBytesWithOomFallback(
                                             jpegBytes = bytes,
                                             maxDimension = appliedResolutionTier.maxDimension
-                                        ) ?: imageProxy.toBitmap()
+                                        ) ?: runCatching { imageProxy.toBitmap() }.getOrNull()
                                     } else {
-                                        imageProxy.toBitmap()
+                                        runCatching { imageProxy.toBitmap() }.getOrNull()
                                     }
-                                } finally {
-                                    imageProxy.close()
-                                }
+                                    runCatching { imageProxy.close() }
 
-                                if (!isViewActive || captureSessionToken != requestToken) {
-                                    if (!rawBitmap.isRecycled) rawBitmap.recycle()
-                                    mainExec.execute {
-                                        showFrontScreenFlash = false
-                                        isCapturing = false
-                                        isEnhancingPhoto = false
+                                    val rawBitmap = decodedBitmap
+                                    if (rawBitmap == null || rawBitmap.isRecycled) {
+                                        mainExec.execute {
+                                            showFrontScreenFlash = false
+                                            isEnhancingPhoto = false
+                                            isCapturing = false
+                                            if (isViewActive && captureSessionToken == requestToken) {
+                                                Toast.makeText(
+                                                    context,
+                                                    AppStrings.cameraCaptureFailed(lang, "Unable to decode frame"),
+                                                    Toast.LENGTH_SHORT
+                                                ).show()
+                                            }
+                                        }
+                                        return
                                     }
-                                    return
-                                }
 
-                                // Single-pass orientation, selfie mirror, aspect crop & resolution bound transform
-                                val boundedBitmap = CameraStudioUtils.transformCapturedBitmap(
-                                    source = rawBitmap,
-                                    rotationDegrees = rotationDegrees,
-                                    mirrorHorizontal = shouldMirrorSelfie,
-                                    aspectRatio = appliedAspect,
-                                    maxDimension = appliedResolutionTier.maxDimension
-                                )
-                                if (boundedBitmap !== rawBitmap && !rawBitmap.isRecycled) {
-                                    rawBitmap.recycle()
-                                }
+                                    if (!isViewActive || captureSessionToken != requestToken) {
+                                        if (!rawBitmap.isRecycled) rawBitmap.recycle()
+                                        mainExec.execute {
+                                            showFrontScreenFlash = false
+                                            isCapturing = false
+                                            isEnhancingPhoto = false
+                                        }
+                                        return
+                                    }
 
-                                val willEnhance = appliedCaptureMode == CameraCaptureMode.HDR_STUDIO ||
-                                    (appliedCaptureMode != CameraCaptureMode.FAST_ZSL &&
-                                        appliedEnhanceLevel != CameraEnhanceLevel.OFF)
-                                if (willEnhance) {
-                                    mainExec.execute {
-                                        if (isViewActive && captureSessionToken == requestToken) {
-                                            isEnhancingPhoto = true
+                                    // Single-pass orientation, selfie mirror, aspect crop & resolution bound transform
+                                    boundedBitmap = CameraStudioUtils.transformCapturedBitmap(
+                                        source = rawBitmap,
+                                        rotationDegrees = rotationDegrees,
+                                        mirrorHorizontal = shouldMirrorSelfie,
+                                        aspectRatio = appliedAspect,
+                                        maxDimension = appliedResolutionTier.maxDimension
+                                    )
+                                    if (boundedBitmap !== rawBitmap && !rawBitmap.isRecycled) {
+                                        rawBitmap.recycle()
+                                    }
+                                    decodedBitmap = null
+
+                                    val willEnhance = appliedCaptureMode == CameraCaptureMode.HDR_STUDIO ||
+                                        (appliedCaptureMode != CameraCaptureMode.FAST_ZSL &&
+                                            appliedEnhanceLevel != CameraEnhanceLevel.OFF)
+                                    if (willEnhance) {
+                                        mainExec.execute {
+                                            if (isViewActive && captureSessionToken == requestToken) {
+                                                isEnhancingPhoto = true
+                                            }
                                         }
                                     }
-                                }
 
-                                val finalBitmap = if (appliedCaptureMode == CameraCaptureMode.FAST_ZSL &&
-                                    appliedEnhanceLevel == CameraEnhanceLevel.OFF
-                                ) {
-                                    boundedBitmap
-                                } else {
-                                    val enhanced = CameraPhotoQualityProcessor.enhanceCapturedPhoto(
-                                        source = boundedBitmap,
-                                        captureMode = appliedCaptureMode,
-                                        enhanceLevel = appliedEnhanceLevel
-                                    )
-                                    if (enhanced !== boundedBitmap && !boundedBitmap.isRecycled) {
-                                        boundedBitmap.recycle()
-                                    }
-                                    enhanced
-                                }
-
-                                mainExec.execute {
-                                    showFrontScreenFlash = false
-                                    isEnhancingPhoto = false
-                                    isCapturing = false
-                                    if (!isViewActive || captureSessionToken != requestToken) {
-                                        if (!finalBitmap.isRecycled) finalBitmap.recycle()
-                                        return@execute
-                                    }
-                                    updateSessionThumbnail(finalBitmap)
-                                    if (quickReviewEnabled) {
-                                        val old = pendingReviewShot?.bitmap
-                                        if (old != null && !old.isRecycled) old.recycle()
-                                        pendingReviewShot = PendingCameraShot(
-                                            bitmap = finalBitmap,
-                                            preset = appliedPreset,
-                                            intensity = appliedIntensity,
-                                            stamp = appliedStamp
-                                        )
+                                    val nonNullBounded = boundedBitmap
+                                    finalBitmap = if (appliedCaptureMode == CameraCaptureMode.FAST_ZSL &&
+                                        appliedEnhanceLevel == CameraEnhanceLevel.OFF
+                                    ) {
+                                        nonNullBounded
                                     } else {
-                                        onPhotoCaptured(finalBitmap, appliedPreset, appliedIntensity, appliedStamp)
+                                        val enhanced = CameraPhotoQualityProcessor.enhanceCapturedPhoto(
+                                            source = nonNullBounded,
+                                            captureMode = appliedCaptureMode,
+                                            enhanceLevel = appliedEnhanceLevel
+                                        )
+                                        if (enhanced !== nonNullBounded && !nonNullBounded.isRecycled) {
+                                            nonNullBounded.recycle()
+                                        }
+                                        enhanced
                                     }
+                                    boundedBitmap = null
+
+                                    val outputBitmap = finalBitmap
+                                    if (outputBitmap.isRecycled) {
+                                        mainExec.execute {
+                                            showFrontScreenFlash = false
+                                            isEnhancingPhoto = false
+                                            isCapturing = false
+                                        }
+                                        return
+                                    }
+                                    finalBitmap = null
+
+                                    mainExec.execute {
+                                        showFrontScreenFlash = false
+                                        isEnhancingPhoto = false
+                                        isCapturing = false
+                                        if (!isViewActive || captureSessionToken != requestToken || outputBitmap.isRecycled) {
+                                            if (!outputBitmap.isRecycled) outputBitmap.recycle()
+                                            return@execute
+                                        }
+                                        updateSessionThumbnail(outputBitmap)
+                                        if (quickReviewEnabled) {
+                                            val old = pendingReviewShot?.bitmap
+                                            pendingReviewShot = PendingCameraShot(
+                                                bitmap = outputBitmap,
+                                                preset = appliedPreset,
+                                                intensity = appliedIntensity,
+                                                stamp = appliedStamp
+                                            )
+                                            if (old != null && old !== outputBitmap && !old.isRecycled && !isSavingReviewPhoto) {
+                                                old.recycle()
+                                            }
+                                        } else {
+                                            onPhotoCaptured(outputBitmap, appliedPreset, appliedIntensity, appliedStamp)
+                                        }
+                                    }
+                                } catch (t: Throwable) {
+                                    if (finalBitmap != null && !finalBitmap.isRecycled) finalBitmap.recycle()
+                                    if (boundedBitmap != null && !boundedBitmap.isRecycled) boundedBitmap.recycle()
+                                    if (decodedBitmap != null && !decodedBitmap.isRecycled) decodedBitmap.recycle()
+                                    mainExec.execute {
+                                        showFrontScreenFlash = false
+                                        isEnhancingPhoto = false
+                                        isCapturing = false
+                                        if (isViewActive && captureSessionToken == requestToken) {
+                                            Toast.makeText(
+                                                context,
+                                                AppStrings.cameraCaptureFailed(lang, t.localizedMessage),
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                    }
+                                } finally {
+                                    runCatching { imageProxy.close() }
                                 }
                             }
 
@@ -1107,6 +1219,13 @@ fun CameraCaptureView(
                     isEnhancingPhoto = false
                     isCapturing = false
                     if (t is CancellationException) throw t
+                    if (isViewActive && captureSessionToken == requestToken) {
+                        Toast.makeText(
+                            context,
+                            AppStrings.cameraCaptureFailed(lang, t.localizedMessage),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
                 }
             }
         }
@@ -1129,6 +1248,10 @@ fun CameraCaptureView(
     val currentApplyZoom by rememberUpdatedState(applyZoomRatio)
     val currentZoomRatio by rememberUpdatedState(zoomRatio)
     val currentBoundCamera by rememberUpdatedState(boundCamera)
+    val currentSessionToken by rememberUpdatedState(captureSessionToken)
+    val currentTapFocusBlocked by rememberUpdatedState(
+        isCapturing || isEnhancingPhoto || countdownSeconds > 0 || pendingReviewShot != null
+    )
 
     BoxWithConstraints(
         modifier = modifier
@@ -1151,7 +1274,7 @@ fun CameraCaptureView(
                 }
                 .pointerInput(Unit) {
                     detectTransformGestures { _, _, zoomChange, _ ->
-                        if (zoomChange != 1f) {
+                        if (zoomChange != 1f && currentBoundCamera != null && !currentTapFocusBlocked) {
                             currentApplyZoom(currentZoomRatio * zoomChange)
                         }
                     }
@@ -1164,9 +1287,11 @@ fun CameraCaptureView(
                                 showStampDrawer = false
                                 return@detectTapGestures
                             }
-                            val cam = currentBoundCamera
+                            if (currentTapFocusBlocked) return@detectTapGestures
+                            val cam = currentBoundCamera ?: return@detectTapGestures
+                            val tapSessionToken = currentSessionToken
                             if (focusPoint?.isAeAfLocked == true) {
-                                runCatching { cam?.cameraControl?.cancelFocusAndMetering() }
+                                runCatching { cam.cameraControl.cancelFocusAndMetering() }
                                 focusPoint = null
                                 return@detectTapGestures
                             }
@@ -1186,20 +1311,21 @@ fun CameraCaptureView(
                                 isAeAfLocked = false,
                                 timestampMs = tapTimestamp
                             )
-                            val future = cam?.cameraControl?.startFocusAndMetering(action)
-                            future?.addListener({
+                            val future = cam.cameraControl.startFocusAndMetering(action)
+                            future.addListener({
                                 runCatching {
                                     val res = future.get()
-                                    if (focusPoint?.timestampMs == tapTimestamp) {
+                                    if (isViewActive && currentSessionToken == tapSessionToken && focusPoint?.timestampMs == tapTimestamp) {
                                         focusPoint = focusPoint?.copy(locked = res.isFocusSuccessful)
                                     }
                                 }
                             }, ContextCompat.getMainExecutor(context))
                         },
                         onLongPress = { offset ->
-                            if (showProDrawer || showStampDrawer) return@detectTapGestures
+                            if (showProDrawer || showStampDrawer || currentTapFocusBlocked) return@detectTapGestures
+                            val cam = currentBoundCamera ?: return@detectTapGestures
+                            val tapSessionToken = currentSessionToken
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            val cam = currentBoundCamera
                             val factory = previewView.meteringPointFactory
                             val point = factory.createPoint(offset.x, offset.y)
                             val lockAction = FocusMeteringAction.Builder(
@@ -1212,11 +1338,19 @@ fun CameraCaptureView(
                             focusPoint = CameraFocusPoint(
                                 x = offset.x,
                                 y = offset.y,
-                                locked = true,
+                                locked = false,
                                 isAeAfLocked = true,
                                 timestampMs = tapTimestamp
                             )
-                            cam?.cameraControl?.startFocusAndMetering(lockAction)
+                            val future = cam.cameraControl.startFocusAndMetering(lockAction)
+                            future.addListener({
+                                runCatching {
+                                    val res = future.get()
+                                    if (isViewActive && currentSessionToken == tapSessionToken && focusPoint?.timestampMs == tapTimestamp) {
+                                        focusPoint = focusPoint?.copy(locked = res.isFocusSuccessful)
+                                    }
+                                }
+                            }, ContextCompat.getMainExecutor(context))
                         }
                     )
                 }
@@ -1224,6 +1358,14 @@ fun CameraCaptureView(
             AndroidView(
                 factory = { previewView },
                 update = { view ->
+                    val targetScaleType = if (aspectRatio == CameraAspectRatio.FULL) {
+                        PreviewView.ScaleType.FILL_CENTER
+                    } else {
+                        PreviewView.ScaleType.FIT_CENTER
+                    }
+                    if (view.scaleType != targetScaleType) {
+                        view.scaleType = targetScaleType
+                    }
                     val rot = resolveDisplayRotation(context, view, isLandscapeConfig)
                     runCatching {
                         if (previewUseCase?.targetRotation != rot) previewUseCase?.targetRotation = rot
@@ -1348,21 +1490,24 @@ fun CameraCaptureView(
                 }
             }
         }
+        val canSwitchLens = !cameraAvailabilityResolved || (availableBackCamera && availableFrontCamera)
         val switchLensAction = {
-            countdownSeconds = 0
-            showFrontScreenFlash = false
-            focusPoint = null
-            runCatching { boundCamera?.cameraControl?.enableTorch(false) }
-            captureSessionToken += 1
-            isCapturing = false
-            isEnhancingPhoto = false
-            lensSwitchTurns += 1
-            lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK) {
-                CameraSelector.LENS_FACING_FRONT
-            } else {
-                CameraSelector.LENS_FACING_BACK
+            if (canSwitchLens && !isCapturing && !isEnhancingPhoto && !isSavingReviewPhoto) {
+                countdownSeconds = 0
+                showFrontScreenFlash = false
+                focusPoint = null
+                runCatching { boundCamera?.cameraControl?.enableTorch(false) }
+                captureSessionToken += 1
+                isCapturing = false
+                isEnhancingPhoto = false
+                lensSwitchTurns += 1
+                lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK) {
+                    CameraSelector.LENS_FACING_FRONT
+                } else {
+                    CameraSelector.LENS_FACING_BACK
+                }
+                zoomRatio = 1.0f
             }
-            zoomRatio = 1.0f
         }
         val proHighlighted = showProDrawer ||
             aspectRatio != CameraAspectRatio.FULL ||
@@ -1464,6 +1609,7 @@ fun CameraCaptureView(
             ) {
                 CameraLensSwitchButton(
                     lensSwitchTurns = lensSwitchTurns,
+                    enabled = canSwitchLens && !isCapturing,
                     onClick = switchLensAction
                 )
                 CameraShutterButton(
@@ -1878,6 +2024,7 @@ fun CameraCaptureView(
 
                     CameraLensSwitchButton(
                         lensSwitchTurns = lensSwitchTurns,
+                        enabled = canSwitchLens && !isCapturing,
                         onClick = switchLensAction
                     )
                 }
@@ -1944,13 +2091,15 @@ fun CameraCaptureView(
                 lang = lang,
                 isSavingPhoto = isSavingReviewPhoto,
                 onRetake = {
-                    val bmp = reviewShot.bitmap
-                    pendingReviewShot = null
-                    if (!bmp.isRecycled) bmp.recycle()
+                    if (!isSavingReviewPhoto) {
+                        val bmp = reviewShot.bitmap
+                        pendingReviewShot = null
+                        if (!bmp.isRecycled) bmp.recycle()
+                    }
                 },
                 onSavePhoto = if (onSavePhotoDirectly != null) {
                     {
-                        if (!isSavingReviewPhoto) {
+                        if (!isSavingReviewPhoto && !reviewShot.bitmap.isRecycled) {
                             isSavingReviewPhoto = true
                             coroutineScope.launch {
                                 try {
@@ -1975,13 +2124,15 @@ fun CameraCaptureView(
                     null
                 },
                 onUsePhoto = {
-                    pendingReviewShot = null
-                    onPhotoCaptured(
-                        reviewShot.bitmap,
-                        reviewShot.preset,
-                        reviewShot.intensity,
-                        reviewShot.stamp
-                    )
+                    if (!isSavingReviewPhoto && !reviewShot.bitmap.isRecycled) {
+                        pendingReviewShot = null
+                        onPhotoCaptured(
+                            reviewShot.bitmap,
+                            reviewShot.preset,
+                            reviewShot.intensity,
+                            reviewShot.stamp
+                        )
+                    }
                 }
             )
         }
@@ -2140,6 +2291,7 @@ private fun CameraGalleryButton(
 @Composable
 private fun CameraLensSwitchButton(
     lensSwitchTurns: Int,
+    enabled: Boolean = true,
     onClick: () -> Unit
 ) {
     val switchRotation by animateFloatAsState(
@@ -2149,16 +2301,17 @@ private fun CameraLensSwitchButton(
     )
     IconButton(
         onClick = onClick,
+        enabled = enabled,
         modifier = Modifier
             .size(48.dp)
-            .background(Color.Black.copy(alpha = 0.55f), CircleShape)
-            .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape)
+            .background(Color.Black.copy(alpha = if (enabled) 0.55f else 0.30f), CircleShape)
+            .border(1.dp, Color.White.copy(alpha = if (enabled) 0.18f else 0.08f), CircleShape)
             .testTag("switch_camera_lens_button")
     ) {
         Icon(
             imageVector = Icons.Default.Cameraswitch,
             contentDescription = "Switch Camera",
-            tint = Color.White,
+            tint = if (enabled) Color.White else Color.White.copy(alpha = 0.42f),
             modifier = Modifier.graphicsLayer { rotationZ = switchRotation }
         )
     }

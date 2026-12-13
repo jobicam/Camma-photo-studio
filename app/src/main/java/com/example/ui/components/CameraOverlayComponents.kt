@@ -86,6 +86,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -1593,13 +1594,20 @@ fun CameraQuickReviewOverlay(
     var reviewOffsetY by remember(bitmap) { mutableFloatStateOf(0f) }
 
     val stampOverlay = remember(bitmap.width, bitmap.height, stamp) {
-        if (!stamp.hasVisibleEffect || bitmap.width <= 1 || bitmap.height <= 1) {
+        if (bitmap.isRecycled || !stamp.hasVisibleEffect || bitmap.width <= 1 || bitmap.height <= 1) {
             null
         } else {
             val scale = 720f / maxOf(bitmap.width, bitmap.height).coerceAtLeast(1)
             val w = (bitmap.width * scale).roundToInt().coerceIn(160, 960)
             val h = (bitmap.height * scale).roundToInt().coerceIn(160, 960)
             StampRenderer.createStampOverlayBitmap(w, h, stamp)
+        }
+    }
+    DisposableEffect(stampOverlay) {
+        onDispose {
+            if (stampOverlay != null && !stampOverlay.isRecycled) {
+                stampOverlay.recycle()
+            }
         }
     }
 
@@ -1672,13 +1680,15 @@ fun CameraQuickReviewOverlay(
                             },
                         contentAlignment = Alignment.Center
                     ) {
-                        Image(
-                            bitmap = bitmap.asImageBitmap(),
-                            contentDescription = AppStrings.cameraQuickReviewLabel(lang),
-                            contentScale = ContentScale.Fit,
-                            colorFilter = colorFilter,
-                            modifier = Modifier.fillMaxSize()
-                        )
+                        if (!bitmap.isRecycled) {
+                            Image(
+                                bitmap = bitmap.asImageBitmap(),
+                                contentDescription = AppStrings.cameraQuickReviewLabel(lang),
+                                contentScale = ContentScale.Fit,
+                                colorFilter = colorFilter,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
                         if (stampOverlay != null && !stampOverlay.isRecycled) {
                             Image(
                                 bitmap = stampOverlay.asImageBitmap(),
@@ -1863,13 +1873,15 @@ fun CameraQuickReviewOverlay(
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    Image(
-                        bitmap = bitmap.asImageBitmap(),
-                        contentDescription = AppStrings.cameraQuickReviewLabel(lang),
-                        contentScale = ContentScale.Fit,
-                        colorFilter = colorFilter,
-                        modifier = Modifier.fillMaxSize()
-                    )
+                    if (!bitmap.isRecycled) {
+                        Image(
+                            bitmap = bitmap.asImageBitmap(),
+                            contentDescription = AppStrings.cameraQuickReviewLabel(lang),
+                            contentScale = ContentScale.Fit,
+                            colorFilter = colorFilter,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
                     if (stampOverlay != null && !stampOverlay.isRecycled) {
                         Image(
                             bitmap = stampOverlay.asImageBitmap(),

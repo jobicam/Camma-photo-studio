@@ -127,6 +127,31 @@ object CameraStudioUtils {
     }
 
     /**
+     * Maps raw sensor orientation degrees (0..359) to Android Surface rotation constants,
+     * returning null when the device orientation is unknown (e.g. lying flat).
+     */
+    fun surfaceRotationForOrientationDegrees(orientationDegrees: Int): Int? {
+        if (orientationDegrees < 0) return null
+        val normalized = orientationDegrees % 360
+        return when (normalized) {
+            in 45 until 135 -> Surface.ROTATION_270
+            in 135 until 225 -> Surface.ROTATION_180
+            in 225 until 315 -> Surface.ROTATION_90
+            else -> Surface.ROTATION_0
+        }
+    }
+
+    /**
+     * Resolves the hardware CameraX stream aspect ratio aligned to [aspectRatio].
+     */
+    fun effectiveSensorAspectRatio(aspectRatio: CameraAspectRatio): CameraAspectRatio =
+        if (aspectRatio == CameraAspectRatio.RATIO_16_9) {
+            CameraAspectRatio.RATIO_16_9
+        } else {
+            CameraAspectRatio.RATIO_4_3
+        }
+
+    /**
      * Decodes captured JPEG bytes with power-of-2 [BitmapFactory.Options.inSampleSize] when the
      * sensor image is at least 2x larger than [maxDimension], avoiding unnecessary 48MP+ heap spikes.
      */
@@ -139,6 +164,8 @@ object CameraStudioUtils {
             inJustDecodeBounds = true
         }
         BitmapFactory.decodeByteArray(jpegBytes, 0, jpegBytes.size, boundsOpts)
+        if (boundsOpts.outWidth <= 0 || boundsOpts.outHeight <= 0) return null
+
         val rawLongest = max(boundsOpts.outWidth, boundsOpts.outHeight)
         var sampleSize = 1
         if (maxDimension > 0 && rawLongest > maxDimension * 2) {
@@ -151,6 +178,31 @@ object CameraStudioUtils {
             inPreferredConfig = Bitmap.Config.ARGB_8888
         }
         return BitmapFactory.decodeByteArray(jpegBytes, 0, jpegBytes.size, decodeOpts)
+    }
+
+    /**
+     * Decodes JPEG bytes bounded to [maxDimension], stepping down automatically if native heap
+     * allocation raises [OutOfMemoryError] on memory-constrained devices.
+     */
+    fun decodeJpegBytesWithOomFallback(
+        jpegBytes: ByteArray,
+        maxDimension: Int
+    ): Bitmap? {
+        if (jpegBytes.isEmpty()) return null
+        val fallbackDims = buildList {
+            add(maxDimension)
+            if (maxDimension > 2048) add(2048)
+            if (maxDimension > 1440) add(1440)
+        }
+        for (idx in fallbackDims.indices) {
+            try {
+                return decodeJpegBytesBounded(jpegBytes, fallbackDims[idx])
+            } catch (_: OutOfMemoryError) {
+                if (idx == fallbackDims.lastIndex) return null
+                System.gc()
+            }
+        }
+        return null
     }
 
     /**
@@ -193,32 +245,40 @@ object CameraStudioUtils {
         }
 
         val longest = maxOf(cropW, cropH)
-        val scale = if (maxDimension > 0 && longest > maxDimension) {
-            maxDimension.toFloat() / longest.toFloat()
-        } else {
-            1f
-        }
-        val targetW = (cropW * scale).roundToInt().coerceAtLeast(1)
-        val targetH = (cropH * scale).roundToInt().coerceAtLeast(1)
+        val initialCap = if (maxDimension > 0) minOf(longest, maxDimension) else longest
+        val candidateCaps = if (initialCap > 1600) listOf(initialCap, 1600) else listOf(initialCap)
 
-        if (normalizedRot == 0 && !mirrorHorizontal && targetW == source.width && targetH == source.height) {
-            return source
-        }
+        for (idx in candidateCaps.indices) {
+            val cap = candidateCaps[idx]
+            val scale = if (longest > cap) cap.toFloat() / longest.toFloat() else 1f
+            val targetW = (cropW * scale).roundToInt().coerceAtLeast(1)
+            val targetH = (cropH * scale).roundToInt().coerceAtLeast(1)
 
-        val output = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(output)
-        val matrix = Matrix().apply {
-            postTranslate(-source.width / 2f, -source.height / 2f)
-            if (normalizedRot != 0) {
-                postRotate(normalizedRot.toFloat())
+            if (normalizedRot == 0 && !mirrorHorizontal && targetW == source.width && targetH == source.height) {
+                return source
             }
-            val sx = if (mirrorHorizontal) -scale else scale
-            postScale(sx, scale)
-            postTranslate(targetW / 2f, targetH / 2f)
+
+            try {
+                val output = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
+                val canvas = Canvas(output)
+                val matrix = Matrix().apply {
+                    postTranslate(-source.width / 2f, -source.height / 2f)
+                    if (normalizedRot != 0) {
+                        postRotate(normalizedRot.toFloat())
+                    }
+                    val sx = if (mirrorHorizontal) -scale else scale
+                    postScale(sx, scale)
+                    postTranslate(targetW / 2f, targetH / 2f)
+                }
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+                canvas.drawBitmap(source, matrix, paint)
+                return output
+            } catch (_: OutOfMemoryError) {
+                if (idx == candidateCaps.lastIndex) return source
+                System.gc()
+            }
         }
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        canvas.drawBitmap(source, matrix, paint)
-        return output
+        return source
     }
 
     fun buildZoomPresets(minZoom: Float, maxZoom: Float): List<Float> {

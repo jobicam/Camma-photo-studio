@@ -75,17 +75,29 @@ object CameraPhotoQualityProcessor {
             return source
         }
 
-        val working = if (source.config == Bitmap.Config.ARGB_8888) {
-            source
-        } else {
-            source.copy(Bitmap.Config.ARGB_8888, false)
+        val working = try {
+            if (source.config == Bitmap.Config.ARGB_8888 && source.isMutable) {
+                source
+            } else {
+                source.copy(Bitmap.Config.ARGB_8888, true) ?: return source
+            }
+        } catch (_: OutOfMemoryError) {
+            return source
         }
 
         val width = working.width
         val height = working.height
         val count = width * height
-        val pixels = IntArray(count)
-        working.getPixels(pixels, 0, width, 0, 0, width, height)
+        val pixels = try {
+            IntArray(count).also {
+                working.getPixels(it, 0, width, 0, 0, width, height)
+            }
+        } catch (_: OutOfMemoryError) {
+            if (working !== source && !working.isRecycled) {
+                working.recycle()
+            }
+            return source
+        }
 
         val analysis = analyzeExposure(pixels)
 
@@ -216,12 +228,8 @@ object CameraPhotoQualityProcessor {
             )
         }
 
-        val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        output.setPixels(pixels, 0, width, 0, 0, width, height)
-        if (working !== source && !working.isRecycled) {
-            working.recycle()
-        }
-        return output
+        working.setPixels(pixels, 0, width, 0, 0, width, height)
+        return working
     }
 
     /**
