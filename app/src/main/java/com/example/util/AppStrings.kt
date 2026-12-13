@@ -66,6 +66,10 @@ object AppStrings {
     fun createAndEdit(lang: AppLanguage) = if (isKhmer(lang)) "បង្កើត & កែសម្រួល" else "CREATE & EDIT"
     fun cameraCapture(lang: AppLanguage) = if (isKhmer(lang)) "ថតរូបថ្មី" else "Camera Capture"
     fun cameraSubtitle(lang: AppLanguage) = if (isKhmer(lang)) "ថតរូប & កែភ្លាមៗ" else "Snap & Edit"
+    fun cameraStudioHeroTitle(lang: AppLanguage) = if (isKhmer(lang)) "កាមេរ៉ា Camma Pro" else "Camma Pro Camera"
+    fun cameraStudioHeroSubtitle(lang: AppLanguage) = if (isKhmer(lang)) "ច្បាស់បំផុត 4K • HDR+ • តម្រងផ្ទាល់" else "4K Capture • HDR+ Polish • Live Filters"
+    fun openCameraAction(lang: AppLanguage) = if (isKhmer(lang)) "បើកកាមេរ៉ា" else "Open Camera"
+    fun cameraSettingsAction(lang: AppLanguage) = if (isKhmer(lang)) "ការកំណត់កាមេរ៉ា" else "Camera Settings"
     fun importPhoto(lang: AppLanguage) = if (isKhmer(lang)) "បញ្ចូលរូបភាព" else "Import Photo"
     fun importSubtitle(lang: AppLanguage) = if (isKhmer(lang)) "ពីវិចិត្រសាល" else "From Gallery"
     fun faceRetouch(lang: AppLanguage) = if (isKhmer(lang)) "កែសម្រួលផ្ទៃមុខ" else "Face Retouch"
@@ -207,6 +211,8 @@ object AppStrings {
     fun cameraPermTitle(lang: AppLanguage) = if (isKhmer(lang)) "ត្រូវការសិទ្ធិប្រើកាមេរ៉ា" else "Camera Permission Required"
     fun cameraPermDesc(lang: AppLanguage) = if (isKhmer(lang)) "សូមអនុញ្ញាតឱ្យប្រើកាមេរ៉ា ដើម្បីថតរូប និងកែសម្រួលផ្ទាល់ក្នុង Camma។" else "Please allow camera access to snap photos and edit them directly in Camma."
     fun grantPermission(lang: AppLanguage) = if (isKhmer(lang)) "ផ្តល់សិទ្ធិ" else "Grant Permission"
+    fun openAppSettings(lang: AppLanguage) = if (isKhmer(lang)) "បើកការកំណត់កម្មវិធី" else "Open App Settings"
+    fun cameraUnavailableToast(lang: AppLanguage) = if (isKhmer(lang)) "កាមេរ៉ាមិនអាចដំណើរការនៅពេលនេះទេ" else "Camera hardware is temporarily unavailable"
     fun liveFilters(lang: AppLanguage) = if (isKhmer(lang)) "តម្រងផ្ទាល់" else "Live Filters"
     fun cameraProToolsLabel(lang: AppLanguage) = if (isKhmer(lang)) "ឧបករណ៍ Pro" else "Pro"
     fun cameraTimerTitle(lang: AppLanguage) = if (isKhmer(lang)) "កំណត់ម៉ោង" else "Timer"
@@ -248,6 +254,38 @@ object AppStrings {
     fun cameraShotOnPositionTitle(lang: AppLanguage) = if (isKhmer(lang)) "ទីតាំង & ពណ៌ទឹកថ្នាំ" else "Position & Ink"
     fun cameraShotOnStateLabel(enabled: Boolean, lang: AppLanguage) =
         if (enabled) (if (isKhmer(lang)) "បើក" else "On") else (if (isKhmer(lang)) "បិទ" else "Off")
+    fun cameraCaptureModeTitle(lang: AppLanguage) = if (isKhmer(lang)) "ទម្រង់ថត" else "Capture"
+    fun cameraCaptureModeLabel(mode: com.example.model.CameraCaptureMode, lang: AppLanguage): String = when (mode) {
+        com.example.model.CameraCaptureMode.MAX_QUALITY -> if (isKhmer(lang)) "ច្បាស់បំផុត" else "Max Quality"
+        com.example.model.CameraCaptureMode.HDR_STUDIO -> "HDR+"
+        com.example.model.CameraCaptureMode.FAST_ZSL -> if (isKhmer(lang)) "រហ័ស ZSL" else "Fast ZSL"
+    }
+    fun cameraEnhanceTitle(lang: AppLanguage) = if (isKhmer(lang)) "គុណភាពរូប" else "Quality"
+    fun cameraEnhanceLabel(level: com.example.model.CameraEnhanceLevel, lang: AppLanguage): String = when (level) {
+        com.example.model.CameraEnhanceLevel.OFF -> if (isKhmer(lang)) "បិទ" else "Off"
+        com.example.model.CameraEnhanceLevel.NATURAL -> if (isKhmer(lang)) "ធម្មជាតិ" else "Natural"
+        com.example.model.CameraEnhanceLevel.CRISP_PRO -> if (isKhmer(lang)) "ច្បាស់ Pro" else "Crisp Pro"
+        com.example.model.CameraEnhanceLevel.NIGHT_CLEAN -> if (isKhmer(lang)) "ពន្លឺតិច" else "Night Clean"
+    }
+    fun cameraWhiteBalanceTitle(lang: AppLanguage) = if (isKhmer(lang)) "តុល្យភាពពណ៌ស" else "WB"
+    fun cameraWhiteBalanceLabel(wb: com.example.model.CameraWhiteBalance, lang: AppLanguage): String = when (wb) {
+        com.example.model.CameraWhiteBalance.AUTO -> if (isKhmer(lang)) "ស្វ័យប្រវត្តិ" else "Auto"
+        com.example.model.CameraWhiteBalance.DAYLIGHT -> if (isKhmer(lang)) "ថ្ងៃ" else "Day"
+        com.example.model.CameraWhiteBalance.CLOUDY -> if (isKhmer(lang)) "ពពក" else "Cloudy"
+        com.example.model.CameraWhiteBalance.TUNGSTEN -> if (isKhmer(lang)) "អំពូលក្តៅ" else "Warm"
+        com.example.model.CameraWhiteBalance.SHADE -> if (isKhmer(lang)) "ម្លប់" else "Shade"
+    }
+    fun cameraResolutionTitle(lang: AppLanguage) = if (isKhmer(lang)) "កម្រិតភាពច្បាស់" else "Sensor"
+    fun cameraResolutionLabel(tier: com.example.model.CameraResolutionTier, lang: AppLanguage): String = when (tier) {
+        com.example.model.CameraResolutionTier.STUDIO_2K -> "2K"
+        com.example.model.CameraResolutionTier.ULTRA_4K -> if (isKhmer(lang)) "4K ច្បាស់ខ្ពស់" else "4K Ultra"
+    }
+    fun cameraAfAeLocked(lang: AppLanguage) = if (isKhmer(lang)) "ចាក់សោ AF/AE" else "AF/AE LOCK"
+    fun cameraAfAeLockHint(lang: AppLanguage) = if (isKhmer(lang)) "ចុចជាប់ដើម្បីចាក់សោ" else "Hold to lock"
+    fun cameraEnhancingPhoto(lang: AppLanguage) = if (isKhmer(lang)) "កំពុងបង្កើនភាពច្បាស់រូបភាព..." else "Enhancing photo quality..."
+    fun cameraReviewSavePhoto(lang: AppLanguage) = if (isKhmer(lang)) "រក្សាទុក" else "Save"
+    fun cameraReviewZoomHint(lang: AppLanguage) = if (isKhmer(lang)) "ចុចពីរដង ឬពង្រីកដើម្បីពិនិត្យ" else "Pinch or double-tap to inspect"
+    fun cameraSavedDirectToast(lang: AppLanguage) = if (isKhmer(lang)) "បានរក្សាទុករូបភាពក្នុង Pictures/Camma!" else "Saved high-res photo to Pictures/Camma!"
 
     // --- Save Modal ---
     fun saveToDeviceGallery(lang: AppLanguage) = if (isKhmer(lang)) "រក្សាទុកក្នុងវិចិត្រសាលទូរសព្ទ" else "Save to Device Gallery"
@@ -307,9 +345,21 @@ object AppStrings {
     fun resetConfirmTitle(lang: AppLanguage) = if (isKhmer(lang)) "ស្ដារការកំណត់ទាំងអស់?" else "Reset All Preferences?"
     fun resetConfirmBody(lang: AppLanguage) = if (isKhmer(lang)) "សកម្មភាពនេះនឹងកំណត់ភាសា គុណភាពរក្សាទុក ក្រឡាកាត់ និងលំដាប់ផ្ទាំងឧបករណ៍ត្រឡប់ទៅលំនាំដើមវិញ។" else "This will restore display language, export format & quality, crop grid style, and editor tab order back to their defaults."
     fun settingsCategoryAll(lang: AppLanguage) = if (isKhmer(lang)) "ទាំងអស់" else "All"
+    fun settingsCategoryCamera(lang: AppLanguage) = if (isKhmer(lang)) "កាមេរ៉ា" else "Camera"
     fun settingsCategoryExport(lang: AppLanguage) = if (isKhmer(lang)) "ការរក្សាទុក" else "Export"
     fun settingsCategoryStudio(lang: AppLanguage) = if (isKhmer(lang)) "ស្ទូឌីយោ" else "Studio"
     fun settingsCategorySystem(lang: AppLanguage) = if (isKhmer(lang)) "ប្រព័ន្ធ" else "System"
+    fun cameraCaptureSection(lang: AppLanguage) = if (isKhmer(lang)) "កាមេរ៉ា & គុណភាពថតរូប" else "CAMERA CAPTURE & QUALITY"
+    fun cameraCapturePriorityTitle(lang: AppLanguage) = if (isKhmer(lang)) "អាទិភាពការថតរូប" else "Capture Priority"
+    fun cameraCapturePrioritySub(lang: AppLanguage) = if (isKhmer(lang)) "ជ្រើសរើសភាពច្បាស់ HDR+ ឬល្បឿនថតរហ័ស ZSL" else "Choose Max Quality, HDR+ range, or fast ZSL shutter"
+    fun cameraPolishSettingTitle(lang: AppLanguage) = if (isKhmer(lang)) "ការកែលម្អគុណភាពរូប" else "Photo Quality Polish"
+    fun cameraPolishSettingSub(lang: AppLanguage) = if (isKhmer(lang)) "បំភ្លឺស្រមោល កាត់បន្ថយគ្រាប់រំខាន និងបង្កើនភាពច្បាស់" else "Dynamic tone lift, shadow denoise & crisp detail"
+    fun cameraSensorResTitle(lang: AppLanguage) = if (isKhmer(lang)) "កម្រិតភាពច្បាស់សេនស័រ" else "Capture Sensor Tier"
+    fun cameraSensorResSub(lang: AppLanguage) = if (isKhmer(lang)) "រក្សាទុកកម្រិត 2K រហ័ស ឬ 4K Ultra ច្បាស់ល្អិត" else "Preserve 2K fast pipeline or full 4K Ultra detail"
+    fun cameraWhiteBalanceSettingTitle(lang: AppLanguage) = if (isKhmer(lang)) "តុល្យភាពពណ៌សលំនាំដើម" else "Default White Balance"
+    fun cameraWhiteBalanceSettingSub(lang: AppLanguage) = if (isKhmer(lang)) "កំណត់ពណ៌សមស្របតាមពន្លឺបរិយាកាស" else "Match ISP color temperature to your lighting"
+    fun cameraQuickReviewSettingTitle(lang: AppLanguage) = if (isKhmer(lang)) "ពិនិត្យរូបមុនពេលកែ" else "Quick Review After Snap"
+    fun cameraQuickReviewSettingSub(lang: AppLanguage) = if (isKhmer(lang)) "ពង្រីកមើល រក្សាទុកផ្ទាល់ ឬថតម្ដងទៀតភ្លាមៗ" else "Inspect sharpness, save directly, or retake before editing"
     fun studioProfileTitle(lang: AppLanguage) = if (isKhmer(lang)) "ព័ត៌មានស្ទូឌីយោសកម្ម" else "Active Studio Profile"
     fun onDevicePrivacyBadge(lang: AppLanguage) = if (isKhmer(lang)) "លើទូរសព្ទ ១០០%" else "100% On-Device"
     fun customTabOrderBadge(lang: AppLanguage) = if (isKhmer(lang)) "លំដាប់ផ្ទាល់ខ្លួន" else "Custom Tabs"
@@ -486,6 +536,13 @@ object AppStrings {
     fun sliderMotionTrail(lang: AppLanguage) = if (isKhmer(lang)) "កម្លាំងចលនា" else "Motion Trail"
     fun sliderMotionAngle(lang: AppLanguage) = if (isKhmer(lang)) "ទិសដៅចលនា" else "Direction"
     fun sliderSoftGlow(lang: AppLanguage) = if (isKhmer(lang)) "ពន្លឺភ្លឺស្រទន់" else "Soft Glow"
+    fun sliderFilmHalation(lang: AppLanguage) = if (isKhmer(lang)) "ពន្លឺគែមហ្វីល" else "Halation"
+    fun sliderLensStreak(lang: AppLanguage) = if (isKhmer(lang)) "ខ្សែពន្លឺកែវ" else "Lens Streak"
+    fun opticalLensSection(lang: AppLanguage) = if (isKhmer(lang)) "ពន្លឺកែវលែន & ហ្វីល (Lens Optics)" else "Optical Lens Effects"
+    fun lensPresetClear(lang: AppLanguage) = if (isKhmer(lang)) "ធម្មតា" else "Clear"
+    fun lensPresetHalation(lang: AppLanguage) = if (isKhmer(lang)) "ហ្វីលក្រហម" else "Cine Halation"
+    fun lensPresetAnamorphic(lang: AppLanguage) = if (isKhmer(lang)) "ខ្សែពន្លឺ" else "Anamorphic"
+    fun lensPresetDream(lang: AppLanguage) = if (isKhmer(lang)) "សុបិនស្រទន់" else "Dream Optics"
     fun sliderVignette(lang: AppLanguage) = if (isKhmer(lang)) "ស្រមោលគែម" else "Vignette"
     fun sliderGrain(lang: AppLanguage) = if (isKhmer(lang)) "គ្រាប់ហ្វីល" else "Film Grain"
     fun sliderFade(lang: AppLanguage) = if (isKhmer(lang)) "ពណ៌ស្លេកហ្វីល" else "Film Fade"
@@ -567,7 +624,7 @@ object AppStrings {
         com.example.model.FrameStyle.OBSIDIAN -> if (isKhmer(lang)) "ខ្មៅមាស" else "Obsidian"
     }
 
-    // --- Offline Smart Enhance & Subject Retouching (v3.0.0-beta.1) ---
+    // --- Offline Smart Enhance & Subject Retouching (v3.0) ---
     fun smartEnhanceTitle(lang: AppLanguage) = if (isKhmer(lang)) "Smart Enhance (លើទូរសព្ទ)" else "Smart Enhance Studio"
     fun smartEnhanceSubtitle(lang: AppLanguage) = if (isKhmer(lang)) "វិភាគឈុតឆាកលើឧបករណ៍ ១០០% • គ្មានអ៊ីនធឺណិត" else "100% On-Device Scene & Subject Engine"
     fun smartSceneLabel(scene: com.example.model.SmartSceneType, lang: AppLanguage): String = when (scene) {
@@ -575,6 +632,9 @@ object AppStrings {
         com.example.model.SmartSceneType.PORTRAIT -> if (isKhmer(lang)) "រូបបញ្ឈរ" else "Portrait"
         com.example.model.SmartSceneType.LANDSCAPE -> if (isKhmer(lang)) "ទេសភាព" else "Landscape"
         com.example.model.SmartSceneType.LOW_LIGHT -> if (isKhmer(lang)) "ពន្លឺតិច" else "Low Light"
+        com.example.model.SmartSceneType.SUNSET_WARM -> if (isKhmer(lang)) "ម៉ោងមាស" else "Golden Hour"
+        com.example.model.SmartSceneType.BACKLIT -> if (isKhmer(lang)) "ពន្លឺពីក្រោយ" else "Backlit"
+        com.example.model.SmartSceneType.FOOD_MACRO -> if (isKhmer(lang)) "អាហារ & ម៉ាក្រូ" else "Food & Macro"
     }
     fun detectedSceneBadge(scene: com.example.model.SmartSceneType, lang: AppLanguage): String =
         if (isKhmer(lang)) "ឈុតឆាក៖ ${smartSceneLabel(scene, lang)}" else "Scene: ${smartSceneLabel(scene, lang)}"
@@ -584,7 +644,12 @@ object AppStrings {
         com.example.model.SmartEnhanceMode.PORTRAIT_GLOW -> if (isKhmer(lang)) "ពន្លឺបញ្ឈរ" else "Portrait Glow"
         com.example.model.SmartEnhanceMode.VIVID_LANDSCAPE -> if (isKhmer(lang)) "ទេសភាពស្រស់" else "Vivid Nature"
         com.example.model.SmartEnhanceMode.LOW_LIGHT_RECOVERY -> if (isKhmer(lang)) "ស្ដារពន្លឺតិច" else "Night Lift"
+        com.example.model.SmartEnhanceMode.GOLDEN_SUNSET -> if (isKhmer(lang)) "ថ្ងៃលិចពណ៌មាស" else "Golden Sunset"
+        com.example.model.SmartEnhanceMode.BACKLIT_HDR -> if (isKhmer(lang)) "HDR ពន្លឺក្រោយ" else "Backlit HDR"
+        com.example.model.SmartEnhanceMode.FOOD_POP -> if (isKhmer(lang)) "អាហារស្រស់ស្អាត" else "Food Pop"
     }
+    fun smartIntensityLabel(lang: AppLanguage) = if (isKhmer(lang)) "កម្រិតឥទ្ធិពល Smart Look" else "Look Intensity"
+    fun smartResetAction(lang: AppLanguage) = if (isKhmer(lang)) "កំណត់ឡើងវិញ" else "Reset"
     fun subjectPopLabel(lang: AppLanguage) = if (isKhmer(lang)) "បញ្ជាក់ប្រធានបទ (Subject Pop)" else "Subject Pop"
     fun subjectSmoothLabel(lang: AppLanguage) = if (isKhmer(lang)) "រលោងស្បែកប្រធានបទ" else "Subject Skin Polish"
     fun statusSmartSceneApplied(scene: com.example.model.SmartSceneType, lang: AppLanguage): String =
@@ -704,14 +769,35 @@ object AppStrings {
         "Beta 3 milestone (Dec 26, 2026) — Intro First Loading Screen on launch, Android 17 adaptive upgrade, Landscape Camera Studio & automated release pipeline."
     }
 
-    fun betaMilestoneTitle(milestone: com.example.model.BetaMilestone, lang: AppLanguage): String =
-        if (milestone.id == "beta3") beta3ScheduleTitle(lang) else beta2ScheduleTitle(lang)
+    fun beta4ScheduleTitle(lang: AppLanguage) =
+        if (isKhmer(lang)) "កំណែបន្ទាប់៖ v3.0.0-beta.4" else "Upcoming Preview: v3.0.0-beta.4"
 
-    fun betaMilestoneDateLabel(milestone: com.example.model.BetaMilestone, lang: AppLanguage): String =
-        if (milestone.id == "beta3") beta3ReleaseDateLabel(lang) else beta2ReleaseDateLabel(lang)
+    fun beta4ReleaseDateLabel(lang: AppLanguage) =
+        if (isKhmer(lang)) "ថ្ងៃទី ១០ មករា ២០២៧ (Beta 4)" else "Jan 10, 2027 • Film & Lens Polish"
 
-    fun betaMilestoneSummary(milestone: com.example.model.BetaMilestone, lang: AppLanguage): String =
-        if (milestone.id == "beta3") beta3ScheduleSummary(lang) else beta2ScheduleSummary(lang)
+    fun beta4ScheduleSummary(lang: AppLanguage) = if (isKhmer(lang)) {
+        "កំណែ Beta 4 ត្រៀមនាំមកនូវតម្រងហ្វីលថ្មី (CineStill 800T, Velvia 50, HP5 400, Kodak Gold), 3D LUTs, ពន្លឺ Halation & Anamorphic Streak និងការត្រួតពិនិត្យគុណភាព UI។"
+    } else {
+        "Beta 4 preview track — curated analog film stocks (CineStill 800T, Velvia 50, HP5 400, Kodak Gold), 3 new 3D LUTs, Film Halation & Anamorphic Streak optics, and release polish."
+    }
+
+    fun betaMilestoneTitle(milestone: com.example.model.BetaMilestone, lang: AppLanguage): String = when (milestone.id) {
+        "beta4" -> beta4ScheduleTitle(lang)
+        "beta3" -> beta3ScheduleTitle(lang)
+        else -> beta2ScheduleTitle(lang)
+    }
+
+    fun betaMilestoneDateLabel(milestone: com.example.model.BetaMilestone, lang: AppLanguage): String = when (milestone.id) {
+        "beta4" -> beta4ReleaseDateLabel(lang)
+        "beta3" -> beta3ReleaseDateLabel(lang)
+        else -> beta2ReleaseDateLabel(lang)
+    }
+
+    fun betaMilestoneSummary(milestone: com.example.model.BetaMilestone, lang: AppLanguage): String = when (milestone.id) {
+        "beta4" -> beta4ScheduleSummary(lang)
+        "beta3" -> beta3ScheduleSummary(lang)
+        else -> beta2ScheduleSummary(lang)
+    }
 
     // --- Beta 3 Intro First Loading Screen ---
     fun introBrandSubtitle(lang: AppLanguage) =

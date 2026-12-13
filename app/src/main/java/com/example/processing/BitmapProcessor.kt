@@ -142,7 +142,8 @@ object BitmapProcessor {
 
         // 2d. Offline Subject Pop & Skin Polish
         if (smartEnhance.subjectPop > 0.01f || smartEnhance.subjectSmooth > 0.01f) {
-            SmartSceneAnalyzer.applySubjectEnhancementInPlace(output, smartEnhance)
+            val maskCacheKey = (System.identityHashCode(source) * 31) + (width * 17) + height
+            SmartSceneAnalyzer.applySubjectEnhancementInPlace(output, smartEnhance, maskCacheKey)
         }
 
         // 3. Sharpness
@@ -180,6 +181,16 @@ object BitmapProcessor {
         // 4. Soft Dream Glow (Halation)
         if (adjustments.softGlow > 0f) {
             applySoftGlowInPlace(output, adjustments.softGlow)
+        }
+
+        // 4b. 35mm Red-Amber Film Halation
+        if (adjustments.filmHalation > 0f) {
+            EffectsProcessor.applyFilmHalationInPlace(output, adjustments.filmHalation)
+        }
+
+        // 4c. Anamorphic Horizontal Lens Flare Streak
+        if (adjustments.lensFlareStreak > 0f) {
+            EffectsProcessor.applyAnamorphicStreakInPlace(output, adjustments.lensFlareStreak)
         }
 
         // 5. Vignette
@@ -1138,7 +1149,10 @@ object BitmapProcessor {
             return
         }
 
-        // Tonal + Curves + Selective HSL path (pure Kotlin HSV avoids JNI overhead per pixel)
+        // Tonal + Curves + Selective HSL path (pre-indexed channels avoid per-pixel allocations/lookups)
+        val hslAdjustments = Array(HslColorChannel.values().size) { idx ->
+            hsl.getAdjustment(HslColorChannel.values()[idx])
+        }
         for (i in 0 until totalPixels) {
             val color = pixels[i]
             val a = (color ushr 24) and 0xFF
@@ -1162,8 +1176,7 @@ object BitmapProcessor {
             val sat = if (maxC == 0) 0f else delta.toFloat() / maxC.toFloat()
             val lum = maxC / 255f
 
-            val matchedChannel = findClosestHslChannel(hue)
-            val adj = hsl.getAdjustment(matchedChannel)
+            val adj = hslAdjustments[findClosestHslChannel(hue).ordinal]
             if (!adj.isDefault) {
                 val newHue = (hue + (adj.hue / 100f) * 30f + 360f) % 360f
                 val newSat = (sat * (1.0f + adj.saturation / 100f)).coerceIn(0f, 1f)
@@ -1206,38 +1219,36 @@ object BitmapProcessor {
     }
 
     /**
-     * Applies crisp 3x3 unsharp-mask convolution sharpening directly in-place.
+     * Applies crisp 3x3 unsharp-mask convolution sharpening directly in-place
+     * using a 3-row rolling buffer (cuts peak sharpness memory by ~50%).
      */
     private fun applySharpnessInPlace(bitmap: Bitmap, sharpness: Float) {
         if (sharpness <= 0f) return
-        val factor = (sharpness / 100f) * 0.75f
         val width = bitmap.width
         val height = bitmap.height
+        if (width < 3 || height < 3) return
+        val factor = (sharpness / 100f) * 0.75f
         val total = width * height
-        val src = IntArray(total)
-        bitmap.getPixels(src, 0, width, 0, 0, width, height)
-        val dst = IntArray(total)
+        val pixels = IntArray(total)
+        bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
 
-        // Keep image boundary pixels
-        for (x in 0 until width) {
-            dst[x] = src[x]
-            dst[(height - 1) * width + x] = src[(height - 1) * width + x]
-        }
-        for (y in 0 until height) {
-            dst[y * width] = src[y * width]
-            dst[y * width + (width - 1)] = src[y * width + (width - 1)]
-        }
+        var prevRow = IntArray(width)
+        var currRow = IntArray(width)
+        var nextRow = IntArray(width)
+        System.arraycopy(pixels, 0, prevRow, 0, width)
+        System.arraycopy(pixels, width, currRow, 0, width)
+        System.arraycopy(pixels, width * 2, nextRow, 0, width)
 
         for (y in 1 until height - 1) {
             val yOffset = y * width
             for (x in 1 until width - 1) {
-                val center = src[yOffset + x]
-                val left = src[yOffset + x - 1]
-                val right = src[yOffset + x + 1]
-                val top = src[yOffset - width + x]
-                val bottom = src[yOffset + width + x]
+                val center = currRow[x]
+                val left = currRow[x - 1]
+                val right = currRow[x + 1]
+                val top = prevRow[x]
+                val bottom = nextRow[x]
 
-                val a = (center shr 24) and 0xFF
+                val a = (center ushr 24) and 0xFF
                 val cr = (center shr 16) and 0xFF
                 val cg = (center shr 8) and 0xFF
                 val cb = center and 0xFF
@@ -1254,10 +1265,17 @@ object BitmapProcessor {
                 val ng = (cg + (cg - avgG) * factor).roundToInt().coerceIn(0, 255)
                 val nb = (cb + (cb - avgB) * factor).roundToInt().coerceIn(0, 255)
 
-                dst[yOffset + x] = (a shl 24) or (nr shl 16) or (ng shl 8) or nb
+                pixels[yOffset + x] = (a shl 24) or (nr shl 16) or (ng shl 8) or nb
+            }
+            if (y + 2 < height) {
+                val rotated = prevRow
+                prevRow = currRow
+                currRow = nextRow
+                nextRow = rotated
+                System.arraycopy(pixels, (y + 2) * width, nextRow, 0, width)
             }
         }
-        bitmap.setPixels(dst, 0, width, 0, 0, width, height)
+        bitmap.setPixels(pixels, 0, width, 0, 0, width, height)
     }
 
     private fun findClosestHslChannel(hue: Float): HslColorChannel {

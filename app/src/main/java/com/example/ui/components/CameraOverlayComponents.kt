@@ -20,6 +20,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,19 +57,26 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AspectRatio
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.Camera
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Exposure
 import androidx.compose.material.icons.filled.Flip
 import androidx.compose.material.icons.filled.GridOn
+import androidx.compose.material.icons.filled.Hd
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
@@ -79,7 +88,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -88,6 +100,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -102,10 +115,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.AppLanguage
 import com.example.model.CameraAspectRatio
+import com.example.model.CameraCaptureMode
+import com.example.model.CameraEnhanceLevel
 import com.example.model.CameraFocusPoint
 import com.example.model.CameraGridMode
+import com.example.model.CameraResolutionTier
 import com.example.model.CameraStudioUtils
 import com.example.model.CameraTimerMode
+import com.example.model.CameraWhiteBalance
 import com.example.model.StampPosition
 import com.example.model.StudioStampState
 import com.example.model.StudioStampStyle
@@ -119,7 +136,9 @@ import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.util.AppStrings
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /**
  * Animated letterboxing matte mask and corner viewfinder brackets matching [aspectRatio].
@@ -216,101 +235,165 @@ fun CameraAspectRatioMask(
 }
 
 /**
- * Composition guides (3x3 Rule of Thirds, Golden Ratio, or Center Level Crosshair) fitted to the
- * active [aspectRatio] frame.
+ * Composition guides (3x3 Rule of Thirds, Golden Ratio, or Dynamic Digital Horizon Level)
+ * fitted to the active [aspectRatio] frame.
  */
 @Composable
 fun CameraGridOverlay(
     gridMode: CameraGridMode,
     aspectRatio: CameraAspectRatio,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    horizonRollDegrees: Float? = null
 ) {
     if (gridMode == CameraGridMode.OFF) return
 
-    Canvas(
-        modifier = modifier
-            .fillMaxSize()
-            .testTag("camera_grid_overlay")
-    ) {
-        val targetRatio = aspectRatio.targetWidthToHeight(
-            width = size.width.roundToInt().coerceAtLeast(1),
-            height = size.height.roundToInt().coerceAtLeast(1)
-        )
-        val (left, top, frameW, frameH) = if (targetRatio == null || size.width <= 0f || size.height <= 0f) {
-            listOf(0f, 0f, size.width, size.height)
-        } else {
-            val containerRatio = size.width / size.height
-            if (containerRatio < targetRatio) {
-                val activeH = size.width / targetRatio
-                val barY = ((size.height - activeH) / 2f).coerceAtLeast(0f)
-                listOf(0f, barY, size.width, activeH)
+    val animatedRoll by animateFloatAsState(
+        targetValue = horizonRollDegrees ?: 0f,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "camera_horizon_roll"
+    )
+    val levelAligned = CameraStudioUtils.isHorizonLevel(horizonRollDegrees)
+
+    Box(modifier = modifier.fillMaxSize()) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .testTag("camera_grid_overlay")
+        ) {
+            val targetRatio = aspectRatio.targetWidthToHeight(
+                width = size.width.roundToInt().coerceAtLeast(1),
+                height = size.height.roundToInt().coerceAtLeast(1)
+            )
+            val (left, top, frameW, frameH) = if (targetRatio == null || size.width <= 0f || size.height <= 0f) {
+                listOf(0f, 0f, size.width, size.height)
             } else {
-                val activeW = size.height * targetRatio
-                val barX = ((size.width - activeW) / 2f).coerceAtLeast(0f)
-                listOf(barX, 0f, activeW, size.height)
+                val containerRatio = size.width / size.height
+                if (containerRatio < targetRatio) {
+                    val activeH = size.width / targetRatio
+                    val barY = ((size.height - activeH) / 2f).coerceAtLeast(0f)
+                    listOf(0f, barY, size.width, activeH)
+                } else {
+                    val activeW = size.height * targetRatio
+                    val barX = ((size.width - activeW) / 2f).coerceAtLeast(0f)
+                    listOf(barX, 0f, activeW, size.height)
+                }
+            }
+            val right = left + frameW
+            val bottom = top + frameH
+            val lineColor = Color.White.copy(alpha = 0.34f)
+            val strokePx = 1.dp.toPx()
+
+            when (gridMode) {
+                CameraGridMode.OFF -> Unit
+                CameraGridMode.RULE_OF_THIRDS -> {
+                    val xs = listOf(left + frameW / 3f, left + frameW * 2f / 3f)
+                    val ys = listOf(top + frameH / 3f, top + frameH * 2f / 3f)
+                    xs.forEach { x ->
+                        drawLine(lineColor, Offset(x, top), Offset(x, bottom), strokeWidth = strokePx)
+                    }
+                    ys.forEach { y ->
+                        drawLine(lineColor, Offset(left, y), Offset(right, y), strokeWidth = strokePx)
+                    }
+                }
+
+                CameraGridMode.GOLDEN_RATIO -> {
+                    val xs = listOf(left + frameW * 0.382f, left + frameW * 0.618f)
+                    val ys = listOf(top + frameH * 0.382f, top + frameH * 0.618f)
+                    xs.forEach { x ->
+                        drawLine(
+                            AccentAmber.copy(alpha = 0.42f),
+                            Offset(x, top),
+                            Offset(x, bottom),
+                            strokeWidth = strokePx
+                        )
+                    }
+                    ys.forEach { y ->
+                        drawLine(
+                            AccentAmber.copy(alpha = 0.42f),
+                            Offset(left, y),
+                            Offset(right, y),
+                            strokeWidth = strokePx
+                        )
+                    }
+                }
+
+                CameraGridMode.CROSSHAIR -> {
+                    val cx = left + frameW / 2f
+                    val cy = top + frameH / 2f
+                    val arm = 22.dp.toPx()
+                    val outerWing = 68.dp.toPx()
+                    val gapRadius = 15.dp.toPx()
+                    val levelColor = if (levelAligned) AccentCyan else Color.White.copy(alpha = 0.85f)
+
+                    // Fixed reference center brackets
+                    drawLine(
+                        Color.White.copy(alpha = 0.42f),
+                        Offset(cx - outerWing, cy),
+                        Offset(cx - gapRadius - 8.dp.toPx(), cy),
+                        strokeWidth = 1.2.dp.toPx()
+                    )
+                    drawLine(
+                        Color.White.copy(alpha = 0.42f),
+                        Offset(cx + gapRadius + 8.dp.toPx(), cy),
+                        Offset(cx + outerWing, cy),
+                        strokeWidth = 1.2.dp.toPx()
+                    )
+                    drawLine(
+                        Color.White.copy(alpha = 0.42f),
+                        Offset(cx, cy - arm),
+                        Offset(cx, cy + arm),
+                        strokeWidth = 1.2.dp.toPx()
+                    )
+
+                    // Live rotated horizon line powered by accelerometer roll
+                    val rad = Math.toRadians(animatedRoll.toDouble())
+                    val cosA = cos(rad).toFloat()
+                    val sinA = sin(rad).toFloat()
+                    val span = 54.dp.toPx()
+                    drawLine(
+                        color = levelColor,
+                        start = Offset(cx - cosA * span, cy - sinA * span),
+                        end = Offset(cx - cosA * gapRadius, cy - sinA * gapRadius),
+                        strokeWidth = if (levelAligned) 2.2.dp.toPx() else 1.6.dp.toPx()
+                    )
+                    drawLine(
+                        color = levelColor,
+                        start = Offset(cx + cosA * gapRadius, cy + sinA * gapRadius),
+                        end = Offset(cx + cosA * span, cy + sinA * span),
+                        strokeWidth = if (levelAligned) 2.2.dp.toPx() else 1.6.dp.toPx()
+                    )
+                    drawCircle(
+                        color = levelColor,
+                        radius = gapRadius,
+                        center = Offset(cx, cy),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(
+                            width = if (levelAligned) 2.dp.toPx() else 1.3.dp.toPx()
+                        )
+                    )
+                }
             }
         }
-        val right = left + frameW
-        val bottom = top + frameH
-        val lineColor = Color.White.copy(alpha = 0.34f)
-        val strokePx = 1.dp.toPx()
 
-        when (gridMode) {
-            CameraGridMode.OFF -> Unit
-            CameraGridMode.RULE_OF_THIRDS -> {
-                val xs = listOf(left + frameW / 3f, left + frameW * 2f / 3f)
-                val ys = listOf(top + frameH / 3f, top + frameH * 2f / 3f)
-                xs.forEach { x ->
-                    drawLine(lineColor, Offset(x, top), Offset(x, bottom), strokeWidth = strokePx)
-                }
-                ys.forEach { y ->
-                    drawLine(lineColor, Offset(left, y), Offset(right, y), strokeWidth = strokePx)
-                }
-            }
-
-            CameraGridMode.GOLDEN_RATIO -> {
-                val xs = listOf(left + frameW * 0.382f, left + frameW * 0.618f)
-                val ys = listOf(top + frameH * 0.382f, top + frameH * 0.618f)
-                xs.forEach { x ->
-                    drawLine(
-                        AccentAmber.copy(alpha = 0.42f),
-                        Offset(x, top),
-                        Offset(x, bottom),
-                        strokeWidth = strokePx
+        if (gridMode == CameraGridMode.CROSSHAIR && horizonRollDegrees != null) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .offset(y = 32.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color.Black.copy(alpha = 0.56f))
+                    .border(
+                        width = 1.dp,
+                        color = if (levelAligned) AccentCyan else Color.White.copy(alpha = 0.24f),
+                        shape = RoundedCornerShape(10.dp)
                     )
-                }
-                ys.forEach { y ->
-                    drawLine(
-                        AccentAmber.copy(alpha = 0.42f),
-                        Offset(left, y),
-                        Offset(right, y),
-                        strokeWidth = strokePx
-                    )
-                }
-            }
-
-            CameraGridMode.CROSSHAIR -> {
-                val cx = left + frameW / 2f
-                val cy = top + frameH / 2f
-                val arm = 26.dp.toPx()
-                val levelTick = 54.dp.toPx()
-                drawLine(
-                    AccentCyan.copy(alpha = 0.72f),
-                    Offset(cx - levelTick, cy),
-                    Offset(cx + levelTick, cy),
-                    strokeWidth = 1.4.dp.toPx()
-                )
-                drawLine(
-                    AccentCyan.copy(alpha = 0.72f),
-                    Offset(cx, cy - arm),
-                    Offset(cx, cy + arm),
-                    strokeWidth = 1.4.dp.toPx()
-                )
-                drawCircle(
-                    color = AccentCyan.copy(alpha = 0.78f),
-                    radius = 12.dp.toPx(),
-                    center = Offset(cx, cy),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.4.dp.toPx())
+                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                    .testTag("camera_horizon_tilt_badge")
+            ) {
+                Text(
+                    text = CameraStudioUtils.formatHorizonTilt(animatedRoll),
+                    color = if (levelAligned) AccentCyan else Color.White,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold
                 )
             }
         }
@@ -318,12 +401,15 @@ fun CameraGridOverlay(
 }
 
 /**
- * Animated focus & exposure metering reticle positioned at the tapped viewfinder coordinates.
+ * Animated focus & exposure metering reticle positioned at the tapped viewfinder coordinates,
+ * with interactive AF/AE Lock badge support.
  */
 @Composable
 fun FocusReticleOverlay(
     focusPoint: CameraFocusPoint?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    lang: AppLanguage = AppLanguage.ENGLISH,
+    onToggleAeAfLock: (() -> Unit)? = null
 ) {
     if (focusPoint == null) return
 
@@ -339,8 +425,9 @@ fun FocusReticleOverlay(
         )
     }
 
+    val isLockedVisual = focusPoint.isAeAfLocked || focusPoint.locked
     val ringColor by animateColorAsState(
-        targetValue = if (focusPoint.locked) AccentAmber else AccentCyan,
+        targetValue = if (focusPoint.isAeAfLocked) AccentAmber else if (focusPoint.locked) AccentCyan else AccentCyan,
         animationSpec = tween(180),
         label = "focus_reticle_color"
     )
@@ -356,44 +443,91 @@ fun FocusReticleOverlay(
         val clampedX = (focusPoint.x - halfSizePx).coerceIn(0f, (maxW - reticlePx).coerceAtLeast(0f))
         val clampedY = (focusPoint.y - halfSizePx).coerceIn(0f, (maxH - reticlePx).coerceAtLeast(0f))
 
-        Box(
+        Column(
             modifier = Modifier
                 .offset {
                     IntOffset(
                         x = clampedX.roundToInt(),
                         y = clampedY.roundToInt()
                     )
-                }
-                .size(reticleSize)
-                .graphicsLayer {
-                    scaleX = scaleAnim.value
-                    scaleY = scaleAnim.value
-                }
-                .testTag("camera_focus_reticle"),
-            contentAlignment = Alignment.Center
+                },
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val stroke = 2.dp.toPx()
-                val corner = 14.dp.toPx()
-                val w = size.width
-                val h = size.height
+            Box(
+                modifier = Modifier
+                    .size(reticleSize)
+                    .graphicsLayer {
+                        scaleX = scaleAnim.value
+                        scaleY = scaleAnim.value
+                    }
+                    .testTag("camera_focus_reticle"),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val stroke = if (focusPoint.isAeAfLocked) 2.4.dp.toPx() else 2.dp.toPx()
+                    val corner = 14.dp.toPx()
+                    val w = size.width
+                    val h = size.height
 
-                // Outer corner brackets
-                drawLine(ringColor, Offset(0f, 0f), Offset(corner, 0f), stroke)
-                drawLine(ringColor, Offset(0f, 0f), Offset(0f, corner), stroke)
-                drawLine(ringColor, Offset(w, 0f), Offset(w - corner, 0f), stroke)
-                drawLine(ringColor, Offset(w, 0f), Offset(w, corner), stroke)
-                drawLine(ringColor, Offset(0f, h), Offset(corner, h), stroke)
-                drawLine(ringColor, Offset(0f, h), Offset(0f, h - corner), stroke)
-                drawLine(ringColor, Offset(w, h), Offset(w - corner, h), stroke)
-                drawLine(ringColor, Offset(w, h), Offset(w, h - corner), stroke)
+                    drawLine(ringColor, Offset(0f, 0f), Offset(corner, 0f), stroke)
+                    drawLine(ringColor, Offset(0f, 0f), Offset(0f, corner), stroke)
+                    drawLine(ringColor, Offset(w, 0f), Offset(w - corner, 0f), stroke)
+                    drawLine(ringColor, Offset(w, 0f), Offset(w, corner), stroke)
+                    drawLine(ringColor, Offset(0f, h), Offset(corner, h), stroke)
+                    drawLine(ringColor, Offset(0f, h), Offset(0f, h - corner), stroke)
+                    drawLine(ringColor, Offset(w, h), Offset(w - corner, h), stroke)
+                    drawLine(ringColor, Offset(w, h), Offset(w, h - corner), stroke)
 
-                // Inner metering dot
-                drawCircle(
-                    color = ringColor.copy(alpha = 0.88f),
-                    radius = 3.dp.toPx(),
-                    center = Offset(w / 2f, h / 2f)
-                )
+                    drawCircle(
+                        color = ringColor.copy(alpha = if (isLockedVisual) 0.96f else 0.85f),
+                        radius = 3.dp.toPx(),
+                        center = Offset(w / 2f, h / 2f)
+                    )
+                }
+            }
+
+            if (focusPoint.isAeAfLocked || onToggleAeAfLock != null) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(
+                            if (focusPoint.isAeAfLocked) AccentAmber.copy(alpha = 0.92f)
+                            else Color.Black.copy(alpha = 0.68f)
+                        )
+                        .border(
+                            width = 1.dp,
+                            color = if (focusPoint.isAeAfLocked) AccentAmber else Color.White.copy(alpha = 0.25f),
+                            shape = RoundedCornerShape(10.dp)
+                        )
+                        .then(
+                            if (onToggleAeAfLock != null) Modifier.clickable(onClick = onToggleAeAfLock)
+                            else Modifier
+                        )
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                        .testTag("camera_af_ae_lock_pill"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Lock,
+                        contentDescription = null,
+                        tint = if (focusPoint.isAeAfLocked) Color.Black else AccentAmber,
+                        modifier = Modifier.size(11.dp)
+                    )
+                    Text(
+                        text = if (focusPoint.isAeAfLocked) {
+                            AppStrings.cameraAfAeLocked(lang)
+                        } else {
+                            AppStrings.cameraAfAeLockHint(lang)
+                        },
+                        color = if (focusPoint.isAeAfLocked) Color.Black else Color.White,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
             }
         }
     }
@@ -546,8 +680,8 @@ fun CameraZoomPillBar(
 }
 
 /**
- * Expandable Pro Camera Control Drawer for Aspect Ratio, Timer, Grid, EV Exposure,
- * Mirror Selfie, and Quick Review toggle.
+ * Expandable Pro Camera Control Drawer for Capture Priority, Photo Quality Polish, White Balance,
+ * Sensor Resolution, Aspect Ratio, Timer, Grid, EV Exposure, Mirror Selfie, and Quick Review toggle.
  */
 @Composable
 fun CameraProControlDrawer(
@@ -569,7 +703,15 @@ fun CameraProControlDrawer(
     onExposureChange: (Int) -> Unit,
     onToggleMirrorFront: () -> Unit,
     onToggleQuickReview: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    captureMode: CameraCaptureMode = CameraCaptureMode.MAX_QUALITY,
+    enhanceLevel: CameraEnhanceLevel = CameraEnhanceLevel.NATURAL,
+    whiteBalance: CameraWhiteBalance = CameraWhiteBalance.AUTO,
+    resolutionTier: CameraResolutionTier = CameraResolutionTier.ULTRA_4K,
+    onSelectCaptureMode: (CameraCaptureMode) -> Unit = {},
+    onSelectEnhanceLevel: (CameraEnhanceLevel) -> Unit = {},
+    onSelectWhiteBalance: (CameraWhiteBalance) -> Unit = {},
+    onSelectResolutionTier: (CameraResolutionTier) -> Unit = {}
 ) {
     AnimatedVisibility(
         visible = visible,
@@ -590,6 +732,174 @@ fun CameraProControlDrawer(
                 .testTag("camera_pro_drawer"),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            // Capture Priority Mode row (Max Quality / HDR+ / Fast ZSL)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.Camera,
+                        contentDescription = null,
+                        tint = AccentCyan,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = AppStrings.cameraCaptureModeTitle(lang),
+                        color = TextPrimary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    CameraCaptureMode.values().forEach { mode ->
+                        val selected = mode == captureMode
+                        ProOptionChip(
+                            label = AppStrings.cameraCaptureModeLabel(mode, lang),
+                            selected = selected,
+                            accent = if (mode == CameraCaptureMode.HDR_STUDIO) AccentAmber else AccentCyan,
+                            onClick = { onSelectCaptureMode(mode) },
+                            modifier = Modifier.testTag("camera_capture_mode_${mode.name.lowercase()}")
+                        )
+                    }
+                }
+            }
+
+            // Computational Photo Quality Polish row (Off / Natural / Crisp Pro / Night Clean)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.AutoAwesome,
+                        contentDescription = null,
+                        tint = AccentPurple,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = AppStrings.cameraEnhanceTitle(lang),
+                        color = TextPrimary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    CameraEnhanceLevel.values().forEach { level ->
+                        val selected = level == enhanceLevel
+                        ProOptionChip(
+                            label = AppStrings.cameraEnhanceLabel(level, lang),
+                            selected = selected,
+                            accent = AccentPurple,
+                            onClick = { onSelectEnhanceLevel(level) },
+                            modifier = Modifier.testTag("camera_enhance_${level.name.lowercase()}")
+                        )
+                    }
+                }
+            }
+
+            // White Balance Presets row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.WbSunny,
+                        contentDescription = null,
+                        tint = AccentAmber,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = AppStrings.cameraWhiteBalanceTitle(lang),
+                        color = TextPrimary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    CameraWhiteBalance.values().forEach { wb ->
+                        val selected = wb == whiteBalance
+                        ProOptionChip(
+                            label = AppStrings.cameraWhiteBalanceLabel(wb, lang),
+                            selected = selected,
+                            accent = AccentAmber,
+                            onClick = { onSelectWhiteBalance(wb) },
+                            modifier = Modifier.testTag("camera_wb_${wb.name.lowercase()}")
+                        )
+                    }
+                }
+            }
+
+            // Sensor Resolution Tier row (2K vs 4K Ultra)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.Hd,
+                        contentDescription = null,
+                        tint = AccentCyan,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = AppStrings.cameraResolutionTitle(lang),
+                        color = TextPrimary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    CameraResolutionTier.values().forEach { tier ->
+                        val selected = tier == resolutionTier
+                        ProOptionChip(
+                            label = AppStrings.cameraResolutionLabel(tier, lang),
+                            selected = selected,
+                            accent = AccentCyan,
+                            onClick = { onSelectResolutionTier(tier) },
+                            modifier = Modifier.testTag("camera_res_${tier.name.lowercase()}")
+                        )
+                    }
+                }
+            }
+
             // Aspect Ratio row
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1262,8 +1572,8 @@ fun CameraShotOnStampDrawer(
 }
 
 /**
- * Optional post-capture Quick Review sheet allowing users to inspect the captured frame, filter,
- * and active Shot-On Stamp before transferring to Photo Editor or retaking.
+ * Post-capture Quick Review sheet supporting pinch/double-tap 1x-4x sharpness inspection,
+ * direct gallery save, or transferring into Camma Darkroom Editor.
  */
 @Composable
 fun CameraQuickReviewOverlay(
@@ -1274,8 +1584,14 @@ fun CameraQuickReviewOverlay(
     lang: AppLanguage,
     onRetake: () -> Unit,
     onUsePhoto: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onSavePhoto: (() -> Unit)? = null,
+    isSavingPhoto: Boolean = false
 ) {
+    var reviewZoom by remember(bitmap) { mutableFloatStateOf(1f) }
+    var reviewOffsetX by remember(bitmap) { mutableFloatStateOf(0f) }
+    var reviewOffsetY by remember(bitmap) { mutableFloatStateOf(0f) }
+
     val stampOverlay = remember(bitmap.width, bitmap.height, stamp) {
         if (!stamp.hasVisibleEffect || bitmap.width <= 1 || bitmap.height <= 1) {
             null
@@ -1297,6 +1613,37 @@ fun CameraQuickReviewOverlay(
         val stampNote = if (stamp.hasVisibleEffect) " • ${stamp.style.label}" else ""
         val badgeText = "${AppStrings.cameraRatioLabel(aspectRatio, lang)} • ${bitmap.width}×${bitmap.height}$stampNote"
 
+        val inspectGestureModifier = Modifier
+            .pointerInput(bitmap) {
+                detectTransformGestures { _, pan, zoom, _ ->
+                    val nextZoom = (reviewZoom * zoom).coerceIn(1f, 4f)
+                    if (nextZoom <= 1.02f) {
+                        reviewZoom = 1f
+                        reviewOffsetX = 0f
+                        reviewOffsetY = 0f
+                    } else {
+                        val maxPanX = (size.width * (nextZoom - 1f)) * 0.5f
+                        val maxPanY = (size.height * (nextZoom - 1f)) * 0.5f
+                        reviewZoom = nextZoom
+                        reviewOffsetX = (reviewOffsetX + pan.x).coerceIn(-maxPanX, maxPanX)
+                        reviewOffsetY = (reviewOffsetY + pan.y).coerceIn(-maxPanY, maxPanY)
+                    }
+                }
+            }
+            .pointerInput(bitmap) {
+                detectTapGestures(
+                    onDoubleTap = {
+                        if (reviewZoom > 1.15f) {
+                            reviewZoom = 1f
+                            reviewOffsetX = 0f
+                            reviewOffsetY = 0f
+                        } else {
+                            reviewZoom = 2.5f
+                        }
+                    }
+                )
+            }
+
         if (isLandscape) {
             Row(
                 modifier = Modifier
@@ -1309,57 +1656,103 @@ fun CameraQuickReviewOverlay(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxHeight(),
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(12.dp))
+                        .then(inspectGestureModifier),
                     contentAlignment = Alignment.Center
                 ) {
-                    Image(
-                        bitmap = bitmap.asImageBitmap(),
-                        contentDescription = AppStrings.cameraQuickReviewLabel(lang),
-                        contentScale = ContentScale.Fit,
-                        colorFilter = colorFilter,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                    if (stampOverlay != null && !stampOverlay.isRecycled) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                scaleX = reviewZoom
+                                scaleY = reviewZoom
+                                translationX = reviewOffsetX
+                                translationY = reviewOffsetY
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
                         Image(
-                            bitmap = stampOverlay.asImageBitmap(),
-                            contentDescription = stamp.resolvedStampLabel(),
+                            bitmap = bitmap.asImageBitmap(),
+                            contentDescription = AppStrings.cameraQuickReviewLabel(lang),
                             contentScale = ContentScale.Fit,
+                            colorFilter = colorFilter,
                             modifier = Modifier.fillMaxSize()
                         )
+                        if (stampOverlay != null && !stampOverlay.isRecycled) {
+                            Image(
+                                bitmap = stampOverlay.asImageBitmap(),
+                                contentDescription = stamp.resolvedStampLabel(),
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                    }
+
+                    if (reviewZoom > 1.05f) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(10.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color.Black.copy(alpha = 0.72f))
+                                .border(1.dp, AccentCyan.copy(alpha = 0.65f), RoundedCornerShape(12.dp))
+                                .padding(horizontal = 9.dp, vertical = 4.dp)
+                                .testTag("camera_review_zoom_badge")
+                        ) {
+                            Text(
+                                text = CameraStudioUtils.formatZoomLabel(reviewZoom),
+                                color = AccentCyan,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                 }
 
                 Column(
                     modifier = Modifier
-                        .width(204.dp)
+                        .width(216.dp)
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(18.dp))
                         .background(Color(0xE60B0D13))
                         .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(18.dp))
+                        .verticalScroll(rememberScrollState())
                         .padding(14.dp),
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color(0xCC12151E))
-                            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(12.dp))
-                            .padding(horizontal = 10.dp, vertical = 8.dp)
-                    ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xCC12151E))
+                                .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(12.dp))
+                                .padding(horizontal = 10.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = badgeText,
+                                color = TextPrimary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+
                         Text(
-                            text = badgeText,
-                            color = TextPrimary,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
+                            text = AppStrings.cameraReviewZoomHint(lang),
+                            color = TextSecondary,
+                            fontSize = 10.sp
                         )
                     }
 
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
                             onClick = onUsePhoto,
+                            enabled = !isSavingPhoto,
                             colors = ButtonDefaults.buttonColors(containerColor = AccentCyan),
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier
@@ -1384,8 +1777,45 @@ fun CameraQuickReviewOverlay(
                             )
                         }
 
+                        if (onSavePhoto != null) {
+                            OutlinedButton(
+                                onClick = onSavePhoto,
+                                enabled = !isSavingPhoto,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("camera_save_photo_button")
+                            ) {
+                                if (isSavingPhoto) {
+                                    CircularProgressIndicator(
+                                        color = AccentCyan,
+                                        strokeWidth = 2.dp,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Default.Download,
+                                        contentDescription = null,
+                                        tint = AccentCyan,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = AppStrings.cameraReviewSavePhoto(lang),
+                                    color = AccentCyan,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+
                         OutlinedButton(
                             onClick = onRetake,
+                            enabled = !isSavingPhoto,
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1417,27 +1847,41 @@ fun CameraQuickReviewOverlay(
                     .fillMaxSize()
                     .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
                     .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Bottom))
-                    .padding(top = 56.dp, bottom = 92.dp, start = 12.dp, end = 12.dp),
+                    .padding(top = 56.dp, bottom = 92.dp, start = 12.dp, end = 12.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .then(inspectGestureModifier),
                 contentAlignment = Alignment.Center
             ) {
-                Image(
-                    bitmap = bitmap.asImageBitmap(),
-                    contentDescription = AppStrings.cameraQuickReviewLabel(lang),
-                    contentScale = ContentScale.Fit,
-                    colorFilter = colorFilter,
-                    modifier = Modifier.fillMaxSize()
-                )
-                if (stampOverlay != null && !stampOverlay.isRecycled) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            scaleX = reviewZoom
+                            scaleY = reviewZoom
+                            translationX = reviewOffsetX
+                            translationY = reviewOffsetY
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
                     Image(
-                        bitmap = stampOverlay.asImageBitmap(),
-                        contentDescription = stamp.resolvedStampLabel(),
+                        bitmap = bitmap.asImageBitmap(),
+                        contentDescription = AppStrings.cameraQuickReviewLabel(lang),
                         contentScale = ContentScale.Fit,
+                        colorFilter = colorFilter,
                         modifier = Modifier.fillMaxSize()
                     )
+                    if (stampOverlay != null && !stampOverlay.isRecycled) {
+                        Image(
+                            bitmap = stampOverlay.asImageBitmap(),
+                            contentDescription = stamp.resolvedStampLabel(),
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
                 }
             }
 
-            // Top info pill
+            // Top info pill & zoom indicator
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1461,12 +1905,32 @@ fun CameraQuickReviewOverlay(
                         text = badgeText,
                         color = TextPrimary,
                         fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
+                }
+
+                if (reviewZoom > 1.05f) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xCC12151E))
+                            .border(1.dp, AccentCyan.copy(alpha = 0.65f), RoundedCornerShape(12.dp))
+                            .padding(horizontal = 9.dp, vertical = 5.dp)
+                            .testTag("camera_review_zoom_badge")
+                    ) {
+                        Text(
+                            text = CameraStudioUtils.formatZoomLabel(reviewZoom),
+                            color = AccentCyan,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
 
-            // Bottom actions: Retake & Edit Photo
+            // Bottom actions: Retake, Direct Save (optional), and Edit Photo
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1477,12 +1941,13 @@ fun CameraQuickReviewOverlay(
                             .union(WindowInsets.displayCutout)
                             .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
                     )
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    .padding(horizontal = 14.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 OutlinedButton(
                     onClick = onRetake,
+                    enabled = !isSavingPhoto,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .weight(1f)
@@ -1493,23 +1958,62 @@ fun CameraQuickReviewOverlay(
                         imageVector = Icons.Default.Refresh,
                         contentDescription = null,
                         tint = Color.White,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(17.dp)
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = AppStrings.cameraReviewRetake(lang),
                         color = Color.White,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.sp
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
+                }
+
+                if (onSavePhoto != null) {
+                    OutlinedButton(
+                        onClick = onSavePhoto,
+                        enabled = !isSavingPhoto,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .weight(0.95f)
+                            .height(48.dp)
+                            .testTag("camera_save_photo_button")
+                    ) {
+                        if (isSavingPhoto) {
+                            CircularProgressIndicator(
+                                color = AccentCyan,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.Download,
+                                contentDescription = null,
+                                tint = AccentCyan,
+                                modifier = Modifier.size(17.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = AppStrings.cameraReviewSavePhoto(lang),
+                            color = AccentCyan,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
 
                 Button(
                     onClick = onUsePhoto,
+                    enabled = !isSavingPhoto,
                     colors = ButtonDefaults.buttonColors(containerColor = AccentCyan),
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
-                        .weight(1f)
+                        .weight(1.1f)
                         .height(48.dp)
                         .testTag("camera_use_photo_button")
                 ) {
@@ -1517,14 +2021,16 @@ fun CameraQuickReviewOverlay(
                         imageVector = Icons.Default.Check,
                         contentDescription = null,
                         tint = Color.Black,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(17.dp)
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = AppStrings.cameraReviewUsePhoto(lang),
                         color = Color.Black,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }

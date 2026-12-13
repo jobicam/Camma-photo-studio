@@ -41,6 +41,8 @@ data class AdjustmentState(
     val motionBlurIntensity: Float = 0f, // 0f to 100f
     val motionBlurAngle: Float = 0f,     // 0f to 360f
     val softGlow: Float = 0f,       // 0f to 100f
+    val filmHalation: Float = 0f,   // 0f to 100f (Red-amber 35mm highlight bloom)
+    val lensFlareStreak: Float = 0f,// 0f to 100f (Anamorphic horizontal specular flare)
     val vignette: Float = 0f,       // -100f (White) to 100f (Dark)
     val grain: Float = 0f,          // 0f to 100f
     val fade: Float = 0f            // 0f to 100f
@@ -50,5 +52,6 @@ data class AdjustmentState(
                 whites == 0f && blacks == 0f && temperature == 0f && tint == 0f &&
                 saturation == 0f && vibrance == 0f && clarity == 0f && sharpness == 0f &&
                 backgroundBlur == 0f && motionBlurIntensity == 0f &&
-                softGlow == 0f && vignette == 0f && grain == 0f && fade == 0f
+                softGlow == 0f && filmHalation == 0f && lensFlareStreak == 0f &&
+                vignette == 0f && grain == 0f && fade == 0f
 }

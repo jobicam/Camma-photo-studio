@@ -36,6 +36,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -51,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
 import com.example.model.AppLanguage
+import com.example.model.CameraCaptureMode
 import com.example.model.UpdateStatus
 import com.example.model.UserSettings
 import com.example.ui.theme.AccentAmber
@@ -230,6 +232,15 @@ fun StudioProfileHeroCard(
     } else {
         "JPEG ${settings.jpegQuality}% · ${settings.maxResolution}px"
     }
+    val cameraSummary = buildString {
+        append(settings.cameraCaptureMode.shortBadge)
+        append(" · ")
+        append(settings.cameraResolutionTier.badge)
+        if (settings.cameraStamp.hasVisibleEffect) {
+            append(" · ")
+            append(AppStrings.cameraShotOnBadge(lang))
+        }
+    }
 
     Column(
         modifier = modifier
@@ -296,6 +307,7 @@ fun StudioProfileHeroCard(
 
             Box(
                 modifier = Modifier
+                    .minimumInteractiveComponentSize()
                     .clip(RoundedCornerShape(9.dp))
                     .background(StudioBackground.copy(alpha = 0.72f))
                     .border(1.dp, StudioBorder, RoundedCornerShape(9.dp))
@@ -317,6 +329,10 @@ fun StudioProfileHeroCard(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            HeroSummaryPill(
+                label = cameraSummary,
+                accentColor = if (settings.cameraCaptureMode == CameraCaptureMode.HDR_STUDIO) AccentAmber else AccentCyan
+            )
             HeroSummaryPill(
                 label = exportSummary,
                 accentColor = AccentCyan
@@ -428,12 +444,13 @@ fun SettingsCategoryChip(
 
     Box(
         modifier = modifier
-            .heightIn(min = 36.dp)
+            .minimumInteractiveComponentSize()
+            .heightIn(min = 38.dp)
             .clip(RoundedCornerShape(20.dp))
             .background(bg)
             .border(1.dp, border, RoundedCornerShape(20.dp))
             .bounceClickable(pressedScale = 0.94f, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 7.dp)
+            .padding(horizontal = 14.dp, vertical = 8.dp)
             .testTag(testTag),
         contentAlignment = Alignment.Center
     ) {

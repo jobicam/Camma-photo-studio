@@ -322,7 +322,15 @@ private fun FilterItemCard(
     )
     val swatchColors = remember(preset.id, preset.category) {
         when {
-            preset.id == "none" -> listOf(Color(0xFF3E4756), Color(0xFF232834))
+            preset.id == "none" || preset.id == "original" -> listOf(Color(0xFF3E4756), Color(0xFF232834))
+            preset.id == "cinestill_800t" -> listOf(Color(0xFF0E7490), Color(0xFF451A03))
+            preset.id == "velvia_50" -> listOf(Color(0xFF059669), Color(0xFF0369A1))
+            preset.id == "ilford_hp5" -> listOf(Color(0xFFD4D4D8), Color(0xFF27272A))
+            preset.id == "gold_200" -> listOf(Color(0xFFF59E0B), Color(0xFF78350F))
+            preset.id == "portra_400" -> listOf(Color(0xFFF3B59B), Color(0xFF8D5B4C))
+            preset.id == "obsidian_gold" -> listOf(Color(0xFFD97706), Color(0xFF18181B))
+            preset.id == "dream_halation" -> listOf(Color(0xFFFB7185), Color(0xFF6D28D9))
+            preset.id == "alpine_crisp" -> listOf(Color(0xFF38BDF8), Color(0xFF0F172A))
             preset.isSepia -> listOf(Color(0xFFC28E5C), Color(0xFF5D3410))
             preset.isGrayscale && preset.id == "high_contrast" -> listOf(Color(0xFFE0E0E0), Color(0xFF141414))
             preset.isGrayscale -> listOf(Color(0xFF8E939D), Color(0xFF2B2E35))
@@ -684,6 +692,13 @@ fun AdjustPanel(
                         onEditFinished = onEditFinished
                     )
                     MotionBlurSection(
+                        adjustments = adjustments,
+                        lang = lang,
+                        hapticFeedback = hapticFeedback,
+                        onAdjustmentsChanged = onAdjustmentsChanged,
+                        onEditFinished = onEditFinished
+                    )
+                    OpticalLensSection(
                         adjustments = adjustments,
                         lang = lang,
                         hapticFeedback = hapticFeedback,

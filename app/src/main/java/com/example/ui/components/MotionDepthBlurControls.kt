@@ -9,6 +9,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,6 +52,7 @@ import com.example.model.AppLanguage
 import com.example.model.MotionBlurTarget
 import com.example.ui.theme.AccentAmber
 import com.example.ui.theme.AccentCyan
+import com.example.ui.theme.AccentPink
 import com.example.ui.theme.StudioBorder
 import com.example.ui.theme.StudioCard
 import com.example.ui.theme.StudioSurfaceVariant
@@ -245,6 +247,7 @@ fun MotionBlurSection(
             )
             Box(
                 modifier = Modifier
+                    .minimumInteractiveComponentSize()
                     .clip(RoundedCornerShape(14.dp))
                     .background(bg)
                     .border(
@@ -350,6 +353,133 @@ fun MotionBlurSection(
 }
 
 @Composable
+fun OpticalLensSection(
+    adjustments: AdjustmentState,
+    lang: AppLanguage,
+    hapticFeedback: Boolean,
+    onAdjustmentsChanged: ((AdjustmentState) -> AdjustmentState) -> Unit,
+    onEditFinished: () -> Unit
+) {
+    val haptics = LocalHapticFeedback.current
+
+    Text(
+        text = AppStrings.opticalLensSection(lang).uppercase(),
+        color = AccentPink,
+        fontSize = 10.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 0.8.sp,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 2.dp)
+    )
+
+    // 1-tap Optical Lens Mood Chips
+    val isClear = adjustments.filmHalation == 0f && adjustments.lensFlareStreak == 0f && adjustments.softGlow == 0f
+    val isHalationLook = adjustments.filmHalation >= 35f && adjustments.lensFlareStreak < 15f
+    val isAnamorphicLook = adjustments.lensFlareStreak >= 35f
+    val isDreamLook = adjustments.softGlow >= 28f && adjustments.filmHalation >= 20f
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        data class LensMoodChip(
+            val tag: String,
+            val label: String,
+            val selected: Boolean,
+            val apply: (AdjustmentState) -> AdjustmentState
+        )
+
+        val chips = listOf(
+            LensMoodChip(
+                tag = "clear",
+                label = AppStrings.lensPresetClear(lang),
+                selected = isClear
+            ) { it.copy(filmHalation = 0f, lensFlareStreak = 0f, softGlow = 0f) },
+            LensMoodChip(
+                tag = "halation",
+                label = AppStrings.lensPresetHalation(lang),
+                selected = isHalationLook && !isDreamLook
+            ) { it.copy(filmHalation = 52f, lensFlareStreak = 0f, softGlow = 12f) },
+            LensMoodChip(
+                tag = "anamorphic",
+                label = AppStrings.lensPresetAnamorphic(lang),
+                selected = isAnamorphicLook
+            ) { it.copy(filmHalation = 22f, lensFlareStreak = 58f, softGlow = 8f) },
+            LensMoodChip(
+                tag = "dream",
+                label = AppStrings.lensPresetDream(lang),
+                selected = isDreamLook
+            ) { it.copy(filmHalation = 36f, lensFlareStreak = 16f, softGlow = 42f) }
+        )
+
+        chips.forEach { chip ->
+            val bg by animateColorAsState(
+                targetValue = if (chip.selected) AccentPink else StudioCard,
+                animationSpec = tween(160),
+                label = "lens_chip_bg_${chip.tag}"
+            )
+            val txt by animateColorAsState(
+                targetValue = if (chip.selected) Color.Black else TextPrimary,
+                animationSpec = tween(160),
+                label = "lens_chip_txt_${chip.tag}"
+            )
+            Box(
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(bg)
+                    .border(
+                        width = 1.dp,
+                        color = if (chip.selected) AccentPink else StudioBorder,
+                        shape = RoundedCornerShape(14.dp)
+                    )
+                    .bounceClickable(pressedScale = 0.94f) {
+                        if (hapticFeedback) {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        onAdjustmentsChanged(chip.apply)
+                        onEditFinished()
+                    }
+                    .padding(horizontal = 12.dp, vertical = 7.dp)
+                    .testTag("lens_mood_${chip.tag}")
+            ) {
+                Text(
+                    text = chip.label,
+                    color = txt,
+                    fontSize = 11.sp,
+                    fontWeight = if (chip.selected) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
+    }
+
+    EffectSliderRow(
+        label = AppStrings.sliderFilmHalation(lang),
+        testTagKey = "film_halation",
+        value = adjustments.filmHalation,
+        range = 0f..100f,
+        hapticFeedback = hapticFeedback,
+        onEditFinished = onEditFinished,
+        onValueChange = { v -> onAdjustmentsChanged { it.copy(filmHalation = v) } }
+    )
+
+    EffectSliderRow(
+        label = AppStrings.sliderLensStreak(lang),
+        testTagKey = "lens_streak",
+        value = adjustments.lensFlareStreak,
+        range = 0f..100f,
+        hapticFeedback = hapticFeedback,
+        onEditFinished = onEditFinished,
+        onValueChange = { v -> onAdjustmentsChanged { it.copy(lensFlareStreak = v) } }
+    )
+}
+
+@Composable
 private fun EffectSliderRow(
     label: String,
     testTagKey: String,
@@ -361,6 +491,7 @@ private fun EffectSliderRow(
 ) {
     val haptics = LocalHapticFeedback.current
     var lastStep by remember(testTagKey) { mutableIntStateOf(value.toInt()) }
+    val isModified = kotlin.math.abs(value - range.start) >= 0.5f
 
     Row(
         modifier = Modifier
@@ -371,7 +502,8 @@ private fun EffectSliderRow(
         Text(
             text = label,
             fontSize = 12.sp,
-            color = TextSecondary,
+            color = if (isModified) TextPrimary else TextSecondary,
+            fontWeight = if (isModified) FontWeight.Medium else FontWeight.Normal,
             maxLines = 1,
             modifier = Modifier.width(86.dp)
         )
@@ -396,12 +528,25 @@ private fun EffectSliderRow(
                 .weight(1f)
                 .testTag("slider_$testTagKey")
         )
-        Text(
-            text = "${value.toInt()}",
-            fontSize = 12.sp,
-            color = AccentCyan,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.width(44.dp)
-        )
+        Box(
+            modifier = Modifier
+                .width(44.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(if (isModified) AccentCyan.copy(alpha = 0.14f) else Color.Transparent)
+                .clickable(enabled = isModified) {
+                    onValueChange(0f)
+                    onEditFinished()
+                }
+                .padding(horizontal = 4.dp, vertical = 4.dp),
+            contentAlignment = Alignment.CenterEnd
+        ) {
+            Text(
+                text = "${value.toInt()}",
+                fontSize = 12.sp,
+                color = if (isModified) AccentCyan else TextSecondary,
+                fontWeight = if (isModified) FontWeight.Bold else FontWeight.Normal,
+                maxLines = 1
+            )
+        }
     }
 }

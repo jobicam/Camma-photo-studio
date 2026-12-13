@@ -79,6 +79,7 @@ import com.example.model.UpdateStatus
 import com.example.processing.AppUpdateChecker
 import com.example.ui.theme.AccentAmber
 import com.example.ui.theme.AccentCyan
+import com.example.ui.theme.AccentPurple
 import com.example.ui.theme.ErrorRed
 import com.example.ui.theme.StudioBorder
 import com.example.ui.theme.StudioCard
@@ -904,6 +905,7 @@ fun BetaMilestoneCard(
     val daysLeft = remember(milestone.id) { BetaReleaseSchedule.daysUntil(milestone) }
     val badgeColor = when {
         daysLeft <= 0L -> SuccessGreen
+        milestone.id == "beta4" -> AccentPurple
         milestone.id == "beta3" -> AccentCyan
         else -> AccentAmber
     }

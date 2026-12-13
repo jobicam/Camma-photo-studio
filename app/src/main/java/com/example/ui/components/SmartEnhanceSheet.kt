@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,10 +25,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Landscape
 import androidx.compose.material.icons.filled.NightsStay
+import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,6 +40,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -43,6 +49,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -75,6 +82,7 @@ fun SmartEnhanceSheet(
     lang: AppLanguage,
     hapticFeedback: Boolean = true,
     onSelectMode: (SmartEnhanceMode) -> Unit,
+    onIntensityChanged: (Float) -> Unit,
     onSubjectPopChanged: (Float) -> Unit,
     onSubjectSmoothChanged: (Float) -> Unit,
     onEditFinished: () -> Unit,
@@ -82,19 +90,32 @@ fun SmartEnhanceSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val haptics = LocalHapticFeedback.current
-    var lastPopStep by remember { mutableIntStateOf((smartEnhance.subjectPop * 20).roundToInt()) }
-    var lastSmoothStep by remember { mutableIntStateOf((smartEnhance.subjectSmooth * 20).roundToInt()) }
+    var lastIntensityStep by remember(smartEnhance.mode) {
+        mutableIntStateOf((smartEnhance.intensity * 20).roundToInt())
+    }
+    var lastPopStep by remember(smartEnhance.mode) {
+        mutableIntStateOf((smartEnhance.subjectPop * 20).roundToInt())
+    }
+    var lastSmoothStep by remember(smartEnhance.mode) {
+        mutableIntStateOf((smartEnhance.subjectSmooth * 20).roundToInt())
+    }
 
     val sceneAccent = when (smartEnhance.detectedScene) {
         SmartSceneType.PORTRAIT -> AccentPink
         SmartSceneType.LANDSCAPE -> AccentCyan
         SmartSceneType.LOW_LIGHT -> AccentAmber
+        SmartSceneType.SUNSET_WARM -> AccentAmber
+        SmartSceneType.BACKLIT -> AccentCyan
+        SmartSceneType.FOOD_MACRO -> AccentPink
         SmartSceneType.BALANCED -> AccentPurple
     }
     val sceneIcon = when (smartEnhance.detectedScene) {
         SmartSceneType.PORTRAIT -> Icons.Default.Face
         SmartSceneType.LANDSCAPE -> Icons.Default.Landscape
         SmartSceneType.LOW_LIGHT -> Icons.Default.NightsStay
+        SmartSceneType.SUNSET_WARM -> Icons.Default.WbSunny
+        SmartSceneType.BACKLIT -> Icons.Default.Contrast
+        SmartSceneType.FOOD_MACRO -> Icons.Default.Restaurant
         SmartSceneType.BALANCED -> Icons.Default.Tune
     }
 
@@ -107,6 +128,8 @@ fun SmartEnhanceSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .widthIn(max = 600.dp)
+                .align(Alignment.CenterHorizontally)
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp, vertical = 16.dp)
                 .testTag("smart_enhance_sheet"),
@@ -124,7 +147,7 @@ fun SmartEnhanceSheet(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(38.dp)
+                            .size(40.dp)
                             .clip(CircleShape)
                             .background(AccentCyan.copy(alpha = 0.16f))
                             .border(1.dp, AccentCyan.copy(alpha = 0.45f), CircleShape),
@@ -153,6 +176,35 @@ fun SmartEnhanceSheet(
                     }
                 }
 
+                if (smartEnhance.hasVisibleEffect) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(StudioCard)
+                            .border(1.dp, StudioBorder, RoundedCornerShape(10.dp))
+                            .bounceClickable(pressedScale = 0.94f) { onSelectMode(SmartEnhanceMode.OFF) }
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                            .testTag("reset_smart_enhance_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.RestartAlt,
+                            contentDescription = AppStrings.smartResetAction(lang),
+                            tint = TextSecondary,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = AppStrings.smartResetAction(lang),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextPrimary
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(4.dp))
+                }
+
                 IconButton(
                     onClick = onDismiss,
                     modifier = Modifier.testTag("close_smart_enhance_button")
@@ -165,7 +217,7 @@ fun SmartEnhanceSheet(
                 }
             }
 
-            // Detected Scene + On-Device Badge
+            // Detected Scene + Confidence + On-Device Badge
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -176,7 +228,10 @@ fun SmartEnhanceSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
                     Icon(
                         imageVector = sceneIcon,
                         contentDescription = null,
@@ -190,6 +245,13 @@ fun SmartEnhanceSheet(
                         fontWeight = FontWeight.Bold,
                         color = sceneAccent,
                         modifier = Modifier.testTag("smart_scene_badge")
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "${(smartEnhance.sceneConfidence * 100).roundToInt()}%",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TextSecondary
                     )
                 }
 
@@ -208,7 +270,7 @@ fun SmartEnhanceSheet(
                 }
             }
 
-            // 1-Tap Smart Looks
+            // 1-Tap Smart Looks (all 8 modes)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -225,7 +287,8 @@ fun SmartEnhanceSheet(
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
-                            .heightIn(min = 38.dp)
+                            .minimumInteractiveComponentSize()
+                            .heightIn(min = 42.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .background(bg)
                             .border(
@@ -258,7 +321,7 @@ fun SmartEnhanceSheet(
                 }
             }
 
-            // Subject Pop & Subject Skin Polish sliders
+            // Look Intensity + Subject Pop + Subject Skin Polish sliders
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -268,10 +331,29 @@ fun SmartEnhanceSheet(
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                val intensityEnabled = smartEnhance.mode != SmartEnhanceMode.OFF
+                SmartSliderRow(
+                    label = AppStrings.smartIntensityLabel(lang),
+                    value = if (intensityEnabled) smartEnhance.intensity else 0f,
+                    accent = AccentAmber,
+                    enabled = intensityEnabled,
+                    onValueChange = { next ->
+                        val step = (next * 20).roundToInt()
+                        if (hapticFeedback && step != lastIntensityStep) {
+                            lastIntensityStep = step
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        onIntensityChanged(next)
+                    },
+                    onValueChangeFinished = onEditFinished,
+                    testTag = "smart_intensity_slider"
+                )
+
                 SmartSliderRow(
                     label = AppStrings.subjectPopLabel(lang),
                     value = smartEnhance.subjectPop,
                     accent = AccentCyan,
+                    enabled = true,
                     onValueChange = { next ->
                         val step = (next * 20).roundToInt()
                         if (hapticFeedback && step != lastPopStep) {
@@ -288,6 +370,7 @@ fun SmartEnhanceSheet(
                     label = AppStrings.subjectSmoothLabel(lang),
                     value = smartEnhance.subjectSmooth,
                     accent = AccentPink,
+                    enabled = true,
                     onValueChange = { next ->
                         val step = (next * 20).roundToInt()
                         if (hapticFeedback && step != lastSmoothStep) {
@@ -311,11 +394,16 @@ private fun SmartSliderRow(
     label: String,
     value: Float,
     accent: Color,
+    enabled: Boolean = true,
     onValueChange: (Float) -> Unit,
     onValueChangeFinished: () -> Unit,
     testTag: String
 ) {
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .alpha(if (enabled) 1f else 0.45f)
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -336,16 +424,19 @@ private fun SmartSliderRow(
         }
         Slider(
             value = value,
+            enabled = enabled,
             onValueChange = onValueChange,
             onValueChangeFinished = onValueChangeFinished,
             valueRange = 0f..1f,
             colors = SliderDefaults.colors(
                 thumbColor = accent,
                 activeTrackColor = accent,
-                inactiveTrackColor = StudioSurfaceVariant
+                inactiveTrackColor = StudioSurfaceVariant,
+                disabledThumbColor = accent.copy(alpha = 0.5f),
+                disabledActiveTrackColor = accent.copy(alpha = 0.35f)
             ),
             modifier = Modifier
-                .height(30.dp)
+                .height(34.dp)
                 .testTag(testTag)
         )
     }

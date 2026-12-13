@@ -423,7 +423,16 @@ fun Lut3DBrowser(
                             Brush.linearGradient(
                                 listOf(
                                     StudioCard,
-                                    if (lut.isBuiltIn) Color(0xFF1C2733) else Color(0xFF28221A)
+                                    when (lut.id) {
+                                        "lut_cinema_2383" -> Color(0xFF0E3A4A)
+                                        "lut_nordic_mist" -> Color(0xFF283444)
+                                        "lut_sunlit_gold" -> Color(0xFF3E2B14)
+                                        "lut_teal_amber" -> Color(0xFF12363F)
+                                        "lut_kodachrome_64" -> Color(0xFF3A231E)
+                                        "lut_tokyo_neon" -> Color(0xFF2D1B44)
+                                        "lut_bleach_bypass" -> Color(0xFF242930)
+                                        else -> if (lut.isBuiltIn) Color(0xFF1C2733) else Color(0xFF28221A)
+                                    }
                                 )
                             )
                         )

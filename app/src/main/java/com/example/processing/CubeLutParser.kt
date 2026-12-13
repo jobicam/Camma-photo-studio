@@ -334,7 +334,61 @@ object BuiltInLuts {
         }
     }
 
+    val CINEMA_2383: Lut3D by lazy {
+        buildCube("lut_cinema_2383", "CinePrint 2383") { r, g, b ->
+            val lum = 0.299f * r + 0.587f * g + 0.114f * b
+            val shWeight = (1f - (lum / 0.45f)).coerceIn(0f, 1f)
+            val hiWeight = ((lum - 0.52f) / 0.48f).coerceIn(0f, 1f)
+            val scR = (r * r * (3f - 2f * r)) * 0.42f + r * 0.58f
+            val scG = (g * g * (3f - 2f * g)) * 0.40f + g * 0.60f
+            val scB = (b * b * (3f - 2f * b)) * 0.36f + b * 0.64f
+            Triple(
+                scR - shWeight * 0.06f + hiWeight * 0.08f,
+                scG + shWeight * 0.02f + hiWeight * 0.03f,
+                scB + shWeight * 0.07f - hiWeight * 0.09f
+            )
+        }
+    }
+
+    val NORDIC_MIST: Lut3D by lazy {
+        buildCube("lut_nordic_mist", "Nordic Mist") { r, g, b ->
+            val lum = 0.299f * r + 0.587f * g + 0.114f * b
+            val mutedR = lum + (r - lum) * 0.78f
+            val mutedG = lum + (g - lum) * 0.86f
+            val mutedB = lum + (b - lum) * 0.92f
+            val lift = 0.03f * (1f - lum)
+            Triple(
+                mutedR * 0.96f + lift,
+                mutedG * 0.99f + lift + 0.01f,
+                mutedB * 1.05f + lift + 0.02f
+            )
+        }
+    }
+
+    val SUNLIT_GOLD: Lut3D by lazy {
+        buildCube("lut_sunlit_gold", "Sunlit Gold") { r, g, b ->
+            val lum = 0.299f * r + 0.587f * g + 0.114f * b
+            val midMask = (4f * lum * (1f - lum)).coerceIn(0f, 1f)
+            val vibR = lum + (r - lum) * 1.15f
+            val vibG = lum + (g - lum) * 1.10f
+            val vibB = lum + (b - lum) * 0.96f
+            Triple(
+                vibR + midMask * 0.09f,
+                vibG + midMask * 0.05f,
+                vibB - midMask * 0.07f
+            )
+        }
+    }
+
     val ALL: List<Lut3D> by lazy {
-        listOf(TEAL_AMBER, KODACHROME_64, TOKYO_NEON, BLEACH_BYPASS)
+        listOf(
+            TEAL_AMBER,
+            KODACHROME_64,
+            TOKYO_NEON,
+            BLEACH_BYPASS,
+            CINEMA_2383,
+            NORDIC_MIST,
+            SUNLIT_GOLD
+        )
     }
 }

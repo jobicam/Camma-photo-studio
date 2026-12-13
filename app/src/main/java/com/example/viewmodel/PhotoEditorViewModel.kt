@@ -18,6 +18,10 @@ import com.example.model.AdjustmentState
 import com.example.model.ApkDownloadState
 import com.example.model.AppLanguage
 import com.example.model.BatchExportState
+import com.example.model.CameraCaptureMode
+import com.example.model.CameraEnhanceLevel
+import com.example.model.CameraResolutionTier
+import com.example.model.CameraWhiteBalance
 import com.example.model.ColorGradePreset
 import com.example.model.ColorGradeState
 import com.example.model.ColorGradeTone
@@ -47,6 +51,7 @@ import com.example.model.RetouchType
 import com.example.model.SavedImageInfo
 import com.example.model.SavedProject
 import com.example.model.SculptMode
+import com.example.model.SettingsCategory
 import com.example.model.SingleCurve
 import com.example.model.SmartEnhanceMode
 import com.example.model.SmartEnhanceState
@@ -207,7 +212,8 @@ data class EditorUiState(
     val isToolDockCollapsed: Boolean = false,
     val hasCompletedIntro: Boolean = false,
     val isCameraOpen: Boolean = false,
-    val showEditorPhotoPicker: Boolean = false
+    val showEditorPhotoPicker: Boolean = false,
+    val settingsCategory: SettingsCategory = SettingsCategory.ALL
 )
 
 class PhotoEditorViewModel @JvmOverloads constructor(
@@ -372,6 +378,19 @@ class PhotoEditorViewModel @JvmOverloads constructor(
             context = getApplication()
         )
         val camStampIncludeDate = prefs.getBoolean("camera_stamp_include_date", true)
+        val camCaptureModeName = prefs.getString("camera_capture_mode", CameraCaptureMode.MAX_QUALITY.name)
+        val camCaptureMode = CameraCaptureMode.values().firstOrNull { it.name == camCaptureModeName }
+            ?: CameraCaptureMode.MAX_QUALITY
+        val camEnhanceLevelName = prefs.getString("camera_enhance_level", CameraEnhanceLevel.NATURAL.name)
+        val camEnhanceLevel = CameraEnhanceLevel.values().firstOrNull { it.name == camEnhanceLevelName }
+            ?: CameraEnhanceLevel.NATURAL
+        val camWhiteBalanceName = prefs.getString("camera_white_balance", CameraWhiteBalance.AUTO.name)
+        val camWhiteBalance = CameraWhiteBalance.values().firstOrNull { it.name == camWhiteBalanceName }
+            ?: CameraWhiteBalance.AUTO
+        val camResolutionTierName = prefs.getString("camera_resolution_tier", CameraResolutionTier.ULTRA_4K.name)
+        val camResolutionTier = CameraResolutionTier.values().firstOrNull { it.name == camResolutionTierName }
+            ?: CameraResolutionTier.ULTRA_4K
+        val camQuickReview = prefs.getBoolean("camera_quick_review", false)
         val storedFeedUrl = prefs.getString("update_feed_url", null)?.takeIf { it.isNotBlank() }
         val resolvedFeedUrl = AppUpdateChecker.resolveEffectiveFeedUrl(
             storedFeedUrl ?: AppUpdateChecker.DEFAULT_UPDATE_FEED_URL
@@ -399,7 +418,12 @@ class PhotoEditorViewModel @JvmOverloads constructor(
                 position = camStampPos,
                 color = camStampColor,
                 includeDate = camStampIncludeDate
-            )
+            ),
+            cameraCaptureMode = camCaptureMode,
+            cameraEnhanceLevel = camEnhanceLevel,
+            cameraWhiteBalance = camWhiteBalance,
+            cameraResolutionTier = camResolutionTier,
+            cameraQuickReview = camQuickReview
         )
     }
 
@@ -424,7 +448,21 @@ class PhotoEditorViewModel @JvmOverloads constructor(
             .putString("camera_stamp_position", s.cameraStamp.position.name)
             .putString("camera_stamp_color", s.cameraStamp.color.name)
             .putBoolean("camera_stamp_include_date", s.cameraStamp.includeDate)
+            .putString("camera_capture_mode", s.cameraCaptureMode.name)
+            .putString("camera_enhance_level", s.cameraEnhanceLevel.name)
+            .putString("camera_white_balance", s.cameraWhiteBalance.name)
+            .putString("camera_resolution_tier", s.cameraResolutionTier.name)
+            .putBoolean("camera_quick_review", s.cameraQuickReview)
             .apply()
+    }
+
+    fun selectSettingsCategory(category: SettingsCategory) {
+        _uiState.update { it.copy(settingsCategory = category) }
+    }
+
+    fun openSettings(category: SettingsCategory = SettingsCategory.ALL) {
+        _uiState.update { it.copy(settingsCategory = category) }
+        navigateTo(AppScreen.SETTINGS)
     }
 
     fun navigateTo(screen: AppScreen) {
@@ -876,7 +914,8 @@ class PhotoEditorViewModel @JvmOverloads constructor(
             _uiState.update { it.copy(isProcessing = true) }
             try {
                 val loaded = withContext(Dispatchers.Default) {
-                    val maxDim = _uiState.value.settings.maxResolution
+                    val settings = _uiState.value.settings
+                    val maxDim = maxOf(settings.maxResolution, settings.cameraResolutionTier.maxDimension)
                     BitmapProcessor.downscaleIfNeeded(bitmap, maxDim)
                 }
                 ensureActive()
@@ -900,6 +939,55 @@ class PhotoEditorViewModel @JvmOverloads constructor(
         }
     }
 
+    suspend fun saveCameraCaptureDirectly(
+        bitmap: Bitmap,
+        preset: FilterPreset,
+        intensity: Float,
+        stamp: StudioStampState
+    ): Result<SavedImageInfo> {
+        val currentSettings = _uiState.value.settings
+        val lang = currentSettings.appLanguage
+        val rendered = withContext(Dispatchers.Default) {
+            val hasFilter = preset != FilterPresets.NONE && intensity > 0.01f
+            if (!hasFilter && !stamp.hasVisibleEffect) {
+                bitmap
+            } else {
+                BitmapProcessor.renderAdjustments(
+                    source = bitmap,
+                    adjustments = AdjustmentState(),
+                    preset = preset,
+                    filterIntensity = intensity,
+                    stamp = stamp
+                )
+            }
+        }
+        return try {
+            val format = if (currentSettings.exportFormat == ExportFormat.PNG) {
+                Bitmap.CompressFormat.PNG
+            } else {
+                Bitmap.CompressFormat.JPEG
+            }
+            val result = ImageExporter.saveToGallery(
+                context = getApplication(),
+                bitmap = rendered,
+                customFilename = null,
+                format = format,
+                quality = currentSettings.jpegQuality.coerceAtLeast(96),
+                targetMaxDimension = currentSettings.cameraResolutionTier.maxDimension
+            )
+            result.onSuccess {
+                _uiState.update { it.copy(statusMessage = AppStrings.cameraSavedDirectToast(lang)) }
+            }.onFailure { err ->
+                _uiState.update { it.copy(statusMessage = AppStrings.statusSaveFailed(lang, err.localizedMessage)) }
+            }
+            result
+        } finally {
+            if (rendered !== bitmap && !rendered.isRecycled) {
+                rendered.recycle()
+            }
+        }
+    }
+
     private fun setNewInitialBitmap(
         bitmap: Bitmap,
         autoNavigate: Boolean = true,
@@ -911,7 +999,9 @@ class PhotoEditorViewModel @JvmOverloads constructor(
     ) {
         renderJob?.cancel()
         enhanceJob?.cancel()
+        sceneAnalyzeJob?.cancel()
         histogramJob?.cancel()
+        SmartSceneAnalyzer.invalidateCache()
         lastHistogramBitmap = null
         previewWorkingBitmap = null
         previewWorkingSource = null
@@ -998,6 +1088,12 @@ class PhotoEditorViewModel @JvmOverloads constructor(
         triggerRender(coalesce = false, forceFullRes = true)
     }
 
+    fun finishContinuousEditIfProxy() {
+        if (continuousEditSnapshotted || _uiState.value.isDisplayProxy) {
+            finishContinuousEdit()
+        }
+    }
+
     private fun pushHistory(isBitmapMutated: Boolean = false) {
         val state = _uiState.value
         val original = state.originalBitmap ?: return
@@ -1051,6 +1147,9 @@ class PhotoEditorViewModel @JvmOverloads constructor(
     fun undo() {
         if (undoStack.isEmpty()) return
         continuousEditSnapshotted = false
+        enhanceJob?.cancel()
+        sceneAnalyzeJob?.cancel()
+        histogramJob?.cancel()
         val currentState = _uiState.value
         val currentOriginal = currentState.originalBitmap ?: return
         val currentWorking = currentState.workingBitmap ?: return
@@ -1118,6 +1217,9 @@ class PhotoEditorViewModel @JvmOverloads constructor(
     fun redo() {
         if (redoStack.isEmpty()) return
         continuousEditSnapshotted = false
+        enhanceJob?.cancel()
+        sceneAnalyzeJob?.cancel()
+        histogramJob?.cancel()
         val currentState = _uiState.value
         val currentOriginal = currentState.originalBitmap ?: return
         val currentWorking = currentState.workingBitmap ?: return
@@ -1486,25 +1588,26 @@ class PhotoEditorViewModel @JvmOverloads constructor(
 
         if (state.isMagicEnhanced) {
             pushHistory()
+            val clearedAdjustments = AdjustmentState(
+                backgroundBlur = state.adjustments.backgroundBlur,
+                lensBokehBloom = state.adjustments.lensBokehBloom,
+                blurFocusRadius = state.adjustments.blurFocusRadius,
+                blurFocusX = state.adjustments.blurFocusX,
+                blurFocusY = state.adjustments.blurFocusY,
+                blurProtectSubject = state.adjustments.blurProtectSubject,
+                motionBlurTarget = state.adjustments.motionBlurTarget,
+                motionBlurIntensity = state.adjustments.motionBlurIntensity,
+                motionBlurAngle = state.adjustments.motionBlurAngle,
+                vignette = state.adjustments.vignette,
+                grain = state.adjustments.grain,
+                fade = state.adjustments.fade
+            )
             _uiState.update {
                 it.copy(
-                    adjustments = AdjustmentState(
-                        backgroundBlur = it.adjustments.backgroundBlur,
-                        lensBokehBloom = it.adjustments.lensBokehBloom,
-                        blurFocusRadius = it.adjustments.blurFocusRadius,
-                        blurFocusX = it.adjustments.blurFocusX,
-                        blurFocusY = it.adjustments.blurFocusY,
-                        blurProtectSubject = it.adjustments.blurProtectSubject,
-                        motionBlurTarget = it.adjustments.motionBlurTarget,
-                        motionBlurIntensity = it.adjustments.motionBlurIntensity,
-                        motionBlurAngle = it.adjustments.motionBlurAngle,
-                        softGlow = it.adjustments.softGlow,
-                        vignette = it.adjustments.vignette,
-                        grain = it.adjustments.grain,
-                        fade = it.adjustments.fade
-                    ),
+                    adjustments = clearedAdjustments,
                     smartEnhance = it.smartEnhance.copy(
                         mode = SmartEnhanceMode.OFF,
+                        intensity = 1.0f,
                         subjectPop = 0f,
                         subjectSmooth = 0f
                     ),
@@ -1526,26 +1629,22 @@ class PhotoEditorViewModel @JvmOverloads constructor(
                 ensureActive()
                 pushHistory()
                 _uiState.update { current ->
-                    val rec = analysis.recommendedAdjustments
+                    val nextAdj = SmartSceneAnalyzer.buildAdjustmentsForMode(
+                        analysis = analysis,
+                        mode = analysis.recommendedMode,
+                        baseAdjustments = current.adjustments,
+                        intensity = 1.0f
+                    )
                     current.copy(
                         lastSceneAnalysis = analysis,
-                        adjustments = current.adjustments.copy(
-                            exposure = rec.exposure,
-                            contrast = rec.contrast,
-                            highlights = rec.highlights,
-                            shadows = rec.shadows,
-                            temperature = rec.temperature,
-                            saturation = rec.saturation,
-                            vibrance = rec.vibrance,
-                            clarity = rec.clarity,
-                            sharpness = rec.sharpness,
-                            softGlow = rec.softGlow
-                        ),
+                        adjustments = nextAdj,
                         smartEnhance = current.smartEnhance.copy(
                             mode = analysis.recommendedMode,
                             detectedScene = analysis.detectedScene,
+                            intensity = 1.0f,
                             subjectPop = analysis.recommendedSubjectPop,
-                            skinCoverageRatio = analysis.skinCoverageRatio
+                            skinCoverageRatio = analysis.skinCoverageRatio,
+                            sceneConfidence = analysis.sceneConfidence
                         ),
                         isMagicEnhanced = true,
                         isProcessing = false,
@@ -1562,7 +1661,7 @@ class PhotoEditorViewModel @JvmOverloads constructor(
 
     fun autoEnhance() = magicEnhance()
 
-    // --- OFFLINE SMART ENHANCE & SUBJECT TOOLS (v3.0.0-beta.1) ---
+    // --- OFFLINE SMART ENHANCE & SUBJECT TOOLS (v3.0) ---
     private fun analyzeCurrentSceneAsync(bitmap: Bitmap) {
         sceneAnalyzeJob?.cancel()
         sceneAnalyzeJob = viewModelScope.launch {
@@ -1575,7 +1674,8 @@ class PhotoEditorViewModel @JvmOverloads constructor(
                     lastSceneAnalysis = analysis,
                     smartEnhance = it.smartEnhance.copy(
                         detectedScene = analysis.detectedScene,
-                        skinCoverageRatio = analysis.skinCoverageRatio
+                        skinCoverageRatio = analysis.skinCoverageRatio,
+                        sceneConfidence = analysis.sceneConfidence
                     )
                 )
             }
@@ -1594,19 +1694,16 @@ class PhotoEditorViewModel @JvmOverloads constructor(
             }
             ensureActive()
             pushHistory()
+            val nextIntensity = 1.0f
+            val latestState = _uiState.value
             val nextAdjust = SmartSceneAnalyzer.buildAdjustmentsForMode(
                 analysis = analysis,
                 mode = mode,
-                baseAdjustments = state.adjustments
+                baseAdjustments = latestState.adjustments,
+                intensity = nextIntensity
             )
-            val defaultPop = when (mode) {
-                SmartEnhanceMode.OFF -> 0f
-                SmartEnhanceMode.PORTRAIT_GLOW -> 0.45f
-                SmartEnhanceMode.VIVID_LANDSCAPE -> 0.30f
-                SmartEnhanceMode.LOW_LIGHT_RECOVERY -> 0.28f
-                SmartEnhanceMode.AUTO_SCENE -> analysis.recommendedSubjectPop
-            }
-            val defaultSmooth = if (mode == SmartEnhanceMode.PORTRAIT_GLOW) 0.40f else 0f
+            val defaultPop = SmartSceneAnalyzer.defaultSubjectPopForMode(mode)
+            val defaultSmooth = SmartSceneAnalyzer.defaultSubjectSmoothForMode(mode)
             _uiState.update {
                 it.copy(
                     lastSceneAnalysis = analysis,
@@ -1614,9 +1711,11 @@ class PhotoEditorViewModel @JvmOverloads constructor(
                     smartEnhance = it.smartEnhance.copy(
                         mode = mode,
                         detectedScene = analysis.detectedScene,
+                        intensity = nextIntensity,
                         subjectPop = defaultPop,
                         subjectSmooth = defaultSmooth,
-                        skinCoverageRatio = analysis.skinCoverageRatio
+                        skinCoverageRatio = analysis.skinCoverageRatio,
+                        sceneConfidence = analysis.sceneConfidence
                     ),
                     isMagicEnhanced = mode != SmartEnhanceMode.OFF,
                     statusMessage = if (mode == SmartEnhanceMode.OFF) {
@@ -1627,6 +1726,63 @@ class PhotoEditorViewModel @JvmOverloads constructor(
                 )
             }
             triggerRender()
+        }
+    }
+
+    fun setSmartEnhanceIntensity(intensity: Float) {
+        val clamped = intensity.coerceIn(0f, 1f)
+        beginContinuousEdit()
+        val state = _uiState.value
+        val working = state.workingBitmap
+        val activeMode = state.smartEnhance.mode
+        val analysis = state.lastSceneAnalysis
+        if (analysis != null || activeMode == SmartEnhanceMode.OFF) {
+            _uiState.update { current ->
+                val nextAdjust = if (analysis != null && current.smartEnhance.mode != SmartEnhanceMode.OFF) {
+                    SmartSceneAnalyzer.buildAdjustmentsForMode(
+                        analysis = analysis,
+                        mode = current.smartEnhance.mode,
+                        baseAdjustments = current.adjustments,
+                        intensity = clamped
+                    )
+                } else {
+                    current.adjustments
+                }
+                current.copy(
+                    adjustments = nextAdjust,
+                    smartEnhance = current.smartEnhance.copy(intensity = clamped),
+                    isMagicEnhanced = current.smartEnhance.mode != SmartEnhanceMode.OFF && clamped > 0.01f
+                )
+            }
+            triggerRender(coalesce = true)
+        } else if (working != null) {
+            enhanceJob?.cancel()
+            enhanceJob = viewModelScope.launch {
+                val computed = withContext(Dispatchers.Default) {
+                    SmartSceneAnalyzer.analyzeScene(working)
+                }
+                ensureActive()
+                _uiState.update { current ->
+                    val nextAdjust = SmartSceneAnalyzer.buildAdjustmentsForMode(
+                        analysis = computed,
+                        mode = current.smartEnhance.mode,
+                        baseAdjustments = current.adjustments,
+                        intensity = clamped
+                    )
+                    current.copy(
+                        lastSceneAnalysis = computed,
+                        adjustments = nextAdjust,
+                        smartEnhance = current.smartEnhance.copy(
+                            intensity = clamped,
+                            detectedScene = computed.detectedScene,
+                            skinCoverageRatio = computed.skinCoverageRatio,
+                            sceneConfidence = computed.sceneConfidence
+                        ),
+                        isMagicEnhanced = clamped > 0.01f
+                    )
+                }
+                triggerRender(coalesce = true)
+            }
         }
     }
 
@@ -1758,7 +1914,6 @@ class PhotoEditorViewModel @JvmOverloads constructor(
         val state = _uiState.value
         val orig = state.originalBitmap ?: return
         val work = state.workingBitmap ?: return
-        val disp = state.displayBitmap ?: work
         val lang = state.settings.appLanguage
         val title = customTitle?.trim()?.takeIf { it.isNotEmpty() }
             ?: state.currentProjectTitle.ifBlank {
@@ -1767,17 +1922,19 @@ class PhotoEditorViewModel @JvmOverloads constructor(
 
         viewModelScope.launch {
             _uiState.update { it.copy(isProcessing = true) }
+            val fullDisp = ensureFullResolutionRendered() ?: state.displayBitmap ?: work
+            val latest = _uiState.value
             val result = runCatching {
                 projectRepository.saveProject(
-                    projectId = state.currentProjectId?.takeUnless { it == ProjectRepository.AUTO_DRAFT_ID },
+                    projectId = latest.currentProjectId?.takeUnless { it == ProjectRepository.AUTO_DRAFT_ID },
                     title = title,
-                    sourceName = state.sessionSource.name,
+                    sourceName = latest.sessionSource.name,
                     originalBitmap = orig,
                     workingBitmap = work,
-                    thumbnailBitmap = disp,
-                    activeLookLabel = resolveActiveLookLabel(state),
+                    thumbnailBitmap = fullDisp,
+                    activeLookLabel = resolveActiveLookLabel(latest),
                     isAutoDraft = false,
-                    recipe = buildCurrentProjectRecipe(state)
+                    recipe = buildCurrentProjectRecipe(latest)
                 )
             }
             result.onSuccess { saved ->
@@ -1826,6 +1983,11 @@ class PhotoEditorViewModel @JvmOverloads constructor(
                     .firstOrNull { it.name == project.sourceName } ?: PhotoSessionSource.GALLERY
 
                 renderJob?.cancel()
+                enhanceJob?.cancel()
+                sceneAnalyzeJob?.cancel()
+                histogramJob?.cancel()
+                SmartSceneAnalyzer.invalidateCache()
+                lastHistogramBitmap = null
                 previewWorkingBitmap = null
                 previewWorkingSource = null
                 undoStack.clear()
@@ -2340,6 +2502,7 @@ class PhotoEditorViewModel @JvmOverloads constructor(
                     copy
                 }
 
+                SmartSceneAnalyzer.invalidateCache()
                 previewWorkingBitmap = null
                 previewWorkingSource = null
                 _uiState.update {
@@ -2380,6 +2543,7 @@ class PhotoEditorViewModel @JvmOverloads constructor(
                         texturePreserve = detailPreserve
                     )
                 }
+                SmartSceneAnalyzer.invalidateCache()
                 previewWorkingBitmap = null
                 previewWorkingSource = null
                 _uiState.update {
@@ -2514,6 +2678,7 @@ class PhotoEditorViewModel @JvmOverloads constructor(
                     o to w
                 }
 
+                SmartSceneAnalyzer.invalidateCache()
                 previewWorkingBitmap = null
                 previewWorkingSource = null
                 _uiState.update {
@@ -2532,6 +2697,7 @@ class PhotoEditorViewModel @JvmOverloads constructor(
                     )
                 }
                 triggerRender()
+                analyzeCurrentSceneAsync(croppedWork)
             }
         }
     }
@@ -2714,6 +2880,9 @@ class PhotoEditorViewModel @JvmOverloads constructor(
         val lang = state.settings.appLanguage
         continuousEditSnapshotted = false
         enhanceJob?.cancel()
+        sceneAnalyzeJob?.cancel()
+        histogramJob?.cancel()
+        SmartSceneAnalyzer.invalidateCache()
         pushHistory(isBitmapMutated = false)
         val cleanCopy = orig.copy(Bitmap.Config.ARGB_8888, true)
         previewWorkingBitmap = null
@@ -2739,7 +2908,11 @@ class PhotoEditorViewModel @JvmOverloads constructor(
                 activeFrame = FrameStyle.NONE,
                 stamp = StudioStampState(style = StudioStampStyle.NONE, label = savedLabel),
                 watermark = WatermarkState(),
-                smartEnhance = SmartEnhanceState(),
+                smartEnhance = SmartEnhanceState(
+                    detectedScene = it.smartEnhance.detectedScene,
+                    skinCoverageRatio = it.smartEnhance.skinCoverageRatio,
+                    sceneConfidence = it.smartEnhance.sceneConfidence
+                ),
                 hasRetouchEdits = false,
                 hasGeometryEdits = false,
                 isMagicEnhanced = false,
@@ -2748,6 +2921,7 @@ class PhotoEditorViewModel @JvmOverloads constructor(
             )
         }
         triggerRender()
+        analyzeCurrentSceneAsync(cleanCopy)
     }
 
     private fun applyTransformInternal(transformUpdate: (TransformState) -> TransformState) {
@@ -2779,6 +2953,7 @@ class PhotoEditorViewModel @JvmOverloads constructor(
                     origT to workT
                 }
 
+                SmartSceneAnalyzer.invalidateCache()
                 previewWorkingBitmap = null
                 previewWorkingSource = null
                 _uiState.update {
@@ -2797,6 +2972,7 @@ class PhotoEditorViewModel @JvmOverloads constructor(
                     )
                 }
                 triggerRender()
+                analyzeCurrentSceneAsync(transformedWorking)
             }
         }
     }
@@ -3036,5 +3212,22 @@ class PhotoEditorViewModel @JvmOverloads constructor(
                 _uiState.update { it.copy(statusMessage = AppStrings.statusShareFailed(lang, err.localizedMessage)) }
             }
         }
+    }
+
+    override fun onCleared() {
+        renderJob?.cancel()
+        enhanceJob?.cancel()
+        histogramJob?.cancel()
+        photoLoadJob?.cancel()
+        updateCheckJob?.cancel()
+        apkDownloadJob?.cancel()
+        batchJob?.cancel()
+        autoDraftJob?.cancel()
+        sceneAnalyzeJob?.cancel()
+        previewWorkingBitmap = null
+        previewWorkingSource = null
+        lastHistogramBitmap = null
+        SmartSceneAnalyzer.invalidateCache()
+        super.onCleared()
     }
 }

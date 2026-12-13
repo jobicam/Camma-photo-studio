@@ -2,6 +2,7 @@ package com.example
 
 import android.net.Uri
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -48,6 +49,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -79,6 +81,19 @@ import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
     private val viewModel: PhotoEditorViewModel by viewModels()
+    private var volumeShutterNonce by mutableIntStateOf(0)
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (viewModel.uiState.value.isCameraOpen &&
+            (event.keyCode == KeyEvent.KEYCODE_VOLUME_UP || event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)
+        ) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                volumeShutterNonce += 1
+            }
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -169,12 +184,46 @@ class MainActivity : ComponentActivity() {
                             onClose = { viewModel.closeCamera() },
                             defaultFrontCamera = uiState.settings.defaultFrontCamera,
                             defaultMirrorFrontCamera = uiState.settings.mirrorFrontCamera,
+                            defaultCaptureMode = uiState.settings.cameraCaptureMode,
+                            defaultEnhanceLevel = uiState.settings.cameraEnhanceLevel,
+                            defaultWhiteBalance = uiState.settings.cameraWhiteBalance,
+                            defaultResolutionTier = uiState.settings.cameraResolutionTier,
+                            defaultQuickReviewEnabled = uiState.settings.cameraQuickReview,
+                            defaultGridMode = if (uiState.settings.showGridOverlay) {
+                                com.example.model.CameraGridMode.RULE_OF_THIRDS
+                            } else {
+                                com.example.model.CameraGridMode.OFF
+                            },
+                            volumeShutterTrigger = volumeShutterNonce,
                             onMirrorFrontCameraChanged = { mirror ->
                                 viewModel.updateSettings { it.copy(mirrorFrontCamera = mirror) }
                             },
                             defaultCameraStamp = uiState.settings.cameraStamp,
                             onCameraStampChanged = { stamp ->
                                 viewModel.updateSettings { it.copy(cameraStamp = stamp) }
+                            },
+                            onCaptureModeChanged = { mode ->
+                                viewModel.updateSettings { it.copy(cameraCaptureMode = mode) }
+                            },
+                            onEnhanceLevelChanged = { level ->
+                                viewModel.updateSettings { it.copy(cameraEnhanceLevel = level) }
+                            },
+                            onWhiteBalanceChanged = { wb ->
+                                viewModel.updateSettings { it.copy(cameraWhiteBalance = wb) }
+                            },
+                            onResolutionTierChanged = { tier ->
+                                viewModel.updateSettings { it.copy(cameraResolutionTier = tier) }
+                            },
+                            onQuickReviewChanged = { review ->
+                                viewModel.updateSettings { it.copy(cameraQuickReview = review) }
+                            },
+                            onGridModeChanged = { mode ->
+                                viewModel.updateSettings {
+                                    it.copy(showGridOverlay = mode != com.example.model.CameraGridMode.OFF)
+                                }
+                            },
+                            onSavePhotoDirectly = { bitmap, preset, intensity, stamp ->
+                                viewModel.saveCameraCaptureDirectly(bitmap, preset, intensity, stamp)
                             },
                             onOpenGallery = {
                                 viewModel.closeCamera()

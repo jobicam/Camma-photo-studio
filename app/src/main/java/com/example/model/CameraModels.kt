@@ -1,9 +1,16 @@
 package com.example.model
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.hardware.camera2.CaptureRequest
+import android.view.Surface
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 enum class CameraAspectRatio(val label: String, val portraitRatio: Float?) {
     FULL("Full", null),
@@ -42,10 +49,49 @@ enum class CameraFlashMode {
     TORCH
 }
 
+/**
+ * Hardware + computational capture priority profile.
+ */
+enum class CameraCaptureMode(val shortBadge: String) {
+    MAX_QUALITY("HQ"),
+    HDR_STUDIO("HDR+"),
+    FAST_ZSL("ZSL")
+}
+
+/**
+ * On-device post-capture computational clarity & denoising profile.
+ */
+enum class CameraEnhanceLevel {
+    OFF,
+    NATURAL,
+    CRISP_PRO,
+    NIGHT_CLEAN
+}
+
+/**
+ * Hardware Camera2 Auto-White-Balance preset mapping.
+ */
+enum class CameraWhiteBalance(val awbMetadataMode: Int, val shortBadge: String) {
+    AUTO(CaptureRequest.CONTROL_AWB_MODE_AUTO, "AWB"),
+    DAYLIGHT(CaptureRequest.CONTROL_AWB_MODE_DAYLIGHT, "DAY"),
+    CLOUDY(CaptureRequest.CONTROL_AWB_MODE_CLOUDY_DAYLIGHT, "CLD"),
+    TUNGSTEN(CaptureRequest.CONTROL_AWB_MODE_INCANDESCENT, "TNG"),
+    SHADE(CaptureRequest.CONTROL_AWB_MODE_SHADE, "SHD")
+}
+
+/**
+ * Maximum capture dimension preserved from Camera Studio into Quick Review / Editor.
+ */
+enum class CameraResolutionTier(val maxDimension: Int, val badge: String) {
+    STUDIO_2K(2048, "2K"),
+    ULTRA_4K(3840, "4K")
+}
+
 data class CameraFocusPoint(
     val x: Float,
     val y: Float,
     val locked: Boolean = false,
+    val isAeAfLocked: Boolean = false,
     val timestampMs: Long = System.currentTimeMillis()
 )
 
@@ -76,6 +122,74 @@ object CameraStudioUtils {
         val left = ((srcW - cropW) / 2).coerceAtLeast(0)
         val top = ((srcH - cropH) / 2).coerceAtLeast(0)
         return Bitmap.createBitmap(source, left, top, cropW, cropH)
+    }
+
+    /**
+     * Combines orientation rotation, horizontal selfie mirroring, centered aspect-ratio cropping,
+     * and bounded resolution downscaling into a single output bitmap allocation to minimize
+     * capture latency and peak memory pressure on high-megapixel sensors.
+     */
+    fun transformCapturedBitmap(
+        source: Bitmap,
+        rotationDegrees: Int,
+        mirrorHorizontal: Boolean,
+        aspectRatio: CameraAspectRatio,
+        maxDimension: Int
+    ): Bitmap {
+        if (source.isRecycled || source.width <= 1 || source.height <= 1) return source
+
+        val normalizedRot = ((rotationDegrees % 360) + 360) % 360
+        val swapAxes = normalizedRot == 90 || normalizedRot == 270
+        val orientedW = if (swapAxes) source.height else source.width
+        val orientedH = if (swapAxes) source.width else source.height
+
+        val targetRatio = aspectRatio.targetWidthToHeight(orientedW, orientedH)
+        val cropW: Int
+        val cropH: Int
+        if (targetRatio == null) {
+            cropW = orientedW
+            cropH = orientedH
+        } else {
+            val srcRatio = orientedW.toFloat() / orientedH.toFloat()
+            if (abs(srcRatio - targetRatio) < 0.01f) {
+                cropW = orientedW
+                cropH = orientedH
+            } else if (srcRatio > targetRatio) {
+                cropH = orientedH
+                cropW = (orientedH * targetRatio).roundToInt().coerceIn(1, orientedW)
+            } else {
+                cropW = orientedW
+                cropH = (orientedW / targetRatio).roundToInt().coerceIn(1, orientedH)
+            }
+        }
+
+        val longest = maxOf(cropW, cropH)
+        val scale = if (maxDimension > 0 && longest > maxDimension) {
+            maxDimension.toFloat() / longest.toFloat()
+        } else {
+            1f
+        }
+        val targetW = (cropW * scale).roundToInt().coerceAtLeast(1)
+        val targetH = (cropH * scale).roundToInt().coerceAtLeast(1)
+
+        if (normalizedRot == 0 && !mirrorHorizontal && targetW == source.width && targetH == source.height) {
+            return source
+        }
+
+        val output = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(output)
+        val matrix = Matrix().apply {
+            postTranslate(-source.width / 2f, -source.height / 2f)
+            if (normalizedRot != 0) {
+                postRotate(normalizedRot.toFloat())
+            }
+            val sx = if (mirrorHorizontal) -scale else scale
+            postScale(sx, scale)
+            postTranslate(targetW / 2f, targetH / 2f)
+        }
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        canvas.drawBitmap(source, matrix, paint)
+        return output
     }
 
     fun buildZoomPresets(minZoom: Float, maxZoom: Float): List<Float> {
@@ -112,5 +226,41 @@ object CameraStudioUtils {
         } else {
             String.format(Locale.US, "%+.1f EV", ev)
         }
+    }
+
+    /**
+     * Computes live horizon roll tilt in degrees within [-90, 90] normalized for the current
+     * display rotation. Returns null when the phone is held nearly flat face-up/face-down.
+     */
+    fun computeHorizonRollDegrees(
+        ax: Float,
+        ay: Float,
+        az: Float,
+        displayRotation: Int
+    ): Float? {
+        val planarMag = sqrt((ax * ax + ay * ay).toDouble()).toFloat()
+        if (planarMag < 2.2f || abs(az) > 9.35f) return null
+
+        // Rotate gravity vector into display coordinates (upright portrait -> down = (0, +g))
+        val (gx, gy) = when (displayRotation) {
+            Surface.ROTATION_90 -> -ay to ax
+            Surface.ROTATION_180 -> -ax to -ay
+            Surface.ROTATION_270 -> ay to -ax
+            else -> ax to ay
+        }
+
+        val angleRad = atan2(gx.toDouble(), gy.toDouble())
+        var deg = Math.toDegrees(angleRad).toFloat()
+        if (deg > 90f) deg -= 180f
+        if (deg < -90f) deg += 180f
+        return deg.coerceIn(-45f, 45f)
+    }
+
+    fun isHorizonLevel(rollDegrees: Float?): Boolean =
+        rollDegrees != null && abs(rollDegrees) <= 1.5f
+
+    fun formatHorizonTilt(rollDegrees: Float): String {
+        val rounded = (rollDegrees * 10f).roundToInt() / 10f
+        return if (abs(rounded) < 0.2f) "0.0°" else String.format(Locale.US, "%+.1f°", rounded)
     }
 }

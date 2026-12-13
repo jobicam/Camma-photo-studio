@@ -569,4 +569,191 @@ object EffectsProcessor {
         }
         return dst
     }
+
+    /**
+     * Authentic 35mm Film Halation:
+     * Isolates bright specular highlights into a downscaled buffer tinted warm red-amber,
+     * diffuses radially with two smooth box-blur passes, and screen-blends over the image.
+     */
+    fun applyFilmHalationInPlace(bitmap: Bitmap, intensity: Float) {
+        val norm = (intensity / 100f).coerceIn(0f, 1f)
+        if (norm <= 0.01f || bitmap.width < 4 || bitmap.height < 4) return
+
+        val width = bitmap.width
+        val height = bitmap.height
+        val smallW = (width / 6).coerceIn(24, 240)
+        val smallH = (height / 6).coerceIn(24, 240)
+
+        val smallBmp = Bitmap.createScaledBitmap(bitmap, smallW, smallH, true)
+        try {
+            val total = smallW * smallH
+            val px = IntArray(total)
+            smallBmp.getPixels(px, 0, smallW, 0, 0, smallW, smallH)
+
+            val rCh = FloatArray(total)
+            val gCh = FloatArray(total)
+            val bCh = FloatArray(total)
+
+            for (i in 0 until total) {
+                val c = px[i]
+                val r = ((c shr 16) and 0xFF) / 255f
+                val g = ((c shr 8) and 0xFF) / 255f
+                val b = (c and 0xFF) / 255f
+                val lum = 0.299f * r + 0.587f * g + 0.114f * b
+                val spec = ((lum - 0.66f) / 0.34f).coerceIn(0f, 1f)
+                val energy = spec * spec
+                rCh[i] = (r * 0.65f + 0.35f) * energy * 255f
+                gCh[i] = (g * 0.42f + 0.12f) * energy * 115f
+                bCh[i] = b * energy * 45f
+            }
+
+            val radius = (min(smallW, smallH) * (0.045f + 0.04f * norm)).roundToInt().coerceIn(2, 14)
+            val rBlur = boxBlurFloatMask(boxBlurFloatMask(rCh, smallW, smallH, radius), smallW, smallH, max(1, radius / 2))
+            val gBlur = boxBlurFloatMask(boxBlurFloatMask(gCh, smallW, smallH, radius), smallW, smallH, max(1, radius / 2))
+            val bBlur = boxBlurFloatMask(boxBlurFloatMask(bCh, smallW, smallH, radius), smallW, smallH, max(1, radius / 2))
+
+            screenBlendSmallRgbInPlace(
+                bitmap = bitmap,
+                rCh = rBlur,
+                gCh = gBlur,
+                bCh = bBlur,
+                smallW = smallW,
+                smallH = smallH,
+                alphaMix = (norm * 0.85f).coerceIn(0f, 0.90f)
+            )
+        } finally {
+            if (!smallBmp.isRecycled) smallBmp.recycle()
+        }
+    }
+
+    /**
+     * Anamorphic Lens Flare Streak:
+     * Extracts intense specular light sources and smears them horizontally into crisp
+     * cyan-silver optical streaks blended onto the frame via Screen mode.
+     */
+    fun applyAnamorphicStreakInPlace(bitmap: Bitmap, intensity: Float) {
+        val norm = (intensity / 100f).coerceIn(0f, 1f)
+        if (norm <= 0.01f || bitmap.width < 4 || bitmap.height < 4) return
+
+        val width = bitmap.width
+        val height = bitmap.height
+        val smallW = (width / 5).coerceIn(32, 300)
+        val smallH = (height / 5).coerceIn(24, 240)
+
+        val smallBmp = Bitmap.createScaledBitmap(bitmap, smallW, smallH, true)
+        try {
+            val total = smallW * smallH
+            val px = IntArray(total)
+            smallBmp.getPixels(px, 0, smallW, 0, 0, smallW, smallH)
+
+            val rCh = FloatArray(total)
+            val gCh = FloatArray(total)
+            val bCh = FloatArray(total)
+
+            for (i in 0 until total) {
+                val c = px[i]
+                val r = ((c shr 16) and 0xFF) / 255f
+                val g = ((c shr 8) and 0xFF) / 255f
+                val b = (c and 0xFF) / 255f
+                val lum = 0.299f * r + 0.587f * g + 0.114f * b
+                val spec = ((lum - 0.72f) / 0.28f).coerceIn(0f, 1f)
+                val energy = spec * spec * 1.55f
+                rCh[i] = (r * 0.48f + 0.20f) * energy * 220f
+                gCh[i] = (g * 0.74f + 0.24f) * energy * 245f
+                bCh[i] = (b * 0.85f + 0.35f) * energy * 255f
+            }
+
+            val hRadius = (smallW * (0.10f + 0.12f * norm)).roundToInt().coerceIn(4, 52)
+            val rStreak = horizontalBoxBlurMask(horizontalBoxBlurMask(rCh, smallW, smallH, hRadius), smallW, smallH, hRadius / 2)
+            val gStreak = horizontalBoxBlurMask(horizontalBoxBlurMask(gCh, smallW, smallH, hRadius), smallW, smallH, hRadius / 2)
+            val bStreak = horizontalBoxBlurMask(horizontalBoxBlurMask(bCh, smallW, smallH, hRadius), smallW, smallH, hRadius / 2)
+
+            screenBlendSmallRgbInPlace(
+                bitmap = bitmap,
+                rCh = rStreak,
+                gCh = gStreak,
+                bCh = bStreak,
+                smallW = smallW,
+                smallH = smallH,
+                alphaMix = (norm * 0.90f).coerceIn(0f, 0.92f)
+            )
+        } finally {
+            if (!smallBmp.isRecycled) smallBmp.recycle()
+        }
+    }
+
+    private fun screenBlendSmallRgbInPlace(
+        bitmap: Bitmap,
+        rCh: FloatArray,
+        gCh: FloatArray,
+        bCh: FloatArray,
+        smallW: Int,
+        smallH: Int,
+        alphaMix: Float
+    ) {
+        if (alphaMix <= 0.005f) return
+        val width = bitmap.width
+        val height = bitmap.height
+        val pixels = IntArray(width * height)
+        bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
+
+        val scaleX = (smallW - 1f) / (width - 1).coerceAtLeast(1)
+        val scaleY = (smallH - 1f) / (height - 1).coerceAtLeast(1)
+
+        for (y in 0 until height) {
+            val sy = y * scaleY
+            val sy0 = sy.toInt().coerceIn(0, smallH - 1)
+            val sy1 = min(sy0 + 1, smallH - 1)
+            val fy = sy - sy0
+            val sRow0 = sy0 * smallW
+            val sRow1 = sy1 * smallW
+            val rowOffset = y * width
+
+            for (x in 0 until width) {
+                val sx = x * scaleX
+                val sx0 = sx.toInt().coerceIn(0, smallW - 1)
+                val sx1 = min(sx0 + 1, smallW - 1)
+                val fx = sx - sx0
+
+                val gR = bilinearFloat(rCh, sRow0, sRow1, sx0, sx1, fx, fy).coerceIn(0f, 255f) * alphaMix
+                val gG = bilinearFloat(gCh, sRow0, sRow1, sx0, sx1, fx, fy).coerceIn(0f, 255f) * alphaMix
+                val gB = bilinearFloat(bCh, sRow0, sRow1, sx0, sx1, fx, fy).coerceIn(0f, 255f) * alphaMix
+
+                if (gR > 0.4f || gG > 0.4f || gB > 0.4f) {
+                    val idx = rowOffset + x
+                    val orig = pixels[idx]
+                    val a = (orig ushr 24) and 0xFF
+                    val dR = (orig shr 16) and 0xFF
+                    val dG = (orig shr 8) and 0xFF
+                    val dB = orig and 0xFF
+
+                    val outR = (dR + gR - (dR * gR) / 255f).roundToInt().coerceIn(0, 255)
+                    val outG = (dG + gG - (dG * gG) / 255f).roundToInt().coerceIn(0, 255)
+                    val outB = (dB + gB - (dB * gB) / 255f).roundToInt().coerceIn(0, 255)
+                    pixels[idx] = (a shl 24) or (outR shl 16) or (outG shl 8) or outB
+                }
+            }
+        }
+        bitmap.setPixels(pixels, 0, width, 0, 0, width, height)
+    }
+
+    private fun horizontalBoxBlurMask(src: FloatArray, w: Int, h: Int, radius: Int): FloatArray {
+        if (radius <= 0) return src
+        val dst = FloatArray(src.size)
+        for (y in 0 until h) {
+            val rowOffset = y * w
+            for (x in 0 until w) {
+                var sum = 0f
+                var count = 0
+                val xStart = max(0, x - radius)
+                val xEnd = min(w - 1, x + radius)
+                for (nx in xStart..xEnd) {
+                    sum += src[rowOffset + nx]
+                    count++
+                }
+                dst[rowOffset + x] = sum / count
+            }
+        }
+        return dst
+    }
 }

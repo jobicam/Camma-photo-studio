@@ -14,6 +14,14 @@ enum class ExportFormat(val displayName: String, val extension: String, val mime
     PNG("PNG (Lossless)", "png", "image/png")
 }
 
+enum class SettingsCategory {
+    ALL,
+    CAMERA,
+    EXPORT,
+    STUDIO,
+    SYSTEM
+}
+
 data class UserSettings(
     val appLanguage: AppLanguage = AppLanguage.SYSTEM,
     val exportFormat: ExportFormat = ExportFormat.JPEG,
@@ -28,7 +36,12 @@ data class UserSettings(
     val updateFeedUrl: String = AppUpdateChecker.DEFAULT_UPDATE_FEED_URL,
     val editorTabOrder: List<EditorTab> = DEFAULT_EDITOR_TAB_ORDER,
     val defaultCropGridStyle: CropGridStyle = CropGridStyle.RULE_OF_THIRDS,
-    val cameraStamp: StudioStampState = StudioStampState.defaultCameraShotOnStamp(enabled = false)
+    val cameraStamp: StudioStampState = StudioStampState.defaultCameraShotOnStamp(enabled = false),
+    val cameraCaptureMode: CameraCaptureMode = CameraCaptureMode.MAX_QUALITY,
+    val cameraEnhanceLevel: CameraEnhanceLevel = CameraEnhanceLevel.NATURAL,
+    val cameraWhiteBalance: CameraWhiteBalance = CameraWhiteBalance.AUTO,
+    val cameraResolutionTier: CameraResolutionTier = CameraResolutionTier.ULTRA_4K,
+    val cameraQuickReview: Boolean = false
 ) {
     companion object {
         val DEFAULT_EDITOR_TAB_ORDER: List<EditorTab> = listOf(

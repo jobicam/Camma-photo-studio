@@ -271,6 +271,26 @@ fun WhatsNewModal(
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 WhatsNewItem(
+                    icon = Icons.Default.Palette,
+                    iconTint = AccentAmber,
+                    title = if (isKhmer) "តម្រងហ្វីល & 3D LUTs ថ្មី (Beta 4 Preview)" else "New Analog Film Stocks & 3D LUTs (Beta 4 Preview)",
+                    description = if (isKhmer)
+                        "បន្ថែម CineStill 800T, Velvia 50, HP5 400, Kodak Gold និង 3D LUT ថ្មីចំនួន ៣ (CinePrint 2383, Nordic Mist, Sunlit Gold) សម្រាប់ទាំងកាមេរ៉ា និងកម្មវិធីកែរូប។"
+                    else
+                        "Added CineStill 800T, Velvia 50, HP5 400, and Kodak Gold presets plus 3 calibrated 3D LUTs (CinePrint 2383, Nordic Mist, Sunlit Gold) synced across Camera, Editor, and Batch Export."
+                )
+
+                WhatsNewItem(
+                    icon = Icons.Default.LensBlur,
+                    iconTint = AccentPink,
+                    title = if (isKhmer) "ពន្លឺកែវលែន Halation & Anamorphic Streak" else "Optical Film Halation & Anamorphic Lens Streak",
+                    description = if (isKhmer)
+                        "បន្ថែមមុខងារពន្លឺគែមហ្វីលក្រហម 35mm Halation, ខ្សែពន្លឺកែវ Anamorphic និងប៊ូតុង Lens Mood រហ័សនៅក្នុង Effects។"
+                    else
+                        "New on-device 35mm red-amber Film Halation, horizontal Anamorphic Lens Streak flare, and 1-tap Lens Mood quick chips inside Adjust > Effects."
+                )
+
+                WhatsNewItem(
                     icon = Icons.Default.AutoAwesome,
                     iconTint = AccentCyan,
                     title = if (isKhmer) "ម៉ាកសញ្ញាថ្មី Camma Studio (Beta 3)" else "Camma Brand Identity & Polish (Beta 3)",

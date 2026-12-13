@@ -16,7 +16,10 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -42,12 +45,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Camera
 import androidx.compose.material.icons.filled.CameraFront
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Flip
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Grid4x4
 import androidx.compose.material.icons.filled.GridOn
+import androidx.compose.material.icons.filled.Hd
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Language
@@ -60,6 +65,8 @@ import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.Vibration
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -67,6 +74,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -81,6 +89,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -90,8 +99,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.BuildConfig
 import com.example.model.AppLanguage
 import com.example.model.BetaReleaseSchedule
+import com.example.model.CameraCaptureMode
+import com.example.model.CameraEnhanceLevel
+import com.example.model.CameraResolutionTier
+import com.example.model.CameraWhiteBalance
 import com.example.model.CropGridStyle
 import com.example.model.ExportFormat
+import com.example.model.SettingsCategory
 import com.example.model.StudioStampStyle
 import com.example.model.UpdateStatus
 import com.example.model.UserSettings
@@ -127,13 +141,7 @@ import com.example.util.AppStrings
 import com.example.viewmodel.AppScreen
 import com.example.viewmodel.PhotoEditorViewModel
 
-private enum class SettingsCategory {
-    ALL,
-    EXPORT,
-    STUDIO,
-    SYSTEM
-}
-
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     viewModel: PhotoEditorViewModel,
@@ -143,9 +151,9 @@ fun SettingsScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val settings = uiState.settings
     val lang = settings.appLanguage
+    val selectedCategory = uiState.settingsCategory
     var showWhatsNew by remember { mutableStateOf(false) }
     var showResetConfirm by remember { mutableStateOf(false) }
-    var selectedCategory by remember { mutableStateOf(SettingsCategory.ALL) }
     var isTabOrderExpanded by remember { mutableStateOf(true) }
 
     val scrollState = rememberScrollState()
@@ -197,158 +205,334 @@ fun SettingsScreen(
                     .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
             )
     ) {
-        Column(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .widthIn(max = 640.dp)
-                .fillMaxSize()
-        ) {
-            // ----------------------------------------------------
-            // 1. STICKY FROSTED HEADER + QUICK CATEGORY CHIPS
-            // ----------------------------------------------------
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val isWideScreen = maxWidth >= 760.dp
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .background(StudioSurface.copy(alpha = headerBgAlpha))
-                    .padding(horizontal = 20.dp)
+                    .align(Alignment.TopCenter)
+                    .widthIn(max = if (isWideScreen) 880.dp else 640.dp)
+                    .fillMaxSize()
             ) {
-                Row(
+                // ----------------------------------------------------
+                // 1. STICKY FROSTED HEADER + QUICK CATEGORY CHIPS
+                // ----------------------------------------------------
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 12.dp, bottom = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .background(StudioSurface.copy(alpha = headerBgAlpha))
+                        .padding(horizontal = 20.dp)
                 ) {
-                    val backInteraction = remember { MutableInteractionSource() }
-                    IconButton(
-                        onClick = { viewModel.navigateTo(AppScreen.HOME) },
-                        interactionSource = backInteraction,
+                    Row(
                         modifier = Modifier
-                            .pressBounce(backInteraction, pressedScale = 0.90f)
-                            .testTag("settings_back_button")
+                            .fillMaxWidth()
+                            .padding(top = 12.dp, bottom = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
+                        val backInteraction = remember { MutableInteractionSource() }
+                        IconButton(
+                            onClick = { viewModel.navigateTo(AppScreen.HOME) },
+                            interactionSource = backInteraction,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .pressBounce(backInteraction, pressedScale = 0.90f)
+                                .testTag("settings_back_button")
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(StudioCard)
+                                    .border(1.dp, StudioBorder, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = AppStrings.backToHome(lang),
+                                    tint = TextPrimary
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.width(12.dp))
+
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = AppStrings.tabSettings(lang),
+                                fontSize = 21.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = TextPrimary
+                            )
+                            Text(
+                                text = AppStrings.preferences(lang),
+                                fontSize = 11.sp,
+                                color = TextSecondary
+                            )
+                        }
+
                         Box(
                             modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(StudioCard)
-                                .border(1.dp, StudioBorder, CircleShape),
-                            contentAlignment = Alignment.Center
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(AccentCyan.copy(alpha = 0.14f))
+                                .border(1.dp, AccentCyan.copy(alpha = 0.42f), RoundedCornerShape(10.dp))
+                                .bounceClickable(pressedScale = 0.94f) { showWhatsNew = true }
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                                .testTag("settings_version_pill")
                         ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = AppStrings.backToHome(lang),
-                                tint = TextPrimary
+                            Text(
+                                text = "v${BuildConfig.VERSION_NAME}",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = AccentCyan
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.width(12.dp))
-
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = AppStrings.tabSettings(lang),
-                            fontSize = 21.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = TextPrimary
+                    // Category filter chips bar
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(bottom = 12.dp)
+                            .testTag("settings_category_tabs"),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        SettingsCategoryChip(
+                            label = AppStrings.settingsCategoryAll(lang),
+                            selected = selectedCategory == SettingsCategory.ALL,
+                            onClick = { viewModel.selectSettingsCategory(SettingsCategory.ALL) },
+                            testTag = "settings_category_all"
                         )
-                        Text(
-                            text = AppStrings.preferences(lang),
-                            fontSize = 11.sp,
-                            color = TextSecondary
+                        SettingsCategoryChip(
+                            label = AppStrings.settingsCategoryCamera(lang),
+                            selected = selectedCategory == SettingsCategory.CAMERA,
+                            onClick = { viewModel.selectSettingsCategory(SettingsCategory.CAMERA) },
+                            testTag = "settings_category_camera"
+                        )
+                        SettingsCategoryChip(
+                            label = AppStrings.settingsCategoryExport(lang),
+                            selected = selectedCategory == SettingsCategory.EXPORT,
+                            onClick = { viewModel.selectSettingsCategory(SettingsCategory.EXPORT) },
+                            testTag = "settings_category_export"
+                        )
+                        SettingsCategoryChip(
+                            label = AppStrings.settingsCategoryStudio(lang),
+                            selected = selectedCategory == SettingsCategory.STUDIO,
+                            onClick = { viewModel.selectSettingsCategory(SettingsCategory.STUDIO) },
+                            testTag = "settings_category_studio"
+                        )
+                        SettingsCategoryChip(
+                            label = AppStrings.settingsCategorySystem(lang),
+                            selected = selectedCategory == SettingsCategory.SYSTEM,
+                            onClick = { viewModel.selectSettingsCategory(SettingsCategory.SYSTEM) },
+                            testTag = "settings_category_system"
                         )
                     }
+                }
 
+                if (headerBorderDp > 0.dp) {
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(AccentCyan.copy(alpha = 0.14f))
-                            .border(1.dp, AccentCyan.copy(alpha = 0.42f), RoundedCornerShape(10.dp))
-                            .bounceClickable(pressedScale = 0.94f) { showWhatsNew = true }
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
-                            .testTag("settings_version_pill")
+                            .fillMaxWidth()
+                            .height(headerBorderDp)
+                            .background(StudioBorder.copy(alpha = 0.8f))
+                    )
+                }
+
+                // ----------------------------------------------------
+                // 2. SCROLLABLE SETTINGS CONTENT
+                // ----------------------------------------------------
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(scrollState)
+                        .navigationBarsPadding()
+                        .padding(horizontal = 20.dp, vertical = 8.dp)
+                        .testTag("settings_screen_content")
+                ) {
+                    // Overview Hero Card (shown in ALL)
+                    AnimatedVisibility(
+                        visible = selectedCategory == SettingsCategory.ALL,
+                        enter = fadeIn(tween(200)) + expandVertically(tween(220)),
+                        exit = fadeOut(tween(140)) + shrinkVertically(tween(180))
                     ) {
-                        Text(
-                            text = "v${BuildConfig.VERSION_NAME}",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = AccentCyan
-                        )
+                        Column {
+                            StudioProfileHeroCard(
+                                settings = settings,
+                                updateStatus = uiState.updateStatus,
+                                lang = lang,
+                                onOpenWhatsNew = { showWhatsNew = true },
+                                onCheckUpdates = { viewModel.checkForUpdates(openDialog = true) }
+                            )
+                            Spacer(modifier = Modifier.height(20.dp))
+                        }
                     }
-                }
 
-                // Category filter chips bar
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(bottom = 12.dp)
-                        .testTag("settings_category_tabs"),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    SettingsCategoryChip(
-                        label = AppStrings.settingsCategoryAll(lang),
-                        selected = selectedCategory == SettingsCategory.ALL,
-                        onClick = { selectedCategory = SettingsCategory.ALL },
-                        testTag = "settings_category_all"
-                    )
-                    SettingsCategoryChip(
-                        label = AppStrings.settingsCategoryExport(lang),
-                        selected = selectedCategory == SettingsCategory.EXPORT,
-                        onClick = { selectedCategory = SettingsCategory.EXPORT },
-                        testTag = "settings_category_export"
-                    )
-                    SettingsCategoryChip(
-                        label = AppStrings.settingsCategoryStudio(lang),
-                        selected = selectedCategory == SettingsCategory.STUDIO,
-                        onClick = { selectedCategory = SettingsCategory.STUDIO },
-                        testTag = "settings_category_studio"
-                    )
-                    SettingsCategoryChip(
-                        label = AppStrings.settingsCategorySystem(lang),
-                        selected = selectedCategory == SettingsCategory.SYSTEM,
-                        onClick = { selectedCategory = SettingsCategory.SYSTEM },
-                        testTag = "settings_category_system"
-                    )
-                }
-            }
+                    // ----------------------------------------------------
+                    // CAMERA CAPTURE, PHOTO QUALITY & HARDWARE SECTION
+                    // ----------------------------------------------------
+                    AnimatedVisibility(
+                        visible = selectedCategory == SettingsCategory.ALL || selectedCategory == SettingsCategory.CAMERA,
+                        enter = fadeIn(tween(200)) + expandVertically(tween(220)),
+                        exit = fadeOut(tween(140)) + shrinkVertically(tween(180))
+                    ) {
+                        Column {
+                            SettingsSectionHeader(
+                                title = AppStrings.cameraCaptureSection(lang),
+                                accentColor = AccentCyan,
+                                trailingBadge = "${settings.cameraCaptureMode.shortBadge} · ${settings.cameraResolutionTier.badge}"
+                            )
 
-            if (headerBorderDp > 0.dp) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(headerBorderDp)
-                        .background(StudioBorder.copy(alpha = 0.8f))
-                )
-            }
+                            SettingsGroupCard {
+                                SettingsSegmentedSelector(
+                                    icon = Icons.Default.Camera,
+                                    iconTint = AccentCyan,
+                                    title = AppStrings.cameraCapturePriorityTitle(lang),
+                                    subtitle = AppStrings.cameraCapturePrioritySub(lang),
+                                    options = CameraCaptureMode.values().toList(),
+                                    selected = settings.cameraCaptureMode,
+                                    labelFor = { AppStrings.cameraCaptureModeLabel(it, lang) },
+                                    tagFor = { "settings_cam_mode_${it.name.lowercase()}" },
+                                    onSelect = { mode ->
+                                        viewModel.updateSettings { it.copy(cameraCaptureMode = mode) }
+                                    }
+                                )
 
-            // ----------------------------------------------------
-            // 2. SCROLLABLE SETTINGS CONTENT
-            // ----------------------------------------------------
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(scrollState)
-                    .navigationBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 8.dp)
-                    .testTag("settings_screen_content")
-            ) {
-                // Overview Hero Card (shown in ALL)
-                AnimatedVisibility(
-                    visible = selectedCategory == SettingsCategory.ALL,
-                    enter = fadeIn(tween(200)) + expandVertically(tween(220)),
-                    exit = fadeOut(tween(140)) + shrinkVertically(tween(180))
-                ) {
-                    Column {
-                        StudioProfileHeroCard(
-                            settings = settings,
-                            updateStatus = uiState.updateStatus,
-                            lang = lang,
-                            onOpenWhatsNew = { showWhatsNew = true },
-                            onCheckUpdates = { viewModel.checkForUpdates(openDialog = true) }
-                        )
-                        Spacer(modifier = Modifier.height(20.dp))
+                                SettingsHairlineDivider()
+
+                                SettingsSegmentedSelector(
+                                    icon = Icons.Default.AutoAwesome,
+                                    iconTint = AccentPurple,
+                                    title = AppStrings.cameraPolishSettingTitle(lang),
+                                    subtitle = AppStrings.cameraPolishSettingSub(lang),
+                                    options = CameraEnhanceLevel.values().toList(),
+                                    selected = settings.cameraEnhanceLevel,
+                                    labelFor = { AppStrings.cameraEnhanceLabel(it, lang) },
+                                    tagFor = { "settings_cam_enhance_${it.name.lowercase()}" },
+                                    onSelect = { level ->
+                                        viewModel.updateSettings { it.copy(cameraEnhanceLevel = level) }
+                                    }
+                                )
+
+                                SettingsHairlineDivider()
+
+                                SettingsSegmentedSelector(
+                                    icon = Icons.Default.Hd,
+                                    iconTint = AccentAmber,
+                                    title = AppStrings.cameraSensorResTitle(lang),
+                                    subtitle = AppStrings.cameraSensorResSub(lang),
+                                    options = CameraResolutionTier.values().toList(),
+                                    selected = settings.cameraResolutionTier,
+                                    labelFor = { AppStrings.cameraResolutionLabel(it, lang) },
+                                    tagFor = { "settings_cam_res_${it.name.lowercase()}" },
+                                    onSelect = { tier ->
+                                        viewModel.updateSettings { it.copy(cameraResolutionTier = tier) }
+                                    }
+                                )
+
+                                SettingsHairlineDivider()
+
+                                SettingsSegmentedSelector(
+                                    icon = Icons.Default.WbSunny,
+                                    iconTint = AccentAmber,
+                                    title = AppStrings.cameraWhiteBalanceSettingTitle(lang),
+                                    subtitle = AppStrings.cameraWhiteBalanceSettingSub(lang),
+                                    options = CameraWhiteBalance.values().toList(),
+                                    selected = settings.cameraWhiteBalance,
+                                    labelFor = { AppStrings.cameraWhiteBalanceLabel(it, lang) },
+                                    tagFor = { "settings_cam_wb_${it.name.lowercase()}" },
+                                    onSelect = { wb ->
+                                        viewModel.updateSettings { it.copy(cameraWhiteBalance = wb) }
+                                    }
+                                )
+
+                                SettingsHairlineDivider()
+
+                                SettingsSwitchRow(
+                                    icon = Icons.Default.Visibility,
+                                    iconTint = AccentCyan,
+                                    title = AppStrings.cameraQuickReviewSettingTitle(lang),
+                                    subtitle = AppStrings.cameraQuickReviewSettingSub(lang),
+                                    checked = settings.cameraQuickReview,
+                                    onCheckedChange = { checked ->
+                                        viewModel.updateSettings { it.copy(cameraQuickReview = checked) }
+                                    },
+                                    testTag = "settings_cam_quick_review_switch"
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(14.dp))
+
+                            SettingsGroupCard {
+                                SettingsSwitchRow(
+                                    icon = Icons.Default.CameraFront,
+                                    iconTint = AccentPurple,
+                                    title = AppStrings.defaultFrontCam(lang),
+                                    subtitle = AppStrings.defaultFrontCamSub(lang),
+                                    checked = settings.defaultFrontCamera,
+                                    onCheckedChange = { checked ->
+                                        viewModel.updateSettings { it.copy(defaultFrontCamera = checked) }
+                                    }
+                                )
+
+                                SettingsHairlineDivider()
+
+                                SettingsSwitchRow(
+                                    icon = Icons.Default.Flip,
+                                    iconTint = AccentCyan,
+                                    title = AppStrings.mirrorFrontCam(lang),
+                                    subtitle = AppStrings.mirrorFrontCamSub(lang),
+                                    checked = settings.mirrorFrontCamera,
+                                    onCheckedChange = { checked ->
+                                        viewModel.updateSettings { it.copy(mirrorFrontCamera = checked) }
+                                    },
+                                    testTag = "settings_mirror_front_camera_switch"
+                                )
+
+                                SettingsHairlineDivider()
+
+                                SettingsSwitchRow(
+                                    icon = Icons.Default.Verified,
+                                    iconTint = AccentAmber,
+                                    title = AppStrings.cameraShotOnSetting(lang),
+                                    subtitle = AppStrings.cameraShotOnSettingSub(settings.cameraStamp, lang),
+                                    checked = settings.cameraStamp.hasVisibleEffect,
+                                    onCheckedChange = { checked ->
+                                        viewModel.updateSettings { s ->
+                                            val nextStyle = if (checked) StudioStampStyle.EXIF_BADGE else StudioStampStyle.NONE
+                                            val nextLabel = com.example.model.StudioStampState.resolveCameraStampLabel(
+                                                existingLabel = s.cameraStamp.label,
+                                                context = context
+                                            )
+                                            s.copy(
+                                                cameraStamp = s.cameraStamp.copy(
+                                                    style = nextStyle,
+                                                    label = nextLabel
+                                                )
+                                            )
+                                        }
+                                    },
+                                    testTag = "settings_camera_stamp_switch"
+                                )
+
+                                SettingsHairlineDivider()
+
+                                SettingsSwitchRow(
+                                    icon = Icons.Default.Grid4x4,
+                                    iconTint = AccentCyan,
+                                    title = AppStrings.gridLines(lang),
+                                    subtitle = AppStrings.gridLinesSub(lang),
+                                    checked = settings.showGridOverlay,
+                                    onCheckedChange = { checked ->
+                                        viewModel.updateSettings { it.copy(showGridOverlay = checked) }
+                                    },
+                                    testTag = "settings_grid_overlay_switch"
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(20.dp))
+                        }
                     }
-                }
 
                 // ----------------------------------------------------
                 // LANGUAGE & EXPORT SECTION
@@ -731,7 +915,7 @@ fun SettingsScreen(
                 }
 
                 // ----------------------------------------------------
-                // CAMERA, WORKSPACE & EDITOR TAB ORDER SECTION
+                // WORKSPACE & EDITOR TAB ORDER SECTION
                 // ----------------------------------------------------
                 AnimatedVisibility(
                     visible = selectedCategory == SettingsCategory.ALL || selectedCategory == SettingsCategory.STUDIO,
@@ -745,72 +929,6 @@ fun SettingsScreen(
                         )
 
                         SettingsGroupCard {
-                            SettingsSwitchRow(
-                                icon = Icons.Default.CameraFront,
-                                iconTint = AccentPurple,
-                                title = AppStrings.defaultFrontCam(lang),
-                                subtitle = AppStrings.defaultFrontCamSub(lang),
-                                checked = settings.defaultFrontCamera,
-                                onCheckedChange = { checked ->
-                                    viewModel.updateSettings { it.copy(defaultFrontCamera = checked) }
-                                }
-                            )
-
-                            SettingsHairlineDivider()
-
-                            SettingsSwitchRow(
-                                icon = Icons.Default.Flip,
-                                iconTint = AccentCyan,
-                                title = AppStrings.mirrorFrontCam(lang),
-                                subtitle = AppStrings.mirrorFrontCamSub(lang),
-                                checked = settings.mirrorFrontCamera,
-                                onCheckedChange = { checked ->
-                                    viewModel.updateSettings { it.copy(mirrorFrontCamera = checked) }
-                                },
-                                testTag = "settings_mirror_front_camera_switch"
-                            )
-
-                            SettingsHairlineDivider()
-
-                            SettingsSwitchRow(
-                                icon = Icons.Default.Verified,
-                                iconTint = AccentAmber,
-                                title = AppStrings.cameraShotOnSetting(lang),
-                                subtitle = AppStrings.cameraShotOnSettingSub(settings.cameraStamp, lang),
-                                checked = settings.cameraStamp.hasVisibleEffect,
-                                onCheckedChange = { checked ->
-                                    viewModel.updateSettings { s ->
-                                        val nextStyle = if (checked) StudioStampStyle.EXIF_BADGE else StudioStampStyle.NONE
-                                        val nextLabel = com.example.model.StudioStampState.resolveCameraStampLabel(
-                                            existingLabel = s.cameraStamp.label,
-                                            context = context
-                                        )
-                                        s.copy(
-                                            cameraStamp = s.cameraStamp.copy(
-                                                style = nextStyle,
-                                                label = nextLabel
-                                            )
-                                        )
-                                    }
-                                },
-                                testTag = "settings_camera_stamp_switch"
-                            )
-
-                            SettingsHairlineDivider()
-
-                            SettingsSwitchRow(
-                                icon = Icons.Default.Grid4x4,
-                                iconTint = AccentCyan,
-                                title = AppStrings.gridLines(lang),
-                                subtitle = AppStrings.gridLinesSub(lang),
-                                checked = settings.showGridOverlay,
-                                onCheckedChange = { checked ->
-                                    viewModel.updateSettings { it.copy(showGridOverlay = checked) }
-                                }
-                            )
-
-                            SettingsHairlineDivider()
-
                             SettingsSwitchRow(
                                 icon = Icons.Default.Vibration,
                                 iconTint = AccentAmber,
@@ -1301,6 +1419,7 @@ fun SettingsScreen(
                                 val daysLeft = remember(milestone.id) { BetaReleaseSchedule.daysUntil(milestone) }
                                 val schedColor = when {
                                     daysLeft <= 0L -> SuccessGreen
+                                    milestone.id == "beta4" -> AccentPurple
                                     milestone.id == "beta3" -> AccentCyan
                                     else -> AccentAmber
                                 }
@@ -1395,6 +1514,7 @@ fun SettingsScreen(
                 }
             }
         }
+        }
 
         // What's New Modal
         if (showWhatsNew) {
@@ -1434,6 +1554,91 @@ fun SettingsScreen(
                 },
                 onDismiss = { showResetConfirm = false }
             )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun <T> SettingsSegmentedSelector(
+    icon: ImageVector,
+    iconTint: Color,
+    title: String,
+    subtitle: String,
+    options: List<T>,
+    selected: T,
+    labelFor: (T) -> String,
+    tagFor: (T) -> String,
+    onSelect: (T) -> Unit
+) {
+    Column(modifier = Modifier.padding(14.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            SettingsIconBadge(icon = icon, tint = iconTint)
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = TextPrimary
+                )
+                Text(
+                    text = subtitle,
+                    fontSize = 11.sp,
+                    color = TextSecondary,
+                    lineHeight = 15.sp
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            options.forEach { option ->
+                val isSelected = option == selected
+                val pillBg by animateColorAsState(
+                    targetValue = if (isSelected) AccentCyan else StudioSurfaceVariant,
+                    animationSpec = tween(180),
+                    label = "seg_bg_${tagFor(option)}"
+                )
+                val pillBorder by animateColorAsState(
+                    targetValue = if (isSelected) AccentCyan else StudioBorder,
+                    animationSpec = tween(180),
+                    label = "seg_border_${tagFor(option)}"
+                )
+                Box(
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .heightIn(min = 42.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(pillBg)
+                        .border(
+                            width = if (isSelected) 1.5.dp else 1.dp,
+                            color = pillBorder,
+                            shape = RoundedCornerShape(10.dp)
+                        )
+                        .bounceClickable(pressedScale = 0.95f) { onSelect(option) }
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .testTag(tagFor(option)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = labelFor(option),
+                        fontSize = 11.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        color = if (isSelected) Color.Black else TextPrimary,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
         }
     }
 }

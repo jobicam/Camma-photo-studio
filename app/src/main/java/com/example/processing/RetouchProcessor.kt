@@ -517,70 +517,259 @@ object RetouchProcessor {
         val width = source.width
         val height = source.height
         val output = source.copy(Bitmap.Config.ARGB_8888, true)
+        if (width <= 2 || height <= 2 || intensity <= 0.005f) return output
 
-        val pixels = IntArray(width * height)
+        val total = width * height
+        val pixels = IntArray(total)
         source.getPixels(pixels, 0, width, 0, 0, width, height)
 
-        val rawSkinMask = FloatArray(width * height)
-        for (i in pixels.indices) {
+        val skinMask = FloatArray(total)
+        var hasSkin = false
+        for (i in 0 until total) {
             val c = pixels[i]
-            val r = (c shr 16) and 0xFF
-            val g = (c shr 8) and 0xFF
-            val b = c and 0xFF
-            rawSkinMask[i] = computeSkinProbability(r, g, b)
+            val p = computeSkinProbability((c shr 16) and 0xFF, (c shr 8) and 0xFF, c and 0xFF)
+            if (p > 0f) {
+                skinMask[i] = p
+                hasSkin = true
+            }
+        }
+        if (!hasSkin) return output
+
+        // Feather skin mask in-place with a single scratch buffer (saves 2 full-res arrays)
+        val maskFeatherRadius = (min(width, height) / 300).coerceIn(1, 3)
+        featherSkinMaskInPlace(skinMask, width, height, radius = maskFeatherRadius, sigma = 1.15f)
+
+        // Compute low-frequency wide blur at 1/2 resolution (quarter memory, >4x faster)
+        val halfW = (width / 2).coerceAtLeast(min(width, 16))
+        val halfH = (height / 2).coerceAtLeast(min(height, 16))
+        val halfTotal = halfW * halfH
+        val halfR = FloatArray(halfTotal)
+        val halfG = FloatArray(halfTotal)
+        val halfB = FloatArray(halfTotal)
+        val halfM = FloatArray(halfTotal)
+        val sxScale = width.toFloat() / halfW.toFloat()
+        val syScale = height.toFloat() / halfH.toFloat()
+
+        for (hy in 0 until halfH) {
+            val y0 = (hy * syScale).toInt().coerceIn(0, height - 1)
+            val y1 = min(y0 + 1, height - 1)
+            val row0 = y0 * width
+            val row1 = y1 * width
+            val hRow = hy * halfW
+            for (hx in 0 until halfW) {
+                val x0 = (hx * sxScale).toInt().coerceIn(0, width - 1)
+                val x1 = min(x0 + 1, width - 1)
+                val i00 = row0 + x0
+                val i10 = row0 + x1
+                val i01 = row1 + x0
+                val i11 = row1 + x1
+                val c00 = pixels[i00]
+                val c10 = pixels[i10]
+                val c01 = pixels[i01]
+                val c11 = pixels[i11]
+                val idx = hRow + hx
+                halfR[idx] = (((c00 shr 16) and 0xFF) + ((c10 shr 16) and 0xFF) +
+                    ((c01 shr 16) and 0xFF) + ((c11 shr 16) and 0xFF)) * 0.25f
+                halfG[idx] = (((c00 shr 8) and 0xFF) + ((c10 shr 8) and 0xFF) +
+                    ((c01 shr 8) and 0xFF) + ((c11 shr 8) and 0xFF)) * 0.25f
+                halfB[idx] = ((c00 and 0xFF) + (c10 and 0xFF) +
+                    (c01 and 0xFF) + (c11 and 0xFF)) * 0.25f
+                halfM[idx] = ((skinMask[i00] + skinMask[i10] + skinMask[i01] + skinMask[i11]) * 0.25f)
+            }
         }
 
-        val maskFeatherRadius = (min(width, height) / 300).coerceIn(1, 3)
-        val featheredMask = featherSkinMask(rawSkinMask, width, height, radius = maskFeatherRadius, sigma = 1.15f)
-
-        val wideRadius = (min(width, height) / 220).coerceIn(2, 6)
-        val wideSigma = (wideRadius * 0.72f).coerceAtLeast(1.3f)
-        val (wideR, wideG, wideB) = maskGuidedGaussianBlurRgb(
-            pixels, featheredMask, width, height, radius = wideRadius, sigma = wideSigma
-        )
-        val (fineR, fineG, fineB) = maskGuidedGaussianBlurRgb(
-            pixels, featheredMask, width, height, radius = 1, sigma = 0.85f
-        )
+        val wideRadius = (min(halfW, halfH) / 110).coerceIn(1, 4)
+        val wideSigma = (wideRadius * 0.72f).coerceAtLeast(1.1f)
+        maskGuidedBlurChannelInPlace(halfR, halfM, halfW, halfH, wideRadius, wideSigma)
+        maskGuidedBlurChannelInPlace(halfG, halfM, halfW, halfH, wideRadius, wideSigma)
+        maskGuidedBlurChannelInPlace(halfB, halfM, halfW, halfH, wideRadius, wideSigma)
 
         val blend = intensity.coerceIn(0f, 1f)
         val detailKeep = texturePreserve.coerceIn(0f, 0.75f)
         val edgeThresholdSq = 2f * 34f * 34f
+        val halfScaleX = (halfW - 1f) / (width - 1).coerceAtLeast(1)
+        val halfScaleY = (halfH - 1f) / (height - 1).coerceAtLeast(1)
+        val prevRowOrig = IntArray(width)
 
-        for (i in pixels.indices) {
-            val maskAlpha = featheredMask[i]
-            if (maskAlpha <= 0f) continue
+        for (y in 0 until height) {
+            val rowOffset = y * width
+            val hy = y * halfScaleY
+            val hy0 = hy.toInt().coerceIn(0, halfH - 1)
+            val hy1 = min(hy0 + 1, halfH - 1)
+            val hfy = hy - hy0
+            val hRow0 = hy0 * halfW
+            val hRow1 = hy1 * halfW
+            var leftOrig = pixels[rowOffset]
 
-            val c = pixels[i]
-            val cA = (c ushr 24) and 0xFF
-            val cR = (c shr 16) and 0xFF
-            val cG = (c shr 8) and 0xFF
-            val cB = c and 0xFF
+            for (x in 0 until width) {
+                val idx = rowOffset + x
+                val c = pixels[idx]
+                val maskAlpha = skinMask[idx]
+                if (maskAlpha <= 0f) {
+                    prevRowOrig[x] = c
+                    leftOrig = c
+                    continue
+                }
 
-            val diffR = cR - wideR[i]
-            val diffG = cG - wideG[i]
-            val diffB = cB - wideB[i]
-            val edgeEnergySq = diffR * diffR + diffG * diffG + diffB * diffB
-            val edgePreservation = exp(-edgeEnergySq / edgeThresholdSq)
+                val cA = (c ushr 24) and 0xFF
+                val cR = (c shr 16) and 0xFF
+                val cG = (c shr 8) and 0xFF
+                val cB = c and 0xFF
 
-            val alpha = (maskAlpha * edgePreservation * blend).coerceIn(0f, 1f)
+                val hx = x * halfScaleX
+                val hx0 = hx.toInt().coerceIn(0, halfW - 1)
+                val hx1 = min(hx0 + 1, halfW - 1)
+                val hfx = hx - hx0
 
-            val detailR = (cR - fineR[i]) * detailKeep
-            val detailG = (cG - fineG[i]) * detailKeep
-            val detailB = (cB - fineB[i]) * detailKeep
+                val wR = sampleBilinearFloat(halfR, hRow0, hRow1, hx0, hx1, hfx, hfy)
+                val wG = sampleBilinearFloat(halfG, hRow0, hRow1, hx0, hx1, hfx, hfy)
+                val wB = sampleBilinearFloat(halfB, hRow0, hRow1, hx0, hx1, hfx, hfy)
 
-            val targetR = wideR[i] + detailR
-            val targetG = wideG[i] + detailG
-            val targetB = wideB[i] + detailB
+                val topC = if (y > 0) prevRowOrig[x] else c
+                val botC = if (y + 1 < height) pixels[idx + width] else c
+                val lC = if (x > 0) leftOrig else c
+                val rC = if (x + 1 < width) pixels[idx + 1] else c
 
-            val outR = (cR * (1f - alpha) + targetR * alpha).roundToInt().coerceIn(0, 255)
-            val outG = (cG * (1f - alpha) + targetG * alpha).roundToInt().coerceIn(0, 255)
-            val outB = (cB * (1f - alpha) + targetB * alpha).roundToInt().coerceIn(0, 255)
+                val fineR = (cR + ((topC shr 16) and 0xFF) + ((botC shr 16) and 0xFF) +
+                    ((lC shr 16) and 0xFF) + ((rC shr 16) and 0xFF)) * 0.2f
+                val fineG = (cG + ((topC shr 8) and 0xFF) + ((botC shr 8) and 0xFF) +
+                    ((lC shr 8) and 0xFF) + ((rC shr 8) and 0xFF)) * 0.2f
+                val fineB = (cB + (topC and 0xFF) + (botC and 0xFF) +
+                    (lC and 0xFF) + (rC and 0xFF)) * 0.2f
 
-            pixels[i] = (cA shl 24) or (outR shl 16) or (outG shl 8) or outB
+                val diffR = cR - wR
+                val diffG = cG - wG
+                val diffB = cB - wB
+                val edgeEnergySq = diffR * diffR + diffG * diffG + diffB * diffB
+                val edgePreservation = exp(-edgeEnergySq / edgeThresholdSq)
+                val alpha = (maskAlpha * edgePreservation * blend).coerceIn(0f, 1f)
+
+                val targetR = wR + (cR - fineR) * detailKeep
+                val targetG = wG + (cG - fineG) * detailKeep
+                val targetB = wB + (cB - fineB) * detailKeep
+
+                val outR = (cR * (1f - alpha) + targetR * alpha).roundToInt().coerceIn(0, 255)
+                val outG = (cG * (1f - alpha) + targetG * alpha).roundToInt().coerceIn(0, 255)
+                val outB = (cB * (1f - alpha) + targetB * alpha).roundToInt().coerceIn(0, 255)
+
+                prevRowOrig[x] = c
+                leftOrig = c
+                pixels[idx] = (cA shl 24) or (outR shl 16) or (outG shl 8) or outB
+            }
         }
 
         output.setPixels(pixels, 0, width, 0, 0, width, height)
         return output
+    }
+
+    private fun featherSkinMaskInPlace(
+        mask: FloatArray,
+        width: Int,
+        height: Int,
+        radius: Int,
+        sigma: Float
+    ) {
+        val kernel = buildGaussianKernel1D(radius, sigma)
+        val scratch = FloatArray(mask.size)
+        for (y in 0 until height) {
+            val row = y * width
+            for (x in 0 until width) {
+                if (mask[row + x] <= 0f) continue
+                var acc = 0f
+                var wSum = 0f
+                for (dx in -radius..radius) {
+                    val nx = (x + dx).coerceIn(0, width - 1)
+                    val k = kernel[dx + radius]
+                    acc += mask[row + nx] * k
+                    wSum += k
+                }
+                scratch[row + x] = if (wSum > 0f) acc / wSum else mask[row + x]
+            }
+        }
+        for (y in 0 until height) {
+            val row = y * width
+            for (x in 0 until width) {
+                if (mask[row + x] <= 0f) continue
+                var acc = 0f
+                var wSum = 0f
+                for (dy in -radius..radius) {
+                    val ny = (y + dy).coerceIn(0, height - 1)
+                    val k = kernel[dy + radius]
+                    acc += scratch[ny * width + x] * k
+                    wSum += k
+                }
+                mask[row + x] = (if (wSum > 0f) acc / wSum else scratch[row + x]).coerceIn(0f, 1f)
+            }
+        }
+    }
+
+    private fun maskGuidedBlurChannelInPlace(
+        channel: FloatArray,
+        mask: FloatArray,
+        width: Int,
+        height: Int,
+        radius: Int,
+        sigma: Float
+    ) {
+        val kernel = buildGaussianKernel1D(radius, sigma)
+        val scratch = FloatArray(channel.size)
+        for (y in 0 until height) {
+            val row = y * width
+            for (x in 0 until width) {
+                val idx = row + x
+                if (mask[idx] <= 0f) {
+                    scratch[idx] = channel[idx]
+                    continue
+                }
+                var sum = 0f
+                var wSum = 0f
+                for (dx in -radius..radius) {
+                    val nx = (x + dx).coerceIn(0, width - 1)
+                    val nIdx = row + nx
+                    val m = mask[nIdx]
+                    if (m <= 0f) continue
+                    val w = kernel[dx + radius] * m
+                    sum += channel[nIdx] * w
+                    wSum += w
+                }
+                scratch[idx] = if (wSum > 0f) sum / wSum else channel[idx]
+            }
+        }
+        for (y in 0 until height) {
+            val row = y * width
+            for (x in 0 until width) {
+                val idx = row + x
+                if (mask[idx] <= 0f) continue
+                var sum = 0f
+                var wSum = 0f
+                for (dy in -radius..radius) {
+                    val ny = (y + dy).coerceIn(0, height - 1)
+                    val nIdx = ny * width + x
+                    val m = mask[nIdx]
+                    if (m <= 0f) continue
+                    val w = kernel[dy + radius] * m
+                    sum += scratch[nIdx] * w
+                    wSum += w
+                }
+                if (wSum > 0f) {
+                    channel[idx] = sum / wSum
+                }
+            }
+        }
+    }
+
+    private fun sampleBilinearFloat(
+        arr: FloatArray,
+        row0: Int,
+        row1: Int,
+        x0: Int,
+        x1: Int,
+        fx: Float,
+        fy: Float
+    ): Float {
+        val top = arr[row0 + x0] + (arr[row0 + x1] - arr[row0 + x0]) * fx
+        val bot = arr[row1 + x0] + (arr[row1 + x1] - arr[row1 + x0]) * fx
+        return top + (bot - top) * fy
     }
 
     /**

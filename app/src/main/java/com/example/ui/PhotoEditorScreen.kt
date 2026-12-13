@@ -384,8 +384,13 @@ fun PhotoEditorScreen(
                                 modifier = Modifier.size(13.dp)
                             )
                             Spacer(modifier = Modifier.width(5.dp))
+                            val pillText = if (uiState.smartEnhance.mode != com.example.model.SmartEnhanceMode.OFF) {
+                                "${AppStrings.smartSceneLabel(uiState.smartEnhance.detectedScene, lang)} • ${(uiState.smartEnhance.intensity * 100).toInt()}%"
+                            } else {
+                                AppStrings.smartSceneLabel(uiState.smartEnhance.detectedScene, lang)
+                            }
                             Text(
-                                text = AppStrings.smartSceneLabel(uiState.smartEnhance.detectedScene, lang),
+                                text = pillText,
                                 color = if (smartActive) AccentCyan else TextPrimary,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
@@ -1531,10 +1536,14 @@ fun PhotoEditorScreen(
                 lang = lang,
                 hapticFeedback = uiState.settings.hapticFeedback,
                 onSelectMode = { viewModel.applySmartEnhanceMode(it) },
+                onIntensityChanged = { viewModel.setSmartEnhanceIntensity(it) },
                 onSubjectPopChanged = { viewModel.setSubjectPop(it) },
                 onSubjectSmoothChanged = { viewModel.setSubjectSmooth(it) },
                 onEditFinished = { viewModel.finishContinuousEdit() },
-                onDismiss = { showSmartEnhanceSheet = false }
+                onDismiss = {
+                    viewModel.finishContinuousEditIfProxy()
+                    showSmartEnhanceSheet = false
+                }
             )
         }
 

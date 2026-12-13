@@ -25,12 +25,16 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -38,6 +42,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
@@ -76,7 +81,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -97,6 +106,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -104,6 +114,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.BuildConfig
 import com.example.R
+import com.example.model.CameraCaptureMode
+import com.example.model.SettingsCategory
+import com.example.model.UserSettings
 import com.example.ui.components.BatchExportModal
 import com.example.ui.components.ProjectsLibrarySection
 import com.example.ui.components.SaveOptionsModal
@@ -124,6 +137,7 @@ import com.example.ui.theme.StudioSurface
 import com.example.ui.theme.StudioSurfaceVariant
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+import com.example.util.AppStrings
 import com.example.viewmodel.AppScreen
 import com.example.viewmodel.EditorTab
 import com.example.viewmodel.PhotoEditorViewModel
@@ -252,27 +266,15 @@ fun HomeScreen(
                 )
             }
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(
-                    WindowInsets.statusBars
-                        .union(WindowInsets.displayCutout)
-                        .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
-                )
-        ) {
-        Column(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .widthIn(max = 640.dp)
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 12.dp)
-                .testTag("home_screen_content")
-        ) {
-            // ----------------------------------------------------
-            // 1. STUDIO HEADER
-            // ----------------------------------------------------
+        val navigateToEditor: () -> Unit = {
+            if (uiState.workingBitmap != null) {
+                viewModel.navigateTo(AppScreen.EDITOR)
+            } else {
+                viewModel.loadSamplePhoto(isPortrait = true, autoNavigate = true)
+            }
+        }
+
+        val studioHeaderBlock: @Composable () -> Unit = {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -320,7 +322,7 @@ fun HomeScreen(
                             )
                         }
                         Text(
-                            text = com.example.util.AppStrings.appSubtitle(lang),
+                            text = AppStrings.appSubtitle(lang),
                             fontSize = 11.sp,
                             color = TextSecondary
                         )
@@ -328,14 +330,15 @@ fun HomeScreen(
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    // Version & What's New pill
+                    // Version & What's New pill (48dp touch target via minimumInteractiveComponentSize)
                     Box(
                         modifier = Modifier
+                            .minimumInteractiveComponentSize()
                             .clip(RoundedCornerShape(12.dp))
                             .background(StudioCard)
                             .border(1.dp, StudioBorder, RoundedCornerShape(12.dp))
                             .bounceClickable(pressedScale = 0.94f) { showWhatsNew = true }
-                            .padding(horizontal = 8.dp, vertical = 5.dp)
+                            .padding(horizontal = 9.dp, vertical = 6.dp)
                             .testTag("home_version_badge")
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -355,7 +358,7 @@ fun HomeScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
 
                     // Direct Check for Updates button
                     val hasAvailableUpdate = uiState.updateStatus is com.example.model.UpdateStatus.UpdateAvailable
@@ -364,6 +367,7 @@ fun HomeScreen(
                         onClick = { viewModel.checkForUpdates(openDialog = true) },
                         interactionSource = updatesInteraction,
                         modifier = Modifier
+                            .size(48.dp)
                             .pressBounce(updatesInteraction, pressedScale = 0.90f)
                             .testTag("home_check_updates_button")
                     ) {
@@ -381,7 +385,7 @@ fun HomeScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.SystemUpdate,
-                                contentDescription = com.example.util.AppStrings.checkForUpdates(lang),
+                                contentDescription = AppStrings.checkForUpdates(lang),
                                 tint = if (hasAvailableUpdate) AccentAmber else AccentCyan,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -391,9 +395,10 @@ fun HomeScreen(
                     // Settings Button
                     val settingsInteraction = remember { MutableInteractionSource() }
                     IconButton(
-                        onClick = { viewModel.navigateTo(AppScreen.SETTINGS) },
+                        onClick = { viewModel.openSettings(SettingsCategory.ALL) },
                         interactionSource = settingsInteraction,
                         modifier = Modifier
+                            .size(48.dp)
                             .pressBounce(settingsInteraction, pressedScale = 0.90f)
                             .testTag("home_settings_button")
                     ) {
@@ -407,7 +412,7 @@ fun HomeScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Settings,
-                                contentDescription = com.example.util.AppStrings.tabSettings(lang),
+                                contentDescription = AppStrings.tabSettings(lang),
                                 tint = TextSecondary,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -415,12 +420,9 @@ fun HomeScreen(
                     }
                 }
             }
+        }
 
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // ----------------------------------------------------
-            // 2. CONTINUE EDITING / STUDIO WORKSPACE CARD
-            // ----------------------------------------------------
+        val workspaceAndActionsBlock: @Composable () -> Unit = {
             AnimatedVisibility(
                 visible = uiState.workingBitmap != null,
                 enter = fadeIn(tween(220)) + expandVertically(tween(240)),
@@ -442,16 +444,13 @@ fun HomeScreen(
                             onSaveProject = { showSaveProjectDialog = true },
                             onResetEdits = { viewModel.resetAllEdits() }
                         )
-                        Spacer(modifier = Modifier.height(20.dp))
+                        Spacer(modifier = Modifier.height(18.dp))
                     }
                 }
             }
 
-            // ----------------------------------------------------
-            // 3. MAIN ACTIONS GRID
-            // ----------------------------------------------------
             Text(
-                text = com.example.util.AppStrings.createAndEdit(lang),
+                text = AppStrings.createAndEdit(lang),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 color = TextSecondary,
@@ -460,26 +459,23 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(10.dp))
 
+            CameraStudioHeroCard(
+                settings = uiState.settings,
+                lang = lang,
+                onOpenCamera = { viewModel.openCamera() },
+                onOpenCameraSettings = { viewModel.openSettings(SettingsCategory.CAMERA) }
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Action: Camera Studio
-                StudioActionCard(
-                    title = com.example.util.AppStrings.cameraCapture(lang),
-                    subtitle = com.example.util.AppStrings.cameraSubtitle(lang),
-                    icon = Icons.Default.PhotoCamera,
-                    accentColor = AccentCyan,
-                    onClick = { viewModel.openCamera() },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("home_camera_card")
-                )
-
                 // Action: Gallery Import
                 StudioActionCard(
-                    title = com.example.util.AppStrings.importPhoto(lang),
-                    subtitle = com.example.util.AppStrings.importSubtitle(lang),
+                    title = AppStrings.importPhoto(lang),
+                    subtitle = AppStrings.importSubtitle(lang),
                     icon = Icons.Default.AddPhotoAlternate,
                     accentColor = AccentAmber,
                     onClick = {
@@ -491,73 +487,11 @@ fun HomeScreen(
                         .weight(1f)
                         .testTag("home_gallery_card")
                 )
-            }
 
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                // Action: Face Retouch
+                // Action: Smart Enhance Studio
                 StudioActionCard(
-                    title = com.example.util.AppStrings.faceRetouch(lang),
-                    subtitle = com.example.util.AppStrings.faceRetouchSubtitle(lang),
-                    icon = Icons.Default.Face,
-                    accentColor = AccentPink,
-                    onClick = {
-                        viewModel.loadSamplePhoto(
-                            isPortrait = true,
-                            autoNavigate = true,
-                            initialTab = EditorTab.RETOUCH
-                        )
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("home_retouch_card")
-                )
-
-                // Action: Color & Curves Lab
-                StudioActionCard(
-                    title = com.example.util.AppStrings.curvesAndFilters(lang),
-                    subtitle = com.example.util.AppStrings.curvesSubtitle(lang),
-                    icon = Icons.AutoMirrored.Filled.ShowChart,
-                    accentColor = AccentPurple,
-                    onClick = {
-                        viewModel.loadSamplePhoto(
-                            isPortrait = false,
-                            autoNavigate = true,
-                            initialTab = EditorTab.CURVES
-                        )
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("home_curves_card")
-                )
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                // Action: Batch Filter & Watermark Export (v3.0)
-                StudioActionCard(
-                    title = com.example.util.AppStrings.batchExportCardTitle(lang),
-                    subtitle = com.example.util.AppStrings.batchExportCardSubtitle(lang),
-                    icon = Icons.Default.Collections,
-                    accentColor = AccentPurple,
-                    onClick = { viewModel.openBatchExportModal() },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("home_batch_export_card")
-                )
-
-                // Action: Smart Enhance Studio (v3.0)
-                StudioActionCard(
-                    title = com.example.util.AppStrings.smartEnhanceTitle(lang),
-                    subtitle = com.example.util.AppStrings.smartEnhanceSubtitle(lang),
+                    title = AppStrings.smartEnhanceTitle(lang),
+                    subtitle = AppStrings.smartEnhanceSubtitle(lang),
                     icon = Icons.Default.AutoAwesome,
                     accentColor = AccentCyan,
                     onClick = {
@@ -578,11 +512,64 @@ fun HomeScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
-            // ----------------------------------------------------
-            // 3B. SAVED PROJECTS & AUTO-DRAFTS LIBRARY (Room)
-            // ----------------------------------------------------
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // Action: Face Retouch
+                StudioActionCard(
+                    title = AppStrings.faceRetouch(lang),
+                    subtitle = AppStrings.faceRetouchSubtitle(lang),
+                    icon = Icons.Default.Face,
+                    accentColor = AccentPink,
+                    onClick = {
+                        viewModel.loadSamplePhoto(
+                            isPortrait = true,
+                            autoNavigate = true,
+                            initialTab = EditorTab.RETOUCH
+                        )
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("home_retouch_card")
+                )
+
+                // Action: Color & Curves Lab
+                StudioActionCard(
+                    title = AppStrings.curvesAndFilters(lang),
+                    subtitle = AppStrings.curvesSubtitle(lang),
+                    icon = Icons.AutoMirrored.Filled.ShowChart,
+                    accentColor = AccentPurple,
+                    onClick = {
+                        viewModel.loadSamplePhoto(
+                            isPortrait = false,
+                            autoNavigate = true,
+                            initialTab = EditorTab.CURVES
+                        )
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("home_curves_card")
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            StudioActionCard(
+                title = AppStrings.batchExportCardTitle(lang),
+                subtitle = AppStrings.batchExportCardSubtitle(lang),
+                icon = Icons.Default.Collections,
+                accentColor = AccentPurple,
+                onClick = { viewModel.openBatchExportModal() },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("home_batch_export_card")
+            )
+        }
+
+        val libraryAndSamplesBlock: @Composable () -> Unit = {
             ProjectsLibrarySection(
                 projects = uiState.savedProjects,
                 lang = lang,
@@ -592,13 +579,10 @@ fun HomeScreen(
                 onDeleteProject = { viewModel.deleteSavedProject(it) }
             )
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(22.dp))
 
-            // ----------------------------------------------------
-            // 4. QUICK-START SAMPLES SECTION
-            // ----------------------------------------------------
             Text(
-                text = com.example.util.AppStrings.trySamplePhotos(lang),
+                text = AppStrings.trySamplePhotos(lang),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 color = TextSecondary,
@@ -612,8 +596,8 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 SamplePhotoHomeCard(
-                    title = com.example.util.AppStrings.naturalPortrait(lang),
-                    badge = com.example.util.AppStrings.portraitBadge(lang),
+                    title = AppStrings.naturalPortrait(lang),
+                    badge = AppStrings.portraitBadge(lang),
                     imageRes = R.drawable.sample_portrait,
                     icon = Icons.Default.Face,
                     onClick = {
@@ -629,8 +613,8 @@ fun HomeScreen(
                 )
 
                 SamplePhotoHomeCard(
-                    title = com.example.util.AppStrings.mountainSunset(lang),
-                    badge = com.example.util.AppStrings.sunsetBadge(lang),
+                    title = AppStrings.mountainSunset(lang),
+                    badge = AppStrings.sunsetBadge(lang),
                     imageRes = R.drawable.sample_landscape,
                     icon = Icons.Default.Landscape,
                     onClick = {
@@ -646,13 +630,10 @@ fun HomeScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(22.dp))
 
-            // ----------------------------------------------------
-            // 5. PRO FEATURES HIGHLIGHT CAROUSEL
-            // ----------------------------------------------------
             Text(
-                text = com.example.util.AppStrings.studioCapabilities(lang),
+                text = AppStrings.studioCapabilities(lang),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 color = TextSecondary,
@@ -668,179 +649,339 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 FeatureBanner(
-                    title = com.example.util.AppStrings.smartEnhanceBannerTitle(lang),
-                    description = com.example.util.AppStrings.smartEnhanceBannerDesc(lang),
+                    title = AppStrings.smartEnhanceBannerTitle(lang),
+                    description = AppStrings.smartEnhanceBannerDesc(lang),
                     icon = Icons.Default.AutoAwesome,
                     accent = AccentCyan
                 )
 
                 FeatureBanner(
-                    title = com.example.util.AppStrings.projectsBannerTitle(lang),
-                    description = com.example.util.AppStrings.projectsBannerDesc(lang),
+                    title = AppStrings.projectsBannerTitle(lang),
+                    description = AppStrings.projectsBannerDesc(lang),
                     icon = Icons.Default.BookmarkAdd,
                     accent = AccentAmber
                 )
 
                 FeatureBanner(
-                    title = com.example.util.AppStrings.batchWatermarkBannerTitle(lang),
-                    description = com.example.util.AppStrings.batchWatermarkBannerDesc(lang),
+                    title = AppStrings.batchWatermarkBannerTitle(lang),
+                    description = AppStrings.batchWatermarkBannerDesc(lang),
                     icon = Icons.Default.Collections,
                     accent = AccentPurple
                 )
 
                 FeatureBanner(
-                    title = com.example.util.AppStrings.darkroomBannerTitle(lang),
-                    description = com.example.util.AppStrings.darkroomBannerDesc(lang),
+                    title = AppStrings.darkroomBannerTitle(lang),
+                    description = AppStrings.darkroomBannerDesc(lang),
                     icon = Icons.Default.Tune,
                     accent = AccentPink
                 )
 
                 FeatureBanner(
-                    title = com.example.util.AppStrings.stampsSectionLabel(lang),
-                    description = com.example.util.AppStrings.stampsSubtitle(lang),
+                    title = AppStrings.stampsSectionLabel(lang),
+                    description = AppStrings.stampsSubtitle(lang),
                     icon = Icons.Default.Verified,
                     accent = AccentPurple
                 )
 
                 FeatureBanner(
-                    title = com.example.util.AppStrings.skinSmoothBannerTitle(lang),
-                    description = com.example.util.AppStrings.skinSmoothBannerDesc(lang),
+                    title = AppStrings.skinSmoothBannerTitle(lang),
+                    description = AppStrings.skinSmoothBannerDesc(lang),
                     icon = Icons.Default.Face,
                     accent = AccentPink
                 )
 
                 FeatureBanner(
-                    title = com.example.util.AppStrings.updateBannerTitle(lang),
-                    description = com.example.util.AppStrings.updateBannerDesc(lang),
+                    title = AppStrings.updateBannerTitle(lang),
+                    description = AppStrings.updateBannerDesc(lang),
                     icon = Icons.Default.SystemUpdate,
                     accent = AccentCyan
                 )
 
                 FeatureBanner(
-                    title = com.example.util.AppStrings.cropBannerTitle(lang),
-                    description = com.example.util.AppStrings.cropBannerDesc(lang),
+                    title = AppStrings.cropBannerTitle(lang),
+                    description = AppStrings.cropBannerDesc(lang),
                     icon = Icons.Default.Crop,
                     accent = AccentCyan
                 )
 
                 FeatureBanner(
-                    title = com.example.util.AppStrings.cameraFilterBannerTitle(lang),
-                    description = com.example.util.AppStrings.cameraFilterBannerDesc(lang),
+                    title = AppStrings.cameraFilterBannerTitle(lang),
+                    description = AppStrings.cameraFilterBannerDesc(lang),
                     icon = Icons.Default.PhotoCamera,
                     accent = AccentCyan
                 )
 
                 FeatureBanner(
-                    title = com.example.util.AppStrings.autoEnhanceBannerTitle(lang),
-                    description = com.example.util.AppStrings.autoEnhanceBannerDesc(lang),
+                    title = AppStrings.autoEnhanceBannerTitle(lang),
+                    description = AppStrings.autoEnhanceBannerDesc(lang),
                     icon = Icons.Default.AutoAwesome,
                     accent = AccentCyan
                 )
 
                 FeatureBanner(
-                    title = com.example.util.AppStrings.studioFramesBannerTitle(lang),
-                    description = com.example.util.AppStrings.studioFramesBannerDesc(lang),
+                    title = AppStrings.studioFramesBannerTitle(lang),
+                    description = AppStrings.studioFramesBannerDesc(lang),
                     icon = Icons.Default.Filter,
                     accent = AccentAmber
                 )
 
                 FeatureBanner(
-                    title = com.example.util.AppStrings.retouchStudioTitle(lang),
-                    description = com.example.util.AppStrings.retouchStudioDesc(lang),
+                    title = AppStrings.retouchStudioTitle(lang),
+                    description = AppStrings.retouchStudioDesc(lang),
                     icon = Icons.Default.AutoFixHigh,
                     accent = AccentCyan
                 )
 
                 FeatureBanner(
-                    title = com.example.util.AppStrings.curvesTitle(lang),
-                    description = com.example.util.AppStrings.curvesDesc(lang),
+                    title = AppStrings.curvesTitle(lang),
+                    description = AppStrings.curvesDesc(lang),
                     icon = Icons.AutoMirrored.Filled.ShowChart,
                     accent = Color(0xFF69F0AE)
                 )
 
                 FeatureBanner(
-                    title = com.example.util.AppStrings.filtersTitle(lang),
-                    description = com.example.util.AppStrings.filtersDesc(lang),
+                    title = AppStrings.filtersTitle(lang),
+                    description = AppStrings.filtersDesc(lang),
                     icon = Icons.Default.Filter,
                     accent = AccentAmber
                 )
             }
-
-            Spacer(
-                modifier = Modifier
-                    .navigationBarsPadding()
-                    .height(96.dp)
-            )
         }
 
-        // Bottom Navigation Bar with subtle top studio hairline divider
-        Column(
-            modifier = Modifier.align(Alignment.BottomCenter)
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(StudioBorder)
-            )
-            NavigationBar(
-                containerColor = StudioSurface,
-                contentColor = TextPrimary,
-                tonalElevation = 0.dp,
-                windowInsets = androidx.compose.material3.NavigationBarDefaults.windowInsets.union(
-                    WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)
-                ),
-                modifier = Modifier.testTag("home_bottom_navigation")
-            ) {
-            NavigationBarItem(
-                selected = true,
-                onClick = { /* Already on Studio Home */ },
-                icon = { Icon(Icons.Default.Home, contentDescription = com.example.util.AppStrings.tabStudio(lang)) },
-                label = { Text(com.example.util.AppStrings.tabStudio(lang), fontSize = 11.sp, fontWeight = FontWeight.Bold) },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = Color.Black,
-                    selectedTextColor = AccentCyan,
-                    indicatorColor = AccentCyan,
-                    unselectedIconColor = TextSecondary,
-                    unselectedTextColor = TextSecondary
-                )
-            )
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val isWideOrLandscape = maxWidth >= 700.dp || (maxWidth > maxHeight && maxWidth >= 560.dp)
 
-            NavigationBarItem(
-                selected = false,
-                onClick = {
-                    if (uiState.workingBitmap != null) {
-                        viewModel.navigateTo(AppScreen.EDITOR)
-                    } else {
-                        viewModel.loadSamplePhoto(isPortrait = true, autoNavigate = true)
+            if (isWideOrLandscape) {
+                Row(modifier = Modifier.fillMaxSize()) {
+                    NavigationRail(
+                        containerColor = StudioSurface,
+                        contentColor = TextPrimary,
+                        windowInsets = WindowInsets.safeDrawing.only(
+                            WindowInsetsSides.Start + WindowInsetsSides.Vertical
+                        ),
+                        header = {
+                            IconButton(
+                                onClick = { viewModel.openCamera() },
+                                modifier = Modifier
+                                    .padding(top = 6.dp)
+                                    .size(48.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(AccentCyan)
+                                    .testTag("home_rail_camera_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.PhotoCamera,
+                                    contentDescription = AppStrings.openCameraAction(lang),
+                                    tint = Color.Black
+                                )
+                            }
+                        },
+                        modifier = Modifier.testTag("home_navigation_rail")
+                    ) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        NavigationRailItem(
+                            selected = true,
+                            onClick = {},
+                            icon = { Icon(Icons.Default.Home, contentDescription = AppStrings.tabStudio(lang)) },
+                            label = {
+                                Text(
+                                    AppStrings.tabStudio(lang),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
+                                )
+                            },
+                            colors = NavigationRailItemDefaults.colors(
+                                selectedIconColor = Color.Black,
+                                selectedTextColor = AccentCyan,
+                                indicatorColor = AccentCyan,
+                                unselectedIconColor = TextSecondary,
+                                unselectedTextColor = TextSecondary
+                            )
+                        )
+                        NavigationRailItem(
+                            selected = false,
+                            onClick = navigateToEditor,
+                            icon = { Icon(Icons.Default.Tune, contentDescription = AppStrings.tabEditor(lang)) },
+                            label = { Text(AppStrings.tabEditor(lang), fontSize = 10.sp, maxLines = 1) },
+                            colors = NavigationRailItemDefaults.colors(
+                                selectedIconColor = Color.Black,
+                                selectedTextColor = AccentCyan,
+                                indicatorColor = AccentCyan,
+                                unselectedIconColor = TextSecondary,
+                                unselectedTextColor = TextSecondary
+                            )
+                        )
+                        NavigationRailItem(
+                            selected = false,
+                            onClick = { viewModel.openSettings(SettingsCategory.ALL) },
+                            icon = { Icon(Icons.Default.Settings, contentDescription = AppStrings.tabSettings(lang)) },
+                            label = { Text(AppStrings.tabSettings(lang), fontSize = 10.sp, maxLines = 1) },
+                            colors = NavigationRailItemDefaults.colors(
+                                selectedIconColor = Color.Black,
+                                selectedTextColor = AccentCyan,
+                                indicatorColor = AccentCyan,
+                                unselectedIconColor = TextSecondary,
+                                unselectedTextColor = TextSecondary
+                            )
+                        )
                     }
-                },
-                icon = { Icon(Icons.Default.Tune, contentDescription = com.example.util.AppStrings.tabEditor(lang)) },
-                label = { Text(com.example.util.AppStrings.tabEditor(lang), fontSize = 11.sp) },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = Color.Black,
-                    selectedTextColor = AccentCyan,
-                    indicatorColor = AccentCyan,
-                    unselectedIconColor = TextSecondary,
-                    unselectedTextColor = TextSecondary
-                )
-            )
 
-            NavigationBarItem(
-                selected = false,
-                onClick = { viewModel.navigateTo(AppScreen.SETTINGS) },
-                icon = { Icon(Icons.Default.Settings, contentDescription = com.example.util.AppStrings.tabSettings(lang)) },
-                label = { Text(com.example.util.AppStrings.tabSettings(lang), fontSize = 11.sp) },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = Color.Black,
-                    selectedTextColor = AccentCyan,
-                    indicatorColor = AccentCyan,
-                    unselectedIconColor = TextSecondary,
-                    unselectedTextColor = TextSecondary
-                )
-            )
-        }
-        }
+                    Box(
+                        modifier = Modifier
+                            .width(1.dp)
+                            .fillMaxHeight()
+                            .background(StudioBorder)
+                    )
+
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .windowInsetsPadding(
+                                WindowInsets.statusBars
+                                    .union(WindowInsets.displayCutout)
+                                    .only(WindowInsetsSides.Top + WindowInsetsSides.End)
+                            )
+                            .navigationBarsPadding()
+                            .padding(horizontal = 20.dp, vertical = 8.dp)
+                            .testTag("home_screen_content"),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Box(modifier = Modifier.widthIn(max = 1120.dp).fillMaxWidth()) {
+                            studioHeaderBlock()
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Row(
+                            modifier = Modifier
+                                .widthIn(max = 1120.dp)
+                                .fillMaxSize(),
+                            horizontalArrangement = Arrangement.spacedBy(18.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .weight(1.04f)
+                                    .fillMaxHeight()
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(bottom = 16.dp)
+                            ) {
+                                workspaceAndActionsBlock()
+                            }
+
+                            Column(
+                                modifier = Modifier
+                                    .weight(0.96f)
+                                    .fillMaxHeight()
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(bottom = 16.dp)
+                            ) {
+                                libraryAndSamplesBlock()
+                            }
+                        }
+                    }
+                }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .windowInsetsPadding(
+                            WindowInsets.statusBars
+                                .union(WindowInsets.displayCutout)
+                                .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+                        )
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .widthIn(max = 640.dp)
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 20.dp, vertical = 12.dp)
+                            .testTag("home_screen_content")
+                    ) {
+                        studioHeaderBlock()
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        workspaceAndActionsBlock()
+
+                        Spacer(modifier = Modifier.height(24.dp))
+
+                        libraryAndSamplesBlock()
+
+                        Spacer(
+                            modifier = Modifier
+                                .navigationBarsPadding()
+                                .height(96.dp)
+                        )
+                    }
+
+                    // Bottom Navigation Bar with subtle top studio hairline divider
+                    Column(
+                        modifier = Modifier.align(Alignment.BottomCenter)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(StudioBorder)
+                        )
+                        NavigationBar(
+                            containerColor = StudioSurface,
+                            contentColor = TextPrimary,
+                            tonalElevation = 0.dp,
+                            windowInsets = androidx.compose.material3.NavigationBarDefaults.windowInsets.union(
+                                WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)
+                            ),
+                            modifier = Modifier.testTag("home_bottom_navigation")
+                        ) {
+                            NavigationBarItem(
+                                selected = true,
+                                onClick = { /* Already on Studio Home */ },
+                                icon = { Icon(Icons.Default.Home, contentDescription = AppStrings.tabStudio(lang)) },
+                                label = { Text(AppStrings.tabStudio(lang), fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = Color.Black,
+                                    selectedTextColor = AccentCyan,
+                                    indicatorColor = AccentCyan,
+                                    unselectedIconColor = TextSecondary,
+                                    unselectedTextColor = TextSecondary
+                                )
+                            )
+
+                            NavigationBarItem(
+                                selected = false,
+                                onClick = navigateToEditor,
+                                icon = { Icon(Icons.Default.Tune, contentDescription = AppStrings.tabEditor(lang)) },
+                                label = { Text(AppStrings.tabEditor(lang), fontSize = 11.sp) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = Color.Black,
+                                    selectedTextColor = AccentCyan,
+                                    indicatorColor = AccentCyan,
+                                    unselectedIconColor = TextSecondary,
+                                    unselectedTextColor = TextSecondary
+                                )
+                            )
+
+                            NavigationBarItem(
+                                selected = false,
+                                onClick = { viewModel.openSettings(SettingsCategory.ALL) },
+                                icon = { Icon(Icons.Default.Settings, contentDescription = AppStrings.tabSettings(lang)) },
+                                label = { Text(AppStrings.tabSettings(lang), fontSize = 11.sp) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = Color.Black,
+                                    selectedTextColor = AccentCyan,
+                                    indicatorColor = AccentCyan,
+                                    unselectedIconColor = TextSecondary,
+                                    unselectedTextColor = TextSecondary
+                                )
+                            )
+                        }
+                    }
+                }
+            }
         }
 
         // What's New Modal
@@ -1316,6 +1457,7 @@ private fun ActiveSessionCard(
                     // Save Editable Project to Library
                     Box(
                         modifier = Modifier
+                            .minimumInteractiveComponentSize()
                             .size(40.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .background(StudioBackground.copy(alpha = 0.72f))
@@ -1326,26 +1468,7 @@ private fun ActiveSessionCard(
                     ) {
                         Icon(
                             imageVector = Icons.Default.BookmarkAdd,
-                            contentDescription = com.example.util.AppStrings.saveProjectBtn(lang),
-                            tint = AccentAmber,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-
-                    // Save Editable Project to Library
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(StudioBackground.copy(alpha = 0.72f))
-                            .border(1.dp, StudioBorder, RoundedCornerShape(12.dp))
-                            .bounceClickable(pressedScale = 0.90f, onClick = onSaveProject)
-                            .testTag("home_active_session_save_project"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.BookmarkAdd,
-                            contentDescription = com.example.util.AppStrings.saveProjectBtn(lang),
+                            contentDescription = AppStrings.saveProjectBtn(lang),
                             tint = AccentAmber,
                             modifier = Modifier.size(18.dp)
                         )
@@ -1354,6 +1477,7 @@ private fun ActiveSessionCard(
                     // Quick Export / Save
                     Box(
                         modifier = Modifier
+                            .minimumInteractiveComponentSize()
                             .size(40.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .background(StudioBackground.copy(alpha = 0.72f))
@@ -1364,7 +1488,7 @@ private fun ActiveSessionCard(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Download,
-                            contentDescription = com.example.util.AppStrings.save(lang),
+                            contentDescription = AppStrings.save(lang),
                             tint = AccentCyan,
                             modifier = Modifier.size(18.dp)
                         )
@@ -1374,6 +1498,7 @@ private fun ActiveSessionCard(
                     AnimatedVisibility(visible = activeEditsCount > 0) {
                         Box(
                             modifier = Modifier
+                                .minimumInteractiveComponentSize()
                                 .size(40.dp)
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(StudioBackground.copy(alpha = 0.72f))
@@ -1384,7 +1509,7 @@ private fun ActiveSessionCard(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Refresh,
-                                contentDescription = com.example.util.AppStrings.resetEditsShort(lang),
+                                contentDescription = AppStrings.resetEditsShort(lang),
                                 tint = TextSecondary,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -1393,6 +1518,202 @@ private fun ActiveSessionCard(
                 }
             }
         }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CameraStudioHeroCard(
+    settings: UserSettings,
+    lang: com.example.model.AppLanguage,
+    onOpenCamera: () -> Unit,
+    onOpenCameraSettings: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val modeAccent = if (settings.cameraCaptureMode == CameraCaptureMode.HDR_STUDIO) AccentAmber else AccentCyan
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(
+                        AccentCyan.copy(alpha = 0.16f),
+                        StudioCard,
+                        AccentPurple.copy(alpha = 0.14f)
+                    )
+                )
+            )
+            .border(1.dp, AccentCyan.copy(alpha = 0.36f), RoundedCornerShape(20.dp))
+            .bounceClickable(pressedScale = 0.98f, onClick = onOpenCamera)
+            .padding(16.dp)
+            .testTag("home_camera_card")
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(46.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(
+                            Brush.linearGradient(
+                                listOf(AccentCyan.copy(alpha = 0.28f), AccentPurple.copy(alpha = 0.24f))
+                            )
+                        )
+                        .border(1.dp, AccentCyan.copy(alpha = 0.45f), RoundedCornerShape(14.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.PhotoCamera,
+                        contentDescription = AppStrings.cameraCapture(lang),
+                        tint = AccentCyan,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(12.dp))
+
+                Column {
+                    Text(
+                        text = AppStrings.cameraStudioHeroTitle(lang),
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = AppStrings.cameraStudioHeroSubtitle(lang),
+                        fontSize = 11.sp,
+                        color = TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            IconButton(
+                onClick = onOpenCameraSettings,
+                modifier = Modifier
+                    .size(48.dp)
+                    .testTag("home_camera_settings_shortcut")
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(StudioBackground.copy(alpha = 0.78f))
+                        .border(1.dp, StudioBorder, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Tune,
+                        contentDescription = AppStrings.cameraSettingsAction(lang),
+                        tint = AccentCyan,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            FlowRow(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                CameraHeroTelemetryPill(
+                    text = "${settings.cameraCaptureMode.shortBadge} · ${settings.cameraResolutionTier.badge}",
+                    accentColor = modeAccent,
+                    testTag = "home_camera_telemetry_badge"
+                )
+                CameraHeroTelemetryPill(
+                    text = AppStrings.cameraEnhanceLabel(settings.cameraEnhanceLevel, lang),
+                    accentColor = AccentPurple
+                )
+                if (settings.cameraStamp.hasVisibleEffect) {
+                    CameraHeroTelemetryPill(
+                        text = AppStrings.cameraShotOnBadge(lang),
+                        accentColor = AccentCyan
+                    )
+                }
+                if (settings.cameraQuickReview) {
+                    CameraHeroTelemetryPill(
+                        text = AppStrings.cameraQuickReviewLabel(lang),
+                        accentColor = AccentAmber
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(10.dp))
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .heightIn(min = 40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(AccentCyan)
+                    .padding(horizontal = 13.dp, vertical = 9.dp)
+            ) {
+                Text(
+                    text = AppStrings.openCameraAction(lang),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.Black,
+                    maxLines = 1,
+                    softWrap = false
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = null,
+                    tint = Color.Black,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CameraHeroTelemetryPill(
+    text: String,
+    accentColor: Color,
+    testTag: String? = null
+) {
+    Box(
+        modifier = Modifier
+            .semantics(mergeDescendants = true) {}
+            .clip(RoundedCornerShape(8.dp))
+            .background(StudioBackground.copy(alpha = 0.72f))
+            .border(1.dp, accentColor.copy(alpha = 0.34f), RoundedCornerShape(8.dp))
+            .padding(horizontal = 8.dp, vertical = 4.dp)
+    ) {
+        Text(
+            text = text,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            color = accentColor,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.let { if (testTag != null) it.testTag(testTag) else it }
+        )
     }
 }
 
