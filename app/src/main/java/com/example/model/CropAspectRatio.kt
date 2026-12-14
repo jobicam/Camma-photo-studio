@@ -14,7 +14,7 @@ enum class CropAspectRatio(val label: String, val ratio: Float?) {
 enum class FrameStyle(val label: String) {
     NONE("None"),
     CLASSIC_WHITE("White"),
-    POLAROID("Polaroid"),
+    POLAROID("Instant"),
     CINEMA("Cinema"),
     OBSIDIAN("Obsidian")
 }

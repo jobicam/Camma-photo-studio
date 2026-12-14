@@ -289,9 +289,9 @@ fun WhatsNewModal(
                     iconTint = AccentAmber,
                     title = if (isKhmer) "តម្រងហ្វីល & 3D LUTs ថ្មី" else "New Analog Film Stocks & Calibrated 3D LUTs",
                     description = if (isKhmer)
-                        "បន្ថែម CineStill 800T, Velvia 50, HP5 400, Kodak Gold និង 3D LUT ថ្មីចំនួន ៣ (CinePrint 2383, Nordic Mist, Sunlit Gold) សម្រាប់ទាំងកាមេរ៉ា និងកម្មវិធីកែរូប។"
+                        "បន្ថែម Tungsten 800T, Vivid Chrome 50, Archival 400, Golden 200 និង 3D LUT ថ្មីចំនួន ៣ (CinePrint 2383, Nordic Mist, Sunlit Gold) សម្រាប់ទាំងកាមេរ៉ា និងកម្មវិធីកែរូប។"
                     else
-                        "Added CineStill 800T, Velvia 50, HP5 400, and Kodak Gold presets plus 3 calibrated 3D LUTs (CinePrint 2383, Nordic Mist, Sunlit Gold) synced across Camera, Editor, and Batch Export."
+                        "Added Tungsten 800T, Vivid Chrome 50, Archival 400, and Golden 200 presets plus 3 calibrated 3D LUTs (CinePrint 2383, Nordic Mist, Sunlit Gold) synced across Camera, Editor, and Batch Export."
                 )
 
                 WhatsNewItem(
@@ -519,7 +519,7 @@ fun WhatsNewModal(
                         icon = Icons.Default.AutoAwesome,
                         iconTint = AccentCyan,
                         title = "v2.1.0: 1-Tap Auto Enhance, Studio Frames & Soft Glow",
-                        description = "Histogram-based Smart Auto Enhance, White/Polaroid/Cinema/Obsidian frames, Soft Dream Glow, and 4 new film presets."
+                        description = "Histogram-based Smart Auto Enhance, White/Instant/Cinema/Obsidian frames, Soft Dream Glow, and 4 new film presets."
                     )
 
                     WhatsNewItem(

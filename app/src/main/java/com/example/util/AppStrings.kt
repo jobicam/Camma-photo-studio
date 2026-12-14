@@ -94,8 +94,8 @@ object AppStrings {
     fun cameraFilterBannerDesc(lang: AppLanguage) = if (isKhmer(lang)) "ចុចផ្ដោតលើអេក្រង់ ពង្រីក លៃតម្រូវ EV កម្មវិធីកំណត់ម៉ោង សមាមាត្រ ក្រឡា និងតម្រងផ្ទាល់ ២០+។" else "Tap-to-focus, pinch zoom, EV slider, 3s/10s timer, aspect ratios, grid guides & 20+ live filters."
     fun autoEnhanceBannerTitle(lang: AppLanguage) = if (isKhmer(lang)) "កែពន្លឺស្វ័យប្រវត្តិ (Auto Enhance)" else "1-Tap Smart Auto Enhance"
     fun autoEnhanceBannerDesc(lang: AppLanguage) = if (isKhmer(lang)) "វិភាគក្រាហ្វពន្លឺដើម្បីលៃតម្រូវ Exposure Contrast Shadows និងពណ៌ភ្លាមៗ។" else "Analyzes histogram percentiles to balance exposure, shadows, and vibrance in one tap."
-    fun studioFramesBannerTitle(lang: AppLanguage) = if (isKhmer(lang)) "ស៊ុមរូបថតស្ទូឌីយោ & Polaroid" else "Studio & Cinema Frames"
-    fun studioFramesBannerDesc(lang: AppLanguage) = if (isKhmer(lang)) "បន្ថែមស៊ុមស វិចិត្រសាល Polaroid ភាពយន្ត 21:9 និងស៊ុមមាស Obsidian។" else "Museum white, Polaroid, 21:9 Cinema bars, and Obsidian gold frames ready for export."
+    fun studioFramesBannerTitle(lang: AppLanguage) = if (isKhmer(lang)) "ស៊ុមរូបថតស្ទូឌីយោ & Instant" else "Studio & Cinema Frames"
+    fun studioFramesBannerDesc(lang: AppLanguage) = if (isKhmer(lang)) "បន្ថែមស៊ុមស វិចិត្រសាល Instant ភាពយន្ត 21:9 និងស៊ុមមាស Obsidian។" else "Museum white, Instant, 21:9 Cinema bars, and Obsidian gold frames ready for export."
     fun retouchStudioTitle(lang: AppLanguage) = if (isKhmer(lang)) "ស្ទូឌីយោ Retouch & Restore Brush" else "Retouch Studio & Restore Brush"
     fun retouchStudioDesc(lang: AppLanguage) = if (isKhmer(lang)) "ធ្វើឱ្យស្បែករលោង ធ្មេញស ភ្នែកភ្លឺ កែទម្រង់មុខ និងជក់ស្ដារផ្ទៃរូបភាពដើម។" else "Skin smoothing, teeth whiten, eye pop, directional sculpt warp, and original restore brush."
     fun curvesTitle(lang: AppLanguage) = if (isKhmer(lang)) "ខ្សែកោង & ពណ៌ HSL" else "Tone Curves & HSL"
@@ -621,7 +621,7 @@ object AppStrings {
     fun frameLabel(frame: com.example.model.FrameStyle, lang: AppLanguage): String = when (frame) {
         com.example.model.FrameStyle.NONE -> if (isKhmer(lang)) "គ្មាន" else "None"
         com.example.model.FrameStyle.CLASSIC_WHITE -> if (isKhmer(lang)) "ស៊ុមស" else "White"
-        com.example.model.FrameStyle.POLAROID -> if (isKhmer(lang)) "Polaroid" else "Polaroid"
+        com.example.model.FrameStyle.POLAROID -> if (isKhmer(lang)) "ស៊ុម Instant" else "Instant"
         com.example.model.FrameStyle.CINEMA -> if (isKhmer(lang)) "ភាពយន្ត" else "Cinema"
         com.example.model.FrameStyle.OBSIDIAN -> if (isKhmer(lang)) "ខ្មៅមាស" else "Obsidian"
     }
@@ -778,9 +778,9 @@ object AppStrings {
         if (isKhmer(lang)) "ថ្ងៃទី ១០ មករា ២០២៧ (Beta 4)" else "Jan 10, 2027 • Film & Lens Polish"
 
     fun beta4ScheduleSummary(lang: AppLanguage) = if (isKhmer(lang)) {
-        "កំណែ Beta 4 ត្រៀមនាំមកនូវតម្រងហ្វីលថ្មី (CineStill 800T, Velvia 50, HP5 400, Kodak Gold), 3D LUTs, ពន្លឺ Halation & Anamorphic Streak និងការត្រួតពិនិត្យគុណភាព UI។"
+        "កំណែ Beta 4 ត្រៀមនាំមកនូវតម្រងហ្វីលថ្មី (Tungsten 800T, Vivid Chrome 50, Archival 400, Golden 200), 3D LUTs, ពន្លឺ Halation & Anamorphic Streak និងការត្រួតពិនិត្យគុណភាព UI។"
     } else {
-        "Beta 4 preview track — curated analog film stocks (CineStill 800T, Velvia 50, HP5 400, Kodak Gold), 3 new 3D LUTs, Film Halation & Anamorphic Streak optics, and release polish."
+        "Beta 4 preview track — curated analog film stocks (Tungsten 800T, Vivid Chrome 50, Archival 400, Golden 200), 3 new 3D LUTs, Film Halation & Anamorphic Streak optics, and release polish."
     }
 
     fun betaMilestoneTitle(milestone: com.example.model.BetaMilestone, lang: AppLanguage): String = when (milestone.id) {

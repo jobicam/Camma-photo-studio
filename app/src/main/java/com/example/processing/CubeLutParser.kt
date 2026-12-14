@@ -294,7 +294,7 @@ object BuiltInLuts {
     }
 
     val KODACHROME_64: Lut3D by lazy {
-        buildCube("lut_kodachrome_64", "Kodachrome 64") { r, g, b ->
+        buildCube("lut_kodachrome_64", "Classic Chrome 64") { r, g, b ->
             val lum = 0.299f * r + 0.587f * g + 0.114f * b
             val rBoost = lum + (r - lum) * 1.24f
             val gBoost = lum + (g - lum) * 1.12f

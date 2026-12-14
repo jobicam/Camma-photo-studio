@@ -2,7 +2,7 @@
 
 **Camma** is a 100% on-device Android photo editor, pro camera studio, and portrait retouching suite built with Kotlin and Jetpack Compose (Material 3). Every edit, skin analysis, 3D LUT color grade, and optical lens effect runs locally on your phone—no images or facial metrics are ever uploaded to external servers.
 
-**Current Version:** `v3.0.0-beta.4` (Build `27`)  
+**Current Version:** `v3.0.0-beta.4` (Build `28`)  
 **Min SDK:** Android 7.0 (API 24) · **Target / Compile SDK:** Android 16 (API 36)
 
 ---
@@ -14,7 +14,7 @@
 - **Front & Rear Capture Accuracy:** Decoupled physical sensor orientation capture, per-lens state isolation, automatic fallback when a lens is unavailable, and bounded high-MP JPEG decoding with on-device Shot-On Studio Stamps.
 
 ### Creative Film Looks, 3D LUTs & Optical Lens Effects
-- **Analog Film Stocks & 3D LUTs:** Curated presets including CineStill 800T, Velvia 50, HP5 400, and Kodak Gold alongside calibrated 3D `.cube` LUTs (`CinePrint 2383`, `Nordic Mist`, `Sunlit Gold`) synced across Camera, Editor, and Batch Export.
+- **Analog Film Looks & 3D LUTs:** Curated presets including Tungsten 800T, Vivid Chrome 50, Archival 400, and Golden 200 alongside calibrated 3D `.cube` LUTs (`CinePrint 2383`, `Nordic Mist`, `Sunlit Gold`) synced across Camera, Editor, and Batch Export.
 - **Optical Film Halation & Anamorphic Streak:** On-device 35mm red-amber Film Halation, horizontal Anamorphic Lens Streak flares, and 1-tap Lens Mood quick chips inside **Adjust → Effects**.
 
 ### Portrait Retouching & Darkroom Editor
@@ -40,15 +40,15 @@
 ### Prerequisites
 - **JDK 21**
 - **Android SDK 36** (`platforms;android-36.1`, `build-tools;36.0.0`)
-- **Gradle 9.9.1** (or system `gradle` CLI)
+- **Gradle 9.9.1** (via included `./gradlew` wrapper)
 
 ### Commands
 ```bash
 # Run unit & Robolectric tests
-gradle :app:testDebugUnitTest
+./gradlew :app:testDebugUnitTest
 
 # Build debug APK
-gradle :app:assembleDebug
+./gradlew :app:assembleDebug
 ```
 The generated APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 

@@ -114,16 +114,17 @@ jobs:
 
       - name: Run unit tests & build debug APK
         run: |
-          if command -v gradle >/dev/null 2>&1; then
-            GRADLE_CMD="gradle"
-          else
+          if [ -f ./gradlew ]; then
             chmod +x gradlew
             GRADLE_CMD="./gradlew"
+          else
+            GRADLE_CMD="gradle"
           fi
           "$GRADLE_CMD" :app:testDebugUnitTest :app:assembleDebug \
             --no-daemon \
+            --no-configuration-cache \
             --stacktrace \
-            -Dorg.gradle.jvmargs="-Xmx2560m -Dfile.encoding=UTF-8" \
+            -Dorg.gradle.jvmargs="-Xmx3584m -Dfile.encoding=UTF-8" \
             -Dorg.gradle.workers.max=2
 
       - name: Upload debug APK artifact

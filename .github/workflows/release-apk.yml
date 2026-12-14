@@ -120,7 +120,7 @@ jobs:
             elif [ "$DISPATCH_TAG" = "v3.0.0-beta.3" ]; then
               emit_scheduled_beta "3.0.0-beta.3" "26" "$BETA3_NOTES"
             elif [ "$DISPATCH_TAG" = "v3.0.0-beta.4" ]; then
-              emit_scheduled_beta "3.0.0-beta.4" "27" "$BETA4_NOTES"
+              emit_scheduled_beta "3.0.0-beta.4" "28" "$BETA4_NOTES"
             else
               echo "should_release=true" >> "$GITHUB_OUTPUT"
             fi
@@ -302,16 +302,17 @@ jobs:
 
       - name: Run unit tests & build APK
         run: |
-          if command -v gradle >/dev/null 2>&1; then
-            GRADLE_CMD="gradle"
-          else
+          if [ -f ./gradlew ]; then
             chmod +x gradlew
             GRADLE_CMD="./gradlew"
+          else
+            GRADLE_CMD="gradle"
           fi
           "$GRADLE_CMD" :app:testDebugUnitTest :app:assembleDebug \
             --no-daemon \
+            --no-configuration-cache \
             --stacktrace \
-            -Dorg.gradle.jvmargs="-Xmx2560m -Dfile.encoding=UTF-8" \
+            -Dorg.gradle.jvmargs="-Xmx3584m -Dfile.encoding=UTF-8" \
             -Dorg.gradle.workers.max=2
 
       - name: Stage release artifacts

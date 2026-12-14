@@ -346,7 +346,7 @@ object FilterPresets {
         ),
         FilterPreset(
             id = "portra_400",
-            name = "Portra 400",
+            name = "Silk Portrait 400",
             category = FilterCategory.PORTRAIT,
             description = "Balanced natural skin tones with creamy highlights and fine grain",
             exposure = 6f,
@@ -412,7 +412,7 @@ object FilterPresets {
         ),
         FilterPreset(
             id = "cinestill_800t",
-            name = "CineStill 800T",
+            name = "Tungsten 800T",
             category = FilterCategory.CINEMATIC,
             description = "Tungsten-balanced night cinema film with cool teal shadows and warm highlights",
             exposure = 2f,
@@ -432,7 +432,7 @@ object FilterPresets {
         ),
         FilterPreset(
             id = "velvia_50",
-            name = "Velvia 50",
+            name = "Vivid Chrome 50",
             category = FilterCategory.LANDSCAPE,
             description = "Vivid daylight slide chrome with lush greens and dramatic skies",
             contrast = 24f,
@@ -450,7 +450,7 @@ object FilterPresets {
         ),
         FilterPreset(
             id = "ilford_hp5",
-            name = "HP5 400",
+            name = "Archival 400",
             category = FilterCategory.BLACK_WHITE,
             description = "Expressive archival 35mm monochrome with smooth midtones and organic grain",
             contrast = 18f,
@@ -464,7 +464,7 @@ object FilterPresets {
         ),
         FilterPreset(
             id = "gold_200",
-            name = "Kodak Gold",
+            name = "Golden 200",
             category = FilterCategory.VINTAGE,
             description = "Classic sunlit 35mm nostalgia with golden midtones and gentle matte warmth",
             exposure = 4f,

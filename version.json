@@ -1,7 +1,7 @@
 {
-  "versionCode": 27,
+  "versionCode": 28,
   "versionName": "3.0.0-beta.4",
-  "releaseNotes": "Camma Beta 4 (v3.0.0-beta.4): Instant hardware-accelerated camera viewfinder without live filter frame overhead, front/rear lens switching and orientation fixes, calibrated analog film stocks & 3D LUTs, optical Film Halation & Anamorphic Streak, faster 4K quality engine, and unified Camma branding.",
+  "releaseNotes": "Camma Beta 4 (v3.0.0-beta.4): Instant hardware-accelerated camera viewfinder without live filter frame overhead, front/rear lens switching and orientation fixes, calibrated analog film stocks & 3D LUTs, optical Film Halation & Anamorphic Streak, parallel strip 4K quality engine with instant shutter unlock, and unified Camma branding.",
   "downloadUrl": "https://github.com/jobicam/Camma-photo-studio/releases/download/v3.0.0-beta.4/Camma.apk",
   "mandatory": false
 }
