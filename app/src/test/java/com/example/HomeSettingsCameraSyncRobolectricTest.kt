@@ -229,6 +229,6 @@ class HomeSettingsCameraSyncRobolectricTest {
         composeTestRule.onNodeWithTag("open_camera_app_settings_button").assertIsDisplayed()
         composeTestRule.onNodeWithTag("cancel_camera_button").assertIsDisplayed()
         assertEquals("3.0.0-beta.4", BuildConfig.VERSION_NAME)
-        assertEquals(27, BuildConfig.VERSION_CODE)
+        assertEquals(28, BuildConfig.VERSION_CODE)
     }
 }

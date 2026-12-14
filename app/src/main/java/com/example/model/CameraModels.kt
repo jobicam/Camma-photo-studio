@@ -152,8 +152,9 @@ object CameraStudioUtils {
         }
 
     /**
-     * Decodes captured JPEG bytes with power-of-2 [BitmapFactory.Options.inSampleSize] when the
-     * sensor image is at least 2x larger than [maxDimension], avoiding unnecessary 48MP+ heap spikes.
+     * Decodes captured JPEG bytes with power-of-2 [BitmapFactory.Options.inSampleSize] and native
+     * [BitmapFactory.Options.inDensity]/[BitmapFactory.Options.inTargetDensity] scaling into a
+     * mutable ARGB_8888 bitmap, avoiding full-sensor 48MP+ heap spikes and extra copies.
      */
     fun decodeJpegBytesBounded(
         jpegBytes: ByteArray,
@@ -173,9 +174,16 @@ object CameraStudioUtils {
                 sampleSize *= 2
             }
         }
+        val sampledLongest = (rawLongest / sampleSize).coerceAtLeast(1)
         val decodeOpts = BitmapFactory.Options().apply {
             inSampleSize = sampleSize
             inPreferredConfig = Bitmap.Config.ARGB_8888
+            inMutable = true
+            if (maxDimension > 0 && sampledLongest > (maxDimension * 1.25f).roundToInt()) {
+                inScaled = true
+                inDensity = sampledLongest
+                inTargetDensity = maxDimension
+            }
         }
         return BitmapFactory.decodeByteArray(jpegBytes, 0, jpegBytes.size, decodeOpts)
     }
@@ -301,7 +309,8 @@ object CameraStudioUtils {
                     postScale(sx, scale)
                     postTranslate(targetW / 2f, targetH / 2f)
                 }
-                val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+                val needsBilinear = scale < 0.999f || (normalizedRot % 90 != 0)
+                val paint = Paint(if (needsBilinear) Paint.FILTER_BITMAP_FLAG else 0)
                 canvas.drawBitmap(source, matrix, paint)
                 return output
             } catch (_: OutOfMemoryError) {

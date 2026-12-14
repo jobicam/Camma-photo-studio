@@ -122,6 +122,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -307,7 +308,7 @@ private fun buildProImageCaptureUseCase(
         .setFlashMode(captureFlash)
         .setTargetRotation(initialRotation)
         .setResolutionSelector(resolutionSelector)
-        .setJpegQuality(if (captureMode == CameraCaptureMode.FAST_ZSL) 94 else 98)
+        .setJpegQuality(if (captureMode == CameraCaptureMode.FAST_ZSL) 92 else 96)
 
     runCatching {
         val extender = Camera2Interop.Extender(builder)
@@ -580,7 +581,9 @@ fun CameraCaptureView(
     var countdownSeconds by remember { mutableIntStateOf(0) }
     var showFrontScreenFlash by remember { mutableStateOf(false) }
     var showShutterBlink by remember { mutableStateOf(false) }
-    var isEnhancingPhoto by remember { mutableStateOf(false) }
+    var pendingProcessingJobs by remember { mutableIntStateOf(0) }
+    var latestShotSequence by remember { mutableLongStateOf(0L) }
+    var lastCompletedShotSequence by remember { mutableLongStateOf(0L) }
     var isSavingReviewPhoto by remember { mutableStateOf(false) }
     var lensSwitchTurns by remember { mutableIntStateOf(0) }
     var pendingReviewShot by remember { mutableStateOf<PendingCameraShot?>(null) }
@@ -654,7 +657,7 @@ fun CameraCaptureView(
             isViewActive = false
             captureSessionToken += 1
             isCapturing = false
-            isEnhancingPhoto = false
+            pendingProcessingJobs = 0
             showFrontScreenFlash = false
             showShutterBlink = false
             val pending = pendingReviewShot?.bitmap
@@ -724,9 +727,11 @@ fun CameraCaptureView(
     }
 
     val captureExecutor = remember { Executors.newSingleThreadExecutor() }
-    DisposableEffect(captureExecutor) {
+    val processingExecutor = remember { Executors.newFixedThreadPool(2) }
+    DisposableEffect(captureExecutor, processingExecutor) {
         onDispose {
             captureExecutor.shutdownNow()
+            processingExecutor.shutdown()
         }
     }
 
@@ -1095,7 +1100,7 @@ fun CameraCaptureView(
             previewUseCase = null
             imageCapture = null
             isCapturing = false
-            isEnhancingPhoto = false
+            pendingProcessingJobs = 0
             showFrontScreenFlash = false
             runCatching { activeProvider?.unbindAll() }
         }
@@ -1106,6 +1111,7 @@ fun CameraCaptureView(
         if (capture != null && !isCapturing) {
             isCapturing = true
             val requestToken = captureSessionToken
+            val shotSequence = ++latestShotSequence
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             val appliedPreset = selectedPreset
             val appliedIntensity = filterIntensity
@@ -1124,7 +1130,7 @@ fun CameraCaptureView(
                 try {
                     if (needScreenFillFlash) {
                         showFrontScreenFlash = true
-                        delay(120L)
+                        delay(80L)
                         if (!isViewActive || captureSessionToken != requestToken) {
                             showFrontScreenFlash = false
                             isCapturing = false
@@ -1150,160 +1156,177 @@ fun CameraCaptureView(
                             }
 
                             override fun onCaptureSuccess(imageProxy: ImageProxy) {
-                                // End front screen fill-flash immediately once exposure completes
                                 if (needScreenFillFlash) {
                                     mainExec.execute { showFrontScreenFlash = false }
                                 }
-                                var decodedBitmap: Bitmap? = null
-                                var boundedBitmap: Bitmap? = null
-                                var finalBitmap: Bitmap? = null
+                                val rotationDegrees = imageProxy.imageInfo.rotationDegrees
+                                var jpegBytes: ByteArray? = null
+                                var fallbackBitmap: Bitmap? = null
                                 try {
-                                    val rotationDegrees = imageProxy.imageInfo.rotationDegrees
-                                    decodedBitmap = if (imageProxy.format == ImageFormat.JPEG && imageProxy.planes.isNotEmpty()) {
+                                    if (imageProxy.format == ImageFormat.JPEG && imageProxy.planes.isNotEmpty()) {
                                         val buffer = imageProxy.planes[0].buffer
-                                        val bytes = ByteArray(buffer.remaining())
-                                        buffer.get(bytes)
-                                        CameraStudioUtils.decodeJpegBytesWithOomFallback(
-                                            jpegBytes = bytes,
-                                            maxDimension = appliedResolutionTier.maxDimension
-                                        ) ?: runCatching { imageProxy.toBitmap() }.getOrNull()
+                                        jpegBytes = ByteArray(buffer.remaining()).also { buffer.get(it) }
                                     } else {
-                                        runCatching { imageProxy.toBitmap() }.getOrNull()
+                                        fallbackBitmap = runCatching { imageProxy.toBitmap() }.getOrNull()
                                     }
+                                } catch (_: OutOfMemoryError) {
+                                    jpegBytes = null
+                                    fallbackBitmap = null
+                                } finally {
                                     runCatching { imageProxy.close() }
+                                }
 
-                                    val rawBitmap = decodedBitmap
-                                    if (rawBitmap == null || rawBitmap.isRecycled) {
+                                val hasPayload = jpegBytes != null ||
+                                    (fallbackBitmap != null && !fallbackBitmap.isRecycled)
+
+                                // Unlock shutter and viewfinder immediately once sensor exposure is captured
+                                mainExec.execute {
+                                    showFrontScreenFlash = false
+                                    isCapturing = false
+                                    if (!isViewActive) {
+                                        return@execute
+                                    }
+                                    if (!hasPayload) {
+                                        if (captureSessionToken == requestToken) {
+                                            Toast.makeText(
+                                                context,
+                                                AppStrings.cameraCaptureFailed(lang, "Unable to decode frame"),
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                    } else {
+                                        pendingProcessingJobs += 1
+                                    }
+                                }
+
+                                if (!isViewActive || !hasPayload) {
+                                    if (fallbackBitmap != null && !fallbackBitmap.isRecycled) {
+                                        fallbackBitmap.recycle()
+                                    }
+                                    return
+                                }
+
+                                processingExecutor.execute {
+                                    var decodedBitmap: Bitmap? = null
+                                    var boundedBitmap: Bitmap? = null
+                                    var finalBitmap: Bitmap? = null
+                                    try {
+                                        decodedBitmap = if (jpegBytes != null) {
+                                            CameraStudioUtils.decodeJpegBytesWithOomFallback(
+                                                jpegBytes = jpegBytes,
+                                                maxDimension = appliedResolutionTier.maxDimension
+                                            )
+                                        } else {
+                                            fallbackBitmap
+                                        }
+
+                                        val rawBitmap = decodedBitmap
+                                        if (rawBitmap == null || rawBitmap.isRecycled) {
+                                            mainExec.execute {
+                                                if (isViewActive) {
+                                                    Toast.makeText(
+                                                        context,
+                                                        AppStrings.cameraCaptureFailed(lang, "Unable to decode frame"),
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+                                                }
+                                            }
+                                            return@execute
+                                        }
+
+                                        if (!isViewActive) {
+                                            if (!rawBitmap.isRecycled) rawBitmap.recycle()
+                                            return@execute
+                                        }
+
+                                        // Single-pass orientation, selfie mirror, Full/ratio WYSIWYG crop & resolution bound transform
+                                        boundedBitmap = CameraStudioUtils.transformCapturedBitmap(
+                                            source = rawBitmap,
+                                            rotationDegrees = rotationDegrees,
+                                            mirrorHorizontal = shouldMirrorSelfie,
+                                            aspectRatio = appliedAspect,
+                                            maxDimension = appliedResolutionTier.maxDimension,
+                                            viewfinderWidth = appliedViewfinderSize.width,
+                                            viewfinderHeight = appliedViewfinderSize.height
+                                        )
+                                        if (boundedBitmap !== rawBitmap && !rawBitmap.isRecycled) {
+                                            rawBitmap.recycle()
+                                        }
+                                        decodedBitmap = null
+
+                                        val nonNullBounded = boundedBitmap
+                                        finalBitmap = if (appliedCaptureMode == CameraCaptureMode.FAST_ZSL &&
+                                            appliedEnhanceLevel == CameraEnhanceLevel.OFF
+                                        ) {
+                                            nonNullBounded
+                                        } else {
+                                            val enhanced = CameraPhotoQualityProcessor.enhanceCapturedPhoto(
+                                                source = nonNullBounded,
+                                                captureMode = appliedCaptureMode,
+                                                enhanceLevel = appliedEnhanceLevel
+                                            )
+                                            if (enhanced !== nonNullBounded && !nonNullBounded.isRecycled) {
+                                                nonNullBounded.recycle()
+                                            }
+                                            enhanced
+                                        }
+                                        boundedBitmap = null
+
+                                        val outputBitmap = finalBitmap
+                                        if (outputBitmap.isRecycled) return@execute
+                                        finalBitmap = null
+
                                         mainExec.execute {
-                                            showFrontScreenFlash = false
-                                            isEnhancingPhoto = false
-                                            isCapturing = false
-                                            if (isViewActive && captureSessionToken == requestToken) {
+                                            if (!isViewActive || outputBitmap.isRecycled) {
+                                                if (!outputBitmap.isRecycled) outputBitmap.recycle()
+                                                return@execute
+                                            }
+                                            if (shotSequence >= lastCompletedShotSequence) {
+                                                lastCompletedShotSequence = shotSequence
+                                                updateSessionThumbnail(outputBitmap)
+                                            }
+                                            if (quickReviewEnabled) {
+                                                val old = pendingReviewShot?.bitmap
+                                                pendingReviewShot = PendingCameraShot(
+                                                    bitmap = outputBitmap,
+                                                    preset = appliedPreset,
+                                                    intensity = appliedIntensity,
+                                                    stamp = appliedStamp,
+                                                    captureMode = appliedCaptureMode
+                                                )
+                                                if (old != null && old !== outputBitmap && !old.isRecycled && !isSavingReviewPhoto) {
+                                                    old.recycle()
+                                                }
+                                            } else if (shotSequence == latestShotSequence && !isCapturing) {
+                                                onPhotoCaptured(outputBitmap, appliedPreset, appliedIntensity, appliedStamp)
+                                            } else {
+                                                if (!outputBitmap.isRecycled) outputBitmap.recycle()
+                                            }
+                                        }
+                                    } catch (t: Throwable) {
+                                        if (finalBitmap != null && !finalBitmap.isRecycled) finalBitmap.recycle()
+                                        if (boundedBitmap != null && !boundedBitmap.isRecycled) boundedBitmap.recycle()
+                                        if (decodedBitmap != null && !decodedBitmap.isRecycled) decodedBitmap.recycle()
+                                        mainExec.execute {
+                                            if (isViewActive) {
                                                 Toast.makeText(
                                                     context,
-                                                    AppStrings.cameraCaptureFailed(lang, "Unable to decode frame"),
+                                                    AppStrings.cameraCaptureFailed(lang, t.localizedMessage),
                                                     Toast.LENGTH_SHORT
                                                 ).show()
                                             }
                                         }
-                                        return
-                                    }
-
-                                    if (!isViewActive || captureSessionToken != requestToken) {
-                                        if (!rawBitmap.isRecycled) rawBitmap.recycle()
+                                    } finally {
                                         mainExec.execute {
-                                            showFrontScreenFlash = false
-                                            isCapturing = false
-                                            isEnhancingPhoto = false
-                                        }
-                                        return
-                                    }
-
-                                    // Single-pass orientation, selfie mirror, Full/ratio WYSIWYG crop & resolution bound transform
-                                    boundedBitmap = CameraStudioUtils.transformCapturedBitmap(
-                                        source = rawBitmap,
-                                        rotationDegrees = rotationDegrees,
-                                        mirrorHorizontal = shouldMirrorSelfie,
-                                        aspectRatio = appliedAspect,
-                                        maxDimension = appliedResolutionTier.maxDimension,
-                                        viewfinderWidth = appliedViewfinderSize.width,
-                                        viewfinderHeight = appliedViewfinderSize.height
-                                    )
-                                    if (boundedBitmap !== rawBitmap && !rawBitmap.isRecycled) {
-                                        rawBitmap.recycle()
-                                    }
-                                    decodedBitmap = null
-
-                                    val willEnhance = appliedCaptureMode == CameraCaptureMode.HDR_STUDIO ||
-                                        (appliedCaptureMode != CameraCaptureMode.FAST_ZSL &&
-                                            appliedEnhanceLevel != CameraEnhanceLevel.OFF)
-                                    if (willEnhance) {
-                                        mainExec.execute {
-                                            if (isViewActive && captureSessionToken == requestToken) {
-                                                isEnhancingPhoto = true
-                                            }
+                                            pendingProcessingJobs = (pendingProcessingJobs - 1).coerceAtLeast(0)
                                         }
                                     }
-
-                                    val nonNullBounded = boundedBitmap
-                                    finalBitmap = if (appliedCaptureMode == CameraCaptureMode.FAST_ZSL &&
-                                        appliedEnhanceLevel == CameraEnhanceLevel.OFF
-                                    ) {
-                                        nonNullBounded
-                                    } else {
-                                        val enhanced = CameraPhotoQualityProcessor.enhanceCapturedPhoto(
-                                            source = nonNullBounded,
-                                            captureMode = appliedCaptureMode,
-                                            enhanceLevel = appliedEnhanceLevel
-                                        )
-                                        if (enhanced !== nonNullBounded && !nonNullBounded.isRecycled) {
-                                            nonNullBounded.recycle()
-                                        }
-                                        enhanced
-                                    }
-                                    boundedBitmap = null
-
-                                    val outputBitmap = finalBitmap
-                                    if (outputBitmap.isRecycled) {
-                                        mainExec.execute {
-                                            showFrontScreenFlash = false
-                                            isEnhancingPhoto = false
-                                            isCapturing = false
-                                        }
-                                        return
-                                    }
-                                    finalBitmap = null
-
-                                    mainExec.execute {
-                                        showFrontScreenFlash = false
-                                        isEnhancingPhoto = false
-                                        isCapturing = false
-                                        if (!isViewActive || captureSessionToken != requestToken || outputBitmap.isRecycled) {
-                                            if (!outputBitmap.isRecycled) outputBitmap.recycle()
-                                            return@execute
-                                        }
-                                        updateSessionThumbnail(outputBitmap)
-                                        if (quickReviewEnabled) {
-                                            val old = pendingReviewShot?.bitmap
-                                            pendingReviewShot = PendingCameraShot(
-                                                bitmap = outputBitmap,
-                                                preset = appliedPreset,
-                                                intensity = appliedIntensity,
-                                                stamp = appliedStamp,
-                                                captureMode = appliedCaptureMode
-                                            )
-                                            if (old != null && old !== outputBitmap && !old.isRecycled && !isSavingReviewPhoto) {
-                                                old.recycle()
-                                            }
-                                        } else {
-                                            onPhotoCaptured(outputBitmap, appliedPreset, appliedIntensity, appliedStamp)
-                                        }
-                                    }
-                                } catch (t: Throwable) {
-                                    if (finalBitmap != null && !finalBitmap.isRecycled) finalBitmap.recycle()
-                                    if (boundedBitmap != null && !boundedBitmap.isRecycled) boundedBitmap.recycle()
-                                    if (decodedBitmap != null && !decodedBitmap.isRecycled) decodedBitmap.recycle()
-                                    mainExec.execute {
-                                        showFrontScreenFlash = false
-                                        isEnhancingPhoto = false
-                                        isCapturing = false
-                                        if (isViewActive && captureSessionToken == requestToken) {
-                                            Toast.makeText(
-                                                context,
-                                                AppStrings.cameraCaptureFailed(lang, t.localizedMessage),
-                                                Toast.LENGTH_SHORT
-                                            ).show()
-                                        }
-                                    }
-                                } finally {
-                                    runCatching { imageProxy.close() }
                                 }
                             }
 
                             override fun onError(exception: ImageCaptureException) {
                                 mainExec.execute {
                                     showFrontScreenFlash = false
-                                    isEnhancingPhoto = false
                                     isCapturing = false
                                     if (!isViewActive || captureSessionToken != requestToken) return@execute
                                     Toast.makeText(
@@ -1318,7 +1341,6 @@ fun CameraCaptureView(
                 } catch (t: Throwable) {
                     showFrontScreenFlash = false
                     showShutterBlink = false
-                    isEnhancingPhoto = false
                     isCapturing = false
                     if (t is CancellationException) throw t
                     if (isViewActive && captureSessionToken == requestToken) {
@@ -1352,7 +1374,7 @@ fun CameraCaptureView(
     val currentBoundCamera by rememberUpdatedState(boundCamera)
     val currentSessionToken by rememberUpdatedState(captureSessionToken)
     val currentTapFocusBlocked by rememberUpdatedState(
-        isCapturing || isEnhancingPhoto || countdownSeconds > 0 || pendingReviewShot != null
+        isCapturing || countdownSeconds > 0 || pendingReviewShot != null
     )
 
     BoxWithConstraints(
@@ -1603,14 +1625,13 @@ fun CameraCaptureView(
         }
         val canSwitchLens = !cameraAvailabilityResolved || (availableBackCamera && availableFrontCamera)
         val switchLensAction = {
-            if (canSwitchLens && !isCapturing && !isEnhancingPhoto && !isSavingReviewPhoto) {
+            if (canSwitchLens && !isCapturing && !isSavingReviewPhoto) {
                 countdownSeconds = 0
                 showFrontScreenFlash = false
                 focusPoint = null
                 runCatching { boundCamera?.cameraControl?.enableTorch(false) }
                 captureSessionToken += 1
                 isCapturing = false
-                isEnhancingPhoto = false
                 lensSwitchTurns += 1
                 lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK) {
                     CameraSelector.LENS_FACING_FRONT
@@ -2142,13 +2163,19 @@ fun CameraCaptureView(
             }
         }
 
-        // 4. Computational Quality Processing Indicator Pill
+        // 4. Non-Blocking Background Quality Processing Pill (unobstructed center viewfinder)
         AnimatedVisibility(
-            visible = isEnhancingPhoto,
+            visible = pendingProcessingJobs > 0,
             enter = fadeIn(tween(120)),
             exit = fadeOut(tween(140)),
             modifier = Modifier
-                .align(Alignment.Center)
+                .align(Alignment.TopCenter)
+                .windowInsetsPadding(
+                    WindowInsets.statusBars
+                        .union(WindowInsets.displayCutout)
+                        .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+                )
+                .padding(top = if (isLandscape) 46.dp else 64.dp)
                 .testTag("camera_enhancing_pill")
         ) {
             Row(
@@ -2156,17 +2183,21 @@ fun CameraCaptureView(
                     .clip(RoundedCornerShape(22.dp))
                     .background(Color(0xE010131C))
                     .border(1.dp, AccentCyan.copy(alpha = 0.65f), RoundedCornerShape(22.dp))
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 CircularProgressIndicator(
                     color = AccentCyan,
-                    strokeWidth = 2.5.dp,
-                    modifier = Modifier.size(18.dp)
+                    strokeWidth = 2.dp,
+                    modifier = Modifier.size(16.dp)
                 )
                 Text(
-                    text = AppStrings.cameraEnhancingPhoto(lang),
+                    text = if (pendingProcessingJobs > 1) {
+                        "${AppStrings.cameraEnhancingPhoto(lang)} ($pendingProcessingJobs)"
+                    } else {
+                        AppStrings.cameraEnhancingPhoto(lang)
+                    },
                     color = TextPrimary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold

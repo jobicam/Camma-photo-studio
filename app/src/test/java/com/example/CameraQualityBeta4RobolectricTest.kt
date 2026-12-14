@@ -42,6 +42,7 @@ import com.example.ui.components.CameraProControlDrawer
 import com.example.ui.components.CameraQuickReviewOverlay
 import com.example.ui.components.FocusReticleOverlay
 import com.example.ui.theme.CammaTheme
+import com.example.util.AppStrings
 import com.example.viewmodel.PhotoEditorViewModel
 import java.io.ByteArrayOutputStream
 import org.junit.Assert.assertEquals
@@ -320,7 +321,7 @@ class CameraQualityBeta4RobolectricTest {
 
         composeTestRule.onNodeWithTag("camera_quality_telemetry_pill").assertIsDisplayed()
         assertEquals("3.0.0-beta.4", BuildConfig.VERSION_NAME)
-        assertEquals(27, BuildConfig.VERSION_CODE)
+        assertEquals(28, BuildConfig.VERSION_CODE)
     }
 
     @Test
@@ -548,7 +549,7 @@ class CameraQualityBeta4RobolectricTest {
         assertFalse(vm.uiState.value.isProcessing)
         assertTrue(vm.uiState.value.workingBitmap === initialBitmap)
         assertEquals("3.0.0-beta.4", BuildConfig.VERSION_NAME)
-        assertEquals(27, BuildConfig.VERSION_CODE)
+        assertEquals(28, BuildConfig.VERSION_CODE)
     }
 
     @Test
@@ -637,5 +638,62 @@ class CameraQualityBeta4RobolectricTest {
         assertEquals(0, evIndex)
         composeTestRule.onNodeWithTag("camera_af_ae_lock_pill").performClick()
         composeTestRule.onNodeWithTag("camera_quick_review").assertIsDisplayed()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun stripParallelProcessor_crossesMegaStripsWithZeroBoundarySeamsAndFastZslStreamlines() {
+        // 320x1100 gradient crosses MEGA_STRIP_HEIGHT boundaries (512 and 1024) and runs parallel row bands
+        val w = 320
+        val h = 1100
+        val src = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        for (y in 0 until h) {
+            val shade = ((y * 180) / h) + 18
+            val rowColor = Color.rgb(shade, (shade + 8).coerceAtMost(255), (shade + 16).coerceAtMost(255))
+            for (x in 0 until w) {
+                src.setPixel(x, y, rowColor)
+            }
+        }
+
+        val nightEnhanced = CameraPhotoQualityProcessor.enhanceCapturedPhoto(
+            source = src.copy(Bitmap.Config.ARGB_8888, true),
+            captureMode = CameraCaptureMode.HDR_STUDIO,
+            enhanceLevel = CameraEnhanceLevel.NIGHT_CLEAN
+        )
+        // Verify smooth continuity across strip boundary y = 511 -> 512 -> 513 and 1023 -> 1024
+        val px511 = Color.red(nightEnhanced.getPixel(160, 511))
+        val px512 = Color.red(nightEnhanced.getPixel(160, 512))
+        val px513 = Color.red(nightEnhanced.getPixel(160, 513))
+        assertTrue("Expected zero seam at strip boundary 511..512 (diff=${abs(px512 - px511)})", abs(px512 - px511) <= 2)
+        assertTrue("Expected zero seam at strip boundary 512..513 (diff=${abs(px513 - px512)})", abs(px513 - px512) <= 2)
+        val px1023 = Color.red(nightEnhanced.getPixel(160, 1023))
+        val px1024 = Color.red(nightEnhanced.getPixel(160, 1024))
+        assertTrue("Expected zero seam at strip boundary 1023..1024 (diff=${abs(px1024 - px1023)})", abs(px1024 - px1023) <= 2)
+
+        // Fast ZSL + Natural skips 3x3 sharpen/denoise halos while still applying tone curve recovery
+        val zslBmp = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(Color.rgb(24, 24, 24))
+        }
+        val zslOut = CameraPhotoQualityProcessor.enhanceCapturedPhoto(
+            source = zslBmp,
+            captureMode = CameraCaptureMode.FAST_ZSL,
+            enhanceLevel = CameraEnhanceLevel.NATURAL
+        )
+        assertTrue("Fast ZSL Natural should still gently lift shadows", Color.red(zslOut.getPixel(32, 32)) > 24)
+        assertTrue("Fast ZSL Off should be a zero-overhead no-op", CameraPhotoQualityProcessor.enhanceCapturedPhoto(
+            source = zslBmp,
+            captureMode = CameraCaptureMode.FAST_ZSL,
+            enhanceLevel = CameraEnhanceLevel.OFF
+        ) === zslBmp)
+
+        // Bounded JPEG decode returns a mutable ARGB_8888 bitmap for zero-copy in-place enhancement
+        val sampleJpeg = ByteArrayOutputStream().use { out ->
+            zslBmp.compress(Bitmap.CompressFormat.JPEG, 92, out)
+            out.toByteArray()
+        }
+        val decodedMutable = CameraStudioUtils.decodeJpegBytesBounded(sampleJpeg, maxDimension = 2048)
+        assertNotNull(decodedMutable)
+        assertTrue("decodeJpegBytesBounded should return mutable bitmap", decodedMutable!!.isMutable)
+        assertTrue(AppStrings.beta4ActiveTitle(AppLanguage.ENGLISH).contains("Build 28"))
     }
 }

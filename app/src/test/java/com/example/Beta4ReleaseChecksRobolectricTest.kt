@@ -48,7 +48,7 @@ class Beta4ReleaseChecksRobolectricTest {
     @Test
     fun versionPromotionAndBeta4RoadmapSemVer_areConsistent() {
         assertEquals("3.0.0-beta.4", BuildConfig.VERSION_NAME)
-        assertEquals(27, BuildConfig.VERSION_CODE)
+        assertEquals(28, BuildConfig.VERSION_CODE)
 
         assertTrue(
             AppUpdateChecker.compareSemanticVersions(

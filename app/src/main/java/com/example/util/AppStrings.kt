@@ -821,7 +821,11 @@ object AppStrings {
         if (isKhmer(lang)) "កំណែ Beta 4 ផ្លូវការ" else "Beta 4 Active"
 
     fun beta4ActiveTitle(lang: AppLanguage) =
-        if (isKhmer(lang)) "កំណែផ្លូវការ៖ v3.0.0-beta.4 (Build 27)" else "Active Release: v3.0.0-beta.4 (Build 27)"
+        if (isKhmer(lang)) {
+            "កំណែផ្លូវការ៖ v${com.example.BuildConfig.VERSION_NAME} (Build ${com.example.BuildConfig.VERSION_CODE})"
+        } else {
+            "Active Release: v${com.example.BuildConfig.VERSION_NAME} (Build ${com.example.BuildConfig.VERSION_CODE})"
+        }
 
     fun beta4ActiveSummary(lang: AppLanguage) = if (isKhmer(lang)) {
         "កំណែ Beta 4 ផ្លូវការ៖ កាមេរ៉ា Viewfinder រលូនភ្លាមៗ ប្តូរកញ្ចក់មុខ/ក្រោយត្រឹមត្រូវ តម្រងហ្វីល & 3D LUTs ថ្មី ពន្លឺ Halation/Streak និងម៉ាក Camma ពេញលេញ។"
