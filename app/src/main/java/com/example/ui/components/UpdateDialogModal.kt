@@ -805,7 +805,8 @@ fun UpdateCheckerModal(
                     }
                 }
             } else if (updateStatus !is UpdateStatus.UpdateAvailable &&
-                BuildConfig.VERSION_NAME.contains("beta.4", ignoreCase = true)
+                (BuildConfig.VERSION_NAME.contains("beta.5", ignoreCase = true) ||
+                    BuildConfig.VERSION_NAME.contains("beta.4", ignoreCase = true))
             ) {
                 Spacer(modifier = Modifier.height(12.dp))
                 ActiveBetaReleaseCard(
@@ -913,6 +914,7 @@ fun BetaMilestoneCard(
     val daysLeft = remember(milestone.id) { BetaReleaseSchedule.daysUntil(milestone) }
     val badgeColor = when {
         daysLeft <= 0L -> SuccessGreen
+        milestone.id == "beta5" -> AccentCyan
         milestone.id == "beta4" -> AccentPurple
         milestone.id == "beta3" -> AccentCyan
         else -> AccentAmber
@@ -1002,6 +1004,7 @@ fun ActiveBetaReleaseCard(
     onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val isBeta5 = BuildConfig.VERSION_NAME.contains("beta.5", ignoreCase = true)
     val cardModifier = modifier
         .fillMaxWidth()
         .clip(RoundedCornerShape(12.dp))
@@ -1018,7 +1021,7 @@ fun ActiveBetaReleaseCard(
             }
         }
         .padding(12.dp)
-        .testTag("beta4_active_release_card")
+        .testTag(if (isBeta5) "beta5_active_release_card" else "beta4_active_release_card")
 
     Column(
         modifier = cardModifier,
@@ -1041,7 +1044,7 @@ fun ActiveBetaReleaseCard(
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = AppStrings.beta4ActiveTitle(lang),
+                    text = if (isBeta5) AppStrings.beta5ActiveTitle(lang) else AppStrings.beta4ActiveTitle(lang),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary
@@ -1056,7 +1059,7 @@ fun ActiveBetaReleaseCard(
                     .padding(horizontal = 8.dp, vertical = 4.dp)
             ) {
                 Text(
-                    text = AppStrings.beta4ActiveBadge(lang),
+                    text = if (isBeta5) AppStrings.beta5ActiveBadge(lang) else AppStrings.beta4ActiveBadge(lang),
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                     color = SuccessGreen,
@@ -1066,7 +1069,7 @@ fun ActiveBetaReleaseCard(
             }
         }
         Text(
-            text = AppStrings.beta4ActiveSummary(lang),
+            text = if (isBeta5) AppStrings.beta5ActiveSummary(lang) else AppStrings.beta4ActiveSummary(lang),
             fontSize = 11.sp,
             color = TextSecondary,
             lineHeight = 15.sp

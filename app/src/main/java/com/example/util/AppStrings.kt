@@ -417,7 +417,7 @@ object AppStrings {
     fun tempCache(lang: AppLanguage) = if (isKhmer(lang)) "ឃ្លាំងសម្ងាត់រូបភាពបណ្តោះអាសន្ន" else "Temporary Image Cache"
     fun cacheSizePrefix(lang: AppLanguage) = if (isKhmer(lang)) "ទំហំឃ្លាំងសម្ងាត់៖" else "Cache Size:"
     fun clear(lang: AppLanguage) = if (isKhmer(lang)) "សម្អាត" else "Clear"
-    fun aboutAndPrivacy(lang: AppLanguage) = if (isKhmer(lang)) "អំពីកម្មវិធី & ភាពឯកជន" else "ABOUT & PRIVACY"
+    fun aboutAndPrivacy(lang: AppLanguage) = if (isKhmer(lang)) "អំពីកម្មវិធី អាជ្ញាប័ណ្ណ & ភាពឯកជន" else "ABOUT, LICENSING & PRIVACY"
     fun whatsNew(lang: AppLanguage) = if (isKhmer(lang)) "អ្វីដែលថ្មី" else "What's New"
     fun latestRelease(lang: AppLanguage) = if (isKhmer(lang)) "កំណែចុងក្រោយបំផុត" else "Latest Release"
     fun gotItLetsEdit(lang: AppLanguage) = if (isKhmer(lang)) "យល់ព្រម តោះកែរូបថត!" else "Got It, Let's Edit!"
@@ -449,7 +449,153 @@ object AppStrings {
     fun externalLinksDisabledInBeta1Note(lang: AppLanguage) = if (isKhmer(lang)) "តំណខាងក្រៅ និងតំណផ្ទាល់ខ្លួនត្រូវបានបិទក្នុង Beta 1។ សូមប្រើការដំឡើងក្នុងកម្មវិធី។" else "External & custom update links are disabled in Beta 1. Use in-app APK install when available."
     fun updatedFromLabel(fromVer: String, toVer: String, lang: AppLanguage) =
         if (isKhmer(lang)) "បានអាប់ដេតពី v$fromVer ទៅ v$toVer" else "Updated from v$fromVer → v$toVer"
-    fun privacyNote(lang: AppLanguage) = if (isKhmer(lang)) "ដំណើរការលើទូរសព្ទ ១០០%។ គ្មានរូបភាព ឬទិន្នន័យផ្ទៃមុខត្រូវបានបញ្ជូនទៅម៉ាស៊ីនមេខាងក្រៅឡើយ។ រូបថតរបស់អ្នករក្សាការសម្ងាត់យ៉ាងតឹងរ៉ឹងនៅលើទូរសព្ទរបស់អ្នក។" else "100% On-Device Processing. No images or facial metrics are uploaded to external servers. Your photos stay strictly private on your phone."
+    fun privacyNote(lang: AppLanguage) = if (isKhmer(lang)) "ដំណើរការលើទូរសព្ទ ១០០%។ គ្មានរូបភាព ទិន្នន័យផ្ទៃមុខ ឬជីវមាត្រណាមួយត្រូវបានរក្សាទុកជាអចិន្ត្រៃយ៍ ឬបញ្ជូនទៅម៉ាស៊ីនមេខាងក្រៅឡើយ។" else "100% On-Device Processing. No images, persistent facial templates, or biometric identifiers are stored or uploaded to external servers."
+
+    // --- Redesigned About, Open-Source Licensing & Legal Compliance (Beta 5) ---
+    fun proprietaryRightsBadge(lang: AppLanguage) =
+        if (isKhmer(lang)) "រក្សាសិទ្ធិគ្រប់យ៉ាង" else "All Rights Reserved"
+
+    fun proprietaryAppSub(lang: AppLanguage) = if (isKhmer(lang)) {
+        "កម្មវិធីមានកម្មសិទ្ធិ © 2026 Camma • បណ្ណាល័យស្តង់ដារគ្មានកម្រៃអាជ្ញាប័ណ្ណ"
+    } else {
+        "Proprietary Software © 2026 Camma · Zero Fee-Bearing SDKs"
+    }
+
+    fun openSourceLicensesTitle(lang: AppLanguage) = if (isKhmer(lang)) {
+        "អាជ្ញាប័ណ្ណកូដបើកចំហ & ច្បាប់"
+    } else {
+        "Open-Source Licenses & Legal Notices"
+    }
+
+    fun openSourceLicensesSummary(runtimeCount: Int, legalCount: Int, lang: AppLanguage) = if (isKhmer(lang)) {
+        "បណ្ណាល័យ & ពុម្ពអក្សរ $runtimeCount • សេចក្តីជូនដំណឹងច្បាប់ $legalCount"
+    } else {
+        "$runtimeCount Libraries & Font · $legalCount Legal Disclosures"
+    }
+
+    fun privacyBiometricsTitle(lang: AppLanguage) = if (isKhmer(lang)) {
+        "ភាពឯកជនលើឧបករណ៍ & ច្បាប់ជីវមាត្រ"
+    } else {
+        "On-Device Privacy & Biometric Guard"
+    }
+
+    fun licensesSheetTitle(lang: AppLanguage) = if (isKhmer(lang)) {
+        "អាជ្ញាប័ណ្ណ & ច្បាប់អនុលោមភាព"
+    } else {
+        "Open-Source & Legal Notices"
+    }
+
+    fun licensesSheetSubtitle(lang: AppLanguage) = if (isKhmer(lang)) {
+        "ការទទួលស្គាល់ប្រភពបើកចំហ កម្មសិទ្ធិបញ្ញា & ច្បាប់ពាក់ព័ន្ធ"
+    } else {
+        "Third-party attributions, copyright & legal compliance"
+    }
+
+    fun licensesTabOss(lang: AppLanguage) =
+        if (isKhmer(lang)) "កូដបើកចំហ" else "Open-Source"
+
+    fun licensesTabLegal(lang: AppLanguage) =
+        if (isKhmer(lang)) "ច្បាប់ & ភាពឯកជន" else "Legal & Laws"
+
+    fun searchLicensesPlaceholder(lang: AppLanguage) = if (isKhmer(lang)) {
+        "ស្វែងរកបណ្ណាល័យ អ្នកនិពន្ធ ឬ SPDX..."
+    } else {
+        "Search library, author, or SPDX..."
+    }
+
+    fun licenseFilterLabel(option: com.example.model.LicenseFilterOption, lang: AppLanguage): String = when (option) {
+        com.example.model.LicenseFilterOption.ALL -> if (isKhmer(lang)) "ទាំងអស់" else "All"
+        com.example.model.LicenseFilterOption.APACHE_2 -> "Apache 2.0"
+        com.example.model.LicenseFilterOption.MIT -> "MIT"
+        com.example.model.LicenseFilterOption.FONT_OFL -> if (isKhmer(lang)) "ពុម្ពអក្សរ OFL" else "Font / OFL"
+        com.example.model.LicenseFilterOption.TESTING -> if (isKhmer(lang)) "សាកល្បង" else "Testing"
+    }
+
+    fun licenseScopeLabel(scope: com.example.model.OpenSourceDependencyScope, lang: AppLanguage): String = when (scope) {
+        com.example.model.OpenSourceDependencyScope.RUNTIME -> if (isKhmer(lang)) "ដំណើរការក្នុងកម្មវិធី" else "App Runtime"
+        com.example.model.OpenSourceDependencyScope.FONT_ASSET -> if (isKhmer(lang)) "ពុម្ពអក្សរក្នុងកម្មវិធី" else "Bundled Font"
+        com.example.model.OpenSourceDependencyScope.TESTING -> if (isKhmer(lang)) "សាកល្បងតែប៉ុណ្ណោះ" else "Test Harness Only"
+    }
+
+    fun noLicensesMatch(lang: AppLanguage) = if (isKhmer(lang)) {
+        "រកមិនឃើញអាជ្ញាប័ណ្ណដែលត្រូវគ្នាទេ។"
+    } else {
+        "No matching open-source notices found."
+    }
+
+    fun viewFullLicense(lang: AppLanguage) =
+        if (isKhmer(lang)) "មើលអត្ថបទអាជ្ញាប័ណ្ណពេញ" else "View License Text"
+
+    fun hideFullLicense(lang: AppLanguage) =
+        if (isKhmer(lang)) "លាក់អត្ថបទអាជ្ញាប័ណ្ណ" else "Hide License Text"
+
+    fun copyLicenseNotice(lang: AppLanguage) =
+        if (isKhmer(lang)) "ចម្លង" else "Copy Notice"
+
+    fun copiedLicenseNotice(lang: AppLanguage) =
+        if (isKhmer(lang)) "បានចម្លង!" else "Copied!"
+
+    fun legalComplianceIntro(lang: AppLanguage) = if (isKhmer(lang)) {
+        "សេចក្តីសង្ខេបផ្លូវច្បាប់សម្រាប់អ្នកប្រើប្រាស់អំពីកម្មសិទ្ធិបញ្ញា ភាពឯកជនលើទូរសព្ទ ការថតរូប និងទំនួលខុសត្រូវលើរូបភាពនាំចេញ។"
+    } else {
+        "Key legal disclosures covering software ownership, biometric privacy laws, photography consent, trademarks, and beta warranty terms."
+    }
+
+    fun legalNoticeTitle(category: com.example.model.LegalNoticeCategory, lang: AppLanguage): String = when (category) {
+        com.example.model.LegalNoticeCategory.PROPRIETARY_APP ->
+            if (isKhmer(lang)) "អាជ្ញាប័ណ្ណកម្មវិធី & កម្មសិទ្ធិបញ្ញា" else "Camma Proprietary License & Copyright"
+        com.example.model.LegalNoticeCategory.PRIVACY_BIOMETRICS ->
+            if (isKhmer(lang)) "ច្បាប់ភាពឯកជន & ទិន្នន័យជីវមាត្រ" else "On-Device Privacy & Biometric Data Law"
+        com.example.model.LegalNoticeCategory.CAMERA_EXPORT_CONSENT ->
+            if (isKhmer(lang)) "ការយល់ព្រមថតរូប & ការទទួលខុសត្រូវនាំចេញ" else "Camera Consent & Export Responsibility"
+        com.example.model.LegalNoticeCategory.TRADEMARK_WARRANTY ->
+            if (isKhmer(lang)) "ម៉ាកយីហោ & ការកំណត់ការធានាកម្មវិធី" else "Trademark Disclaimer & Beta Warranty"
+    }
+
+    fun legalNoticeBadge(category: com.example.model.LegalNoticeCategory, lang: AppLanguage): String = when (category) {
+        com.example.model.LegalNoticeCategory.PROPRIETARY_APP ->
+            if (isKhmer(lang)) "© 2026 រក្សាសិទ្ធិ" else "All Rights Reserved"
+        com.example.model.LegalNoticeCategory.PRIVACY_BIOMETRICS ->
+            if (isKhmer(lang)) "គ្មានការផ្ទុកទិន្នន័យមុខ" else "Zero Biometric Retention"
+        com.example.model.LegalNoticeCategory.CAMERA_EXPORT_CONSENT ->
+            if (isKhmer(lang)) "ច្បាប់ថត & រក្សាសិទ្ធិ" else "User Compliance"
+        com.example.model.LegalNoticeCategory.TRADEMARK_WARRANTY ->
+            if (isKhmer(lang)) "ផ្តល់ជូនតាមស្ថានភាពជាក់ស្តែង" else "AS-IS Beta Terms"
+    }
+
+    fun legalNoticeBody(category: com.example.model.LegalNoticeCategory, lang: AppLanguage): String = when (category) {
+        com.example.model.LegalNoticeCategory.PROPRIETARY_APP -> if (isKhmer(lang)) {
+            "កម្មវិធី Camma Photo Studio ការរចនា Darkroom UI កូដដំណើរការរូបភាព 3D LUTs និងធនធានដើមជាកម្មសិទ្ធិ © 2026 Camma (All Rights Reserved)។ អ្នកអាចប្រើកម្មវិធីដោយឥតគិតថ្លៃសម្រាប់ការថត និងកែរូបថតផ្ទាល់ខ្លួន ឬការងារច្នៃប្រឌិត ប៉ុន្តែហាមឃាត់ការចែកចាយឡើងវិញ ប្តូរឈ្មោះម៉ាក ឬឌីកូដកូដកម្មវិធីដោយគ្មានការអនុញ្ញាត។"
+        } else {
+            "Camma Photo Studio, its Darkroom UI, custom DSP shaders/kernels, built-in 3D LUTs, and original studio assets are © 2026 Camma Photo Studio, All Rights Reserved. You are granted a free personal and creative license to capture and edit photos; unauthorized redistribution, rebranding, or reverse-engineering is prohibited."
+        }
+        com.example.model.LegalNoticeCategory.PRIVACY_BIOMETRICS -> if (isKhmer(lang)) {
+            "មុខងារធ្វើឱ្យស្បែករលោង ធ្មេញស ភ្នែកភ្លឺ និងការវិភាគឈុតឆាក ដំណើរការលើភិចសែលក្នុង RAM ទូរសព្ទ ១០០% ជាបណ្តោះអាសន្ន។ Camma មិនបង្កើតលេខសម្គាល់ផ្ទៃមុខ មិនប្រមូលទិន្នន័យជីវមាត្រ មិនតាមដានអ្នកប្រើ និងមិនបញ្ជូនរូបភាពទៅ Cloud ឡើយ (អនុលោមតាមគោលការណ៍ GDPR / CCPA / BIPA)។"
+        } else {
+            "Portrait skin smoothing, teeth whitening, eye pop, and scene analysis compute strictly on transient pixel buffers inside volatile device RAM. Camma never extracts facial-recognition templates, stores biometric identifiers, runs ad trackers, or uploads photos to servers—aligned with GDPR, CCPA, and biometric privacy laws."
+        }
+        com.example.model.LegalNoticeCategory.CAMERA_EXPORT_CONSENT -> if (isKhmer(lang)) {
+            "មុនពេលថតរូបបុគ្គល ទីកន្លែងឯកជន ឬកន្លែងហាមឃាត់ សូមគោរពច្បាប់ភាពឯកជន និងសុំការអនុញ្ញាតជាមុនតាមច្បាប់តំបន់របស់អ្នក។ អ្នកប្រើប្រាស់ទទួលខុសត្រូវទាំងស្រុងចំពោះសិទ្ធិអ្នកនិពន្ធ សិទ្ធិរូបភាពបុគ្គល និងអក្សរ Watermark ឬ Shot-On Stamp ដែលបានបន្ថែមពេលនាំចេញរូបភាព។"
+        } else {
+            "Always obtain consent where required by local privacy, workplace, or public-photography laws before photographing people or private property. You are solely responsible for copyright ownership, portrait/likeness clearances, and any custom watermark or Shot-On stamp text applied to exported media."
+        }
+        com.example.model.LegalNoticeCategory.TRADEMARK_WARRANTY -> if (isKhmer(lang)) {
+            "តម្រងពណ៌ហ្វីល និងស៊ុមរូបភាពទាំងអស់គឺជាការច្នៃប្រឌិតសិល្បៈឯករាជ្យ មិនមានការជាប់ពាក់ព័ន្ធ ឬទទួលស្គាល់ពីក្រុមហ៊ុនផលិតកាមេរ៉ា ឬហ្វីលភាគីទី៣ ណាមួយឡើយ។ កំណែសាកល្បង Beta ត្រូវបានផ្តល់ជូន «តាមស្ថានភាពជាក់ស្តែង (AS IS)» ដោយគ្មានការធានាក្នុងដែនកំណត់អតិបរមានៃច្បាប់ជាធរមាន។"
+        } else {
+            "All film looks, 3D LUTs, and studio frames are original artistic simulations unaffiliated with and unendorsed by any third-party camera or film manufacturer. Pre-release Beta builds are provided \"AS IS\" without express or implied warranties to the maximum extent permitted by applicable law."
+        }
+    }
+
+    fun legalNoticeLawNote(category: com.example.model.LegalNoticeCategory, lang: AppLanguage): String = when (category) {
+        com.example.model.LegalNoticeCategory.PROPRIETARY_APP ->
+            if (isKhmer(lang)) "សិទ្ធិកម្មសិទ្ធិ៖ កម្មវិធី Camma គ្រប់គ្រងដោយរក្សាសិទ្ធិ • កូដភាគីទី៣ គោរពតាមអាជ្ញាប័ណ្ណកូដបើកចំហ។" else "App code: Proprietary All Rights Reserved · Open-source notices remain governed by their respective licenses."
+        com.example.model.LegalNoticeCategory.PRIVACY_BIOMETRICS ->
+            if (isKhmer(lang)) "កាតព្វកិច្ច៖ គ្មានការបញ្ជូនទិន្នន័យខាងក្រៅ • កំណត់ត្រាគម្រោងរក្សាទុកតែក្នុង Room SQLite លើទូរសព្ទ។" else "Zero network telemetry · Project drafts stay strictly inside local Android Room storage."
+        com.example.model.LegalNoticeCategory.CAMERA_EXPORT_CONSENT ->
+            if (isKhmer(lang)) "កាតព្វកិច្ច៖ គោរពច្បាប់ភាពឯកជនក្នុងតំបន់ & កុំប្រើម៉ាកយីហោអ្នកដទៃដោយគ្មានសិទ្ធិ។" else "Respect local recording/likeness laws and avoid unauthorized third-party brand marks in stamps."
+        com.example.model.LegalNoticeCategory.TRADEMARK_WARRANTY ->
+            if (isKhmer(lang)) "ការណែនាំ៖ សូមរក្សាទុករូបថតដើមជានិច្ចមុនពេលកែសម្រួលលើកំណែ Beta។" else "Tip: Keep backups of irreplaceable original photos while testing pre-release Beta features."
+    }
 
     // --- Status Messages ---
     fun statusPhotoReady(lang: AppLanguage) = if (isKhmer(lang)) "រូបភាពរួចរាល់សម្រាប់កែសម្រួល" else "Photo ready to edit"
@@ -783,19 +929,34 @@ object AppStrings {
         "Beta 4 preview track — curated analog film stocks (Tungsten 800T, Vivid Chrome 50, Archival 400, Golden 200), 3 new 3D LUTs, Film Halation & Anamorphic Streak optics, and release polish."
     }
 
+    fun beta5ScheduleTitle(lang: AppLanguage) =
+        if (isKhmer(lang)) "កំណែបន្ទាប់៖ v3.0.0-beta.5" else "Upcoming Preview: v3.0.0-beta.5"
+
+    fun beta5ReleaseDateLabel(lang: AppLanguage) =
+        if (isKhmer(lang)) "អាប់ដេត Beta 5 • អាជ្ញាប័ណ្ណ & ច្បាប់" else "Beta 5 • About, Licensing & Legal Polish"
+
+    fun beta5ScheduleSummary(lang: AppLanguage) = if (isKhmer(lang)) {
+        "កំណែ Beta 5 រចនាឡើងវិញនូវផ្នែកអំពីកម្មវិធី ដោយបន្ថែមផ្ទាំងអាជ្ញាប័ណ្ណកូដបើកចំហ កម្មសិទ្ធិបញ្ញា ច្បាប់ជីវមាត្រ ការយល់ព្រមថតរូប និងការជម្រះម៉ាកយីហោភាគីទី៣។"
+    } else {
+        "Beta 5 release — redesigned Settings About hub, interactive Open-Source Licenses & Legal Notices sheet, biometric/consent disclosures, and trademark-free film looks."
+    }
+
     fun betaMilestoneTitle(milestone: com.example.model.BetaMilestone, lang: AppLanguage): String = when (milestone.id) {
+        "beta5" -> beta5ScheduleTitle(lang)
         "beta4" -> beta4ScheduleTitle(lang)
         "beta3" -> beta3ScheduleTitle(lang)
         else -> beta2ScheduleTitle(lang)
     }
 
     fun betaMilestoneDateLabel(milestone: com.example.model.BetaMilestone, lang: AppLanguage): String = when (milestone.id) {
+        "beta5" -> beta5ReleaseDateLabel(lang)
         "beta4" -> beta4ReleaseDateLabel(lang)
         "beta3" -> beta3ReleaseDateLabel(lang)
         else -> beta2ReleaseDateLabel(lang)
     }
 
     fun betaMilestoneSummary(milestone: com.example.model.BetaMilestone, lang: AppLanguage): String = when (milestone.id) {
+        "beta5" -> beta5ScheduleSummary(lang)
         "beta4" -> beta4ScheduleSummary(lang)
         "beta3" -> beta3ScheduleSummary(lang)
         else -> beta2ScheduleSummary(lang)
@@ -833,10 +994,23 @@ object AppStrings {
         "Official Beta 4 studio build — instant hardware camera viewfinder, front/rear lens fixes, curated film stocks & 3D LUTs, optical halation/streak, and unified Camma polish."
     }
 
+    fun beta5ActiveBadge(lang: AppLanguage) =
+        if (isKhmer(lang)) "កំណែ Beta 5 ផ្លូវការ" else "Beta 5 Active"
+
+    fun beta5ActiveTitle(lang: AppLanguage) = beta4ActiveTitle(lang)
+
+    fun beta5ActiveSummary(lang: AppLanguage) = if (isKhmer(lang)) {
+        "កំណែ Beta 5 ផ្លូវការ៖ រចនាឡើងវិញនូវផ្នែកអំពីកម្មវិធី អាជ្ញាប័ណ្ណកូដបើកចំហ សេចក្តីជូនដំណឹងច្បាប់ជីវមាត្រ ការយល់ព្រមថតរូប និងឈ្មោះតម្រងគ្មានប៉ះពាល់ម៉ាកយីហោ។"
+    } else {
+        "Official Beta 5 studio build — redesigned Settings About & Licensing hub, interactive Open-Source & Legal Notices sheet, biometric/consent compliance, and trademark-clean presets."
+    }
+
     fun introReleaseBadge(
         versionName: String = com.example.BuildConfig.VERSION_NAME,
         lang: AppLanguage
     ): String = when {
+        versionName.contains("beta.5", ignoreCase = true) ->
+            if (isKhmer(lang)) "កំណែថ្មី Beta 5 • Camma" else "Beta 5 • Camma Studio"
         versionName.contains("beta.4", ignoreCase = true) ->
             if (isKhmer(lang)) "កំណែថ្មី Beta 4 • Camma" else "Beta 4 • Camma Studio"
         versionName.contains("beta.3", ignoreCase = true) ->

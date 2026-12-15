@@ -250,6 +250,8 @@ fun WhatsNewModal(
                 Text(
                     text = if (isKhmer) {
                         when {
+                            versionName.contains("beta.5", ignoreCase = true) ->
+                                "កំណែថ្មី v$versionName (Build $versionCode) — កំណែ Beta 5 ផ្លូវការ"
                             versionName.contains("beta.4", ignoreCase = true) ->
                                 "កំណែថ្មី v$versionName (Build $versionCode) — កំណែ Beta 4 ផ្លូវការ"
                             versionName.contains("beta.3", ignoreCase = true) ->
@@ -258,6 +260,8 @@ fun WhatsNewModal(
                         }
                     } else {
                         when {
+                            versionName.contains("beta.5", ignoreCase = true) ->
+                                "What's New in v$versionName — Beta 5 Release"
                             versionName.contains("beta.4", ignoreCase = true) ->
                                 "What's New in v$versionName — Beta 4 Release"
                             versionName.contains("beta.3", ignoreCase = true) ->
@@ -275,53 +279,43 @@ fun WhatsNewModal(
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 WhatsNewItem(
-                    icon = Icons.Default.PhotoCamera,
+                    icon = Icons.Default.Verified,
                     iconTint = AccentCyan,
-                    title = if (isKhmer) "កាមេរ៉ា Viewfinder រលូនភ្លាមៗ & កញ្ចក់មុខ/ក្រោយ (Beta 4)" else "Instant Camera Viewfinder & Front/Rear Fixes",
+                    title = if (isKhmer) "ផ្នែកអំពីកម្មវិធីថ្មី & អាជ្ញាប័ណ្ណកូដបើកចំហ" else "Redesigned Settings About & Open-Source Hub",
                     description = if (isKhmer)
-                        "បង្កើនល្បឿនកាមេរ៉ាដោយប្រើ Hardware Surface ផ្ទាល់ កាត់បន្ថយ RAM ពេលថត បែងចែក Zoom តាមកញ្ចក់មុខ/ក្រោយ និងថតត្រឹមត្រូវតាមទិសដៅឧបករណ៍។"
+                        "បន្ថែមផ្ទាំងអាជ្ញាប័ណ្ណកូដបើកចំហដែលអាចស្វែងរក និងចម្លងអត្ថបទ SPDX ពេញលេញ (Apache 2.0, MIT, EPL 1.0, SIL OFL 1.1) ព្រមទាំងផ្លាកកម្មសិទ្ធិ Camma។"
                     else
-                        "Hardware-accelerated viewfinder without live filter lag, bounded high-MP JPEG decode, per-lens zoom isolation, and decoupled physical orientation capture."
+                        "New Darkroom About card with a searchable Open-Source Licenses sheet covering active runtime libraries, bundled Kantumruy Pro font, and copyable SPDX texts."
+                )
+
+                WhatsNewItem(
+                    icon = Icons.Default.PhotoCamera,
+                    iconTint = AccentAmber,
+                    title = if (isKhmer) "សេចក្តីជូនដំណឹងច្បាប់ជីវមាត្រ ការយល់ព្រមថតរូប & ការធានា" else "Legal, Privacy & Camera Consent Disclosures",
+                    description = if (isKhmer)
+                        "បន្ថែមការបកស្រាយច្បាស់លាស់អំពីដំណើរការលើទូរសព្ទ ១០០% គ្មានការរក្សាទុកទិន្នន័យជីវមាត្រ ការគោរពច្បាប់ថតរូប និងលក្ខខណ្ឌកំណែ Beta។"
+                    else
+                        "Added plain-language legal cards for zero-retention on-device biometrics, photography & export consent responsibilities, proprietary copyright, and AS-IS Beta terms."
                 )
 
                 WhatsNewItem(
                     icon = Icons.Default.Palette,
-                    iconTint = AccentAmber,
-                    title = if (isKhmer) "តម្រងហ្វីល & 3D LUTs ថ្មី" else "New Analog Film Stocks & Calibrated 3D LUTs",
+                    iconTint = AccentPurple,
+                    title = if (isKhmer) "តម្រងគ្មានម៉ាកយីហោភាគីទី៣ & គ្មានកម្រៃអាជ្ញាប័ណ្ណ" else "Trademark-Clean Looks & Zero Fee-Bearing SDKs",
                     description = if (isKhmer)
-                        "បន្ថែម Tungsten 800T, Vivid Chrome 50, Archival 400, Golden 200 និង 3D LUT ថ្មីចំនួន ៣ (CinePrint 2383, Nordic Mist, Sunlit Gold) សម្រាប់ទាំងកាមេរ៉ា និងកម្មវិធីកែរូប។"
+                        "ជម្រះម៉ាកយីហោភាគីទី៣ លើតម្រងហ្វីល និងស៊ុមរូបថត ព្រមទាំងដកចេញ SDK Cloud ដែលមិនប្រើប្រាស់ ដើម្បីឱ្យកម្មវិធីស្អាត និងស្រាលជាងមុន។"
                     else
-                        "Added Tungsten 800T, Vivid Chrome 50, Archival 400, and Golden 200 presets plus 3 calibrated 3D LUTs (CinePrint 2383, Nordic Mist, Sunlit Gold) synced across Camera, Editor, and Batch Export."
-                )
-
-                WhatsNewItem(
-                    icon = Icons.Default.LensBlur,
-                    iconTint = AccentPink,
-                    title = if (isKhmer) "ពន្លឺកែវលែន Halation & Anamorphic Streak" else "Optical Film Halation & Anamorphic Lens Streak",
-                    description = if (isKhmer)
-                        "បន្ថែមមុខងារពន្លឺគែមហ្វីលក្រហម 35mm Halation, ខ្សែពន្លឺកែវ Anamorphic និងប៊ូតុង Lens Mood រហ័សនៅក្នុង Effects។"
-                    else
-                        "On-device 35mm red-amber Film Halation, horizontal Anamorphic Lens Streak flare, and 1-tap Lens Mood quick chips inside Adjust > Effects."
+                        "Renamed film looks and frames to original studio names (Tungsten 800T, Vivid Chrome 50, Archival 400, Golden 200, Instant) and removed unused metered cloud SDKs."
                 )
 
                 WhatsNewItem(
                     icon = Icons.Default.Speed,
                     iconTint = AccentCyan,
-                    title = if (isKhmer) "ម៉ាស៊ីនកែលម្អ 4K លឿនជាងមុន & Smart Enhance" else "Faster 4K Quality Engine & Smart Enhance",
+                    title = if (isKhmer) "កាមេរ៉ាថតរហ័ស & ដំណើរការច្រើន Core" else "Instant Shutter Unlock & Multi-Core Polish",
                     description = if (isKhmer)
-                        "កាត់បន្ថយការប្រើប្រាស់អង្គចងចាំដល់ ៣ដងសម្រាប់រូបភាព 4K បន្ថែមកម្រិតខ្លាំង-ស្រាលលើ Smart Enhance និងការពង្រឹងល្បឿនក្នុង Editor។"
+                        "ដោះសោប៊ូតុងថតភ្លាមៗក្រោយពេលចាប់រូប ហើយបន្តកែលម្អគុណភាពរូបតាមបន្ទះច្រើន Core នៅផ្ទៃខាងក្រោយ។"
                     else
-                        "3-row sliding buffer sharpen and shadow denoise cut 4K memory overhead, paired with intensity-adjustable Smart Enhance scenes and faster interactive edits."
-                )
-
-                WhatsNewItem(
-                    icon = Icons.Default.Verified,
-                    iconTint = AccentPurple,
-                    title = if (isKhmer) "ម៉ាក Camma ពេញលេញ & ការកែលម្អ Studio UI" else "Unified Camma Identity & Studio Polish",
-                    description = if (isKhmer)
-                        "ប្ដូរឈ្មោះម៉ាក ម៉ាស៊ីនបោះត្រា ថតឯកសារនាំចេញ និងការពិនិត្យកំណែទៅជា Camma ព្រមទាំងកែលម្អទំហំប៊ូតុង និងផ្ទៃអេក្រង់គ្រប់ទម្រង់។"
-                    else
-                        "Complete Camma branding across studio exports, stamps, and update feeds, plus refined 48dp Darkroom controls and adaptive release polish."
+                        "Decoupled shutter release from background decode and strip-parallel quality polish so back-to-back shooting stays crisp and responsive."
                 )
             }
 
@@ -345,7 +339,9 @@ fun WhatsNewModal(
                     }
                 }
                 Spacer(modifier = Modifier.height(14.dp))
-            } else if (versionName.contains("beta.4", ignoreCase = true)) {
+            } else if (versionName.contains("beta.5", ignoreCase = true) ||
+                versionName.contains("beta.4", ignoreCase = true)
+            ) {
                 ActiveBetaReleaseCard(
                     lang = lang,
                     onClick = onCheckUpdates
@@ -403,6 +399,13 @@ fun WhatsNewModal(
                 Column {
                     Spacer(modifier = Modifier.height(10.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        WhatsNewItem(
+                            icon = Icons.Default.LensBlur,
+                            iconTint = AccentPink,
+                            title = "v3.0.0-beta.4: Fast Capture, Film Looks & Optical Halation",
+                            description = "Hardware viewfinder without live filter lag, instant shutter unlock, multi-core strip polish, Tungsten 800T / Vivid Chrome 50 / Archival 400 / Golden 200 presets, 3D LUTs, and 35mm Halation & Anamorphic Streak."
+                        )
+
                         WhatsNewItem(
                             icon = Icons.Default.AutoAwesome,
                             iconTint = AccentCyan,

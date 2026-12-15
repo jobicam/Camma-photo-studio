@@ -44,12 +44,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Camera
 import androidx.compose.material.icons.filled.CameraFront
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Flip
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.Grid4x4
 import androidx.compose.material.icons.filled.GridOn
 import androidx.compose.material.icons.filled.Hd
@@ -61,6 +63,7 @@ import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Verified
@@ -105,12 +108,16 @@ import com.example.model.CameraResolutionTier
 import com.example.model.CameraWhiteBalance
 import com.example.model.CropGridStyle
 import com.example.model.ExportFormat
+import com.example.model.LegalNoticeCategory
+import com.example.model.OpenSourceLicenseCatalog
 import com.example.model.SettingsCategory
 import com.example.model.StudioStampStyle
 import com.example.model.UpdateStatus
 import com.example.model.UserSettings
 import com.example.processing.AppUpdateChecker
 import com.example.ui.components.EditorTabOrderList
+import com.example.ui.components.LicensesSheetTab
+import com.example.ui.components.OpenSourceAndLegalSheet
 import com.example.ui.components.ResetPreferencesConfirmDialog
 import com.example.ui.components.SettingsCategoryChip
 import com.example.ui.components.SettingsGroupCard
@@ -154,6 +161,8 @@ fun SettingsScreen(
     val selectedCategory = uiState.settingsCategory
     var showWhatsNew by remember { mutableStateOf(false) }
     var showResetConfirm by remember { mutableStateOf(false) }
+    var showLicensesSheet by remember { mutableStateOf(false) }
+    var licensesInitialTab by remember { mutableStateOf(LicensesSheetTab.OPEN_SOURCE) }
     var isTabOrderExpanded by remember { mutableStateOf(true) }
 
     val scrollState = rememberScrollState()
@@ -1284,13 +1293,14 @@ fun SettingsScreen(
                             accentColor = SuccessGreen
                         )
 
-                        SettingsGroupCard {
-                            // Version & Changelog Row
+                        SettingsGroupCard(modifier = Modifier.testTag("settings_about_card")) {
+                            // Redesigned Identity, Copyright & Changelog Header Row
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .bounceClickable(pressedScale = 0.98f) { showWhatsNew = true }
-                                    .padding(14.dp),
+                                    .padding(14.dp)
+                                    .testTag("settings_about_identity_row"),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -1301,19 +1311,48 @@ fun SettingsScreen(
                                     SettingsIconBadge(icon = Icons.Default.AutoAwesome, tint = AccentCyan)
                                     Spacer(modifier = Modifier.width(12.dp))
                                     Column {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Text(
+                                                text = "Camma Photo Studio",
+                                                fontSize = 14.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = TextPrimary
+                                            )
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(6.dp))
+                                                    .background(AccentAmber.copy(alpha = 0.16f))
+                                                    .border(1.dp, AccentAmber.copy(alpha = 0.42f), RoundedCornerShape(6.dp))
+                                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                                            ) {
+                                                Text(
+                                                    text = AppStrings.proprietaryRightsBadge(lang),
+                                                    fontSize = 9.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = AccentAmber,
+                                                    maxLines = 1,
+                                                    softWrap = false
+                                                )
+                                            }
+                                        }
                                         Text(
-                                            text = "Camma Photo Studio",
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = TextPrimary
+                                            text = "v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
+                                            fontSize = 12.sp,
+                                            color = AccentCyan,
+                                            fontWeight = FontWeight.Medium
                                         )
                                         Text(
-                                            text = "Version ${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
-                                            fontSize = 12.sp,
+                                            text = AppStrings.proprietaryAppSub(lang),
+                                            fontSize = 11.sp,
                                             color = TextSecondary
                                         )
                                     }
                                 }
+
+                                Spacer(modifier = Modifier.width(8.dp))
 
                                 Box(
                                     modifier = Modifier
@@ -1420,6 +1459,7 @@ fun SettingsScreen(
                                     val daysLeft = remember(milestone.id) { BetaReleaseSchedule.daysUntil(milestone) }
                                     val schedColor = when {
                                         daysLeft <= 0L -> SuccessGreen
+                                        milestone.id == "beta5" -> AccentCyan
                                         milestone.id == "beta4" -> AccentPurple
                                         milestone.id == "beta3" -> AccentCyan
                                         else -> AccentAmber
@@ -1478,7 +1518,10 @@ fun SettingsScreen(
 
                                     SettingsHairlineDivider()
                                 }
-                            } else if (BuildConfig.VERSION_NAME.contains("beta.4", ignoreCase = true)) {
+                            } else if (BuildConfig.VERSION_NAME.contains("beta.5", ignoreCase = true) ||
+                                BuildConfig.VERSION_NAME.contains("beta.4", ignoreCase = true)
+                            ) {
+                                val isBeta5 = BuildConfig.VERSION_NAME.contains("beta.5", ignoreCase = true)
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -1486,7 +1529,7 @@ fun SettingsScreen(
                                             showWhatsNew = true
                                         }
                                         .padding(14.dp)
-                                        .testTag("settings_beta4_active_row"),
+                                        .testTag(if (isBeta5) "settings_beta5_active_row" else "settings_beta4_active_row"),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -1498,13 +1541,13 @@ fun SettingsScreen(
                                         Spacer(modifier = Modifier.width(12.dp))
                                         Column {
                                             Text(
-                                                text = AppStrings.beta4ActiveTitle(lang),
+                                                text = if (isBeta5) AppStrings.beta5ActiveTitle(lang) else AppStrings.beta4ActiveTitle(lang),
                                                 fontSize = 14.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = TextPrimary
                                             )
                                             Text(
-                                                text = AppStrings.beta4ReleaseDateLabel(lang),
+                                                text = if (isBeta5) AppStrings.beta5ReleaseDateLabel(lang) else AppStrings.beta4ReleaseDateLabel(lang),
                                                 fontSize = 11.sp,
                                                 color = TextSecondary
                                             )
@@ -1521,7 +1564,7 @@ fun SettingsScreen(
                                             .padding(horizontal = 10.dp, vertical = 6.dp)
                                     ) {
                                         Text(
-                                            text = AppStrings.beta4ActiveBadge(lang),
+                                            text = if (isBeta5) AppStrings.beta5ActiveBadge(lang) else AppStrings.beta4ActiveBadge(lang),
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = SuccessGreen,
@@ -1547,20 +1590,94 @@ fun SettingsScreen(
 
                             SettingsHairlineDivider()
 
-                            // Privacy guarantee note
+                            // Open-Source Licenses & Legal Notices Row
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(14.dp),
+                                    .heightIn(min = 60.dp)
+                                    .bounceClickable(pressedScale = 0.98f) {
+                                        licensesInitialTab = LicensesSheetTab.OPEN_SOURCE
+                                        showLicensesSheet = true
+                                    }
+                                    .padding(14.dp)
+                                    .testTag("settings_open_source_licenses_row"),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    SettingsIconBadge(icon = Icons.Default.Gavel, tint = AccentPurple)
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Column {
+                                        Text(
+                                            text = AppStrings.openSourceLicensesTitle(lang),
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = TextPrimary
+                                        )
+                                        Text(
+                                            text = AppStrings.openSourceLicensesSummary(
+                                                runtimeCount = OpenSourceLicenseCatalog.RUNTIME_COUNT,
+                                                legalCount = LegalNoticeCategory.entries.size,
+                                                lang = lang
+                                            ),
+                                            fontSize = 11.sp,
+                                            color = TextSecondary
+                                        )
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.width(8.dp))
+
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    contentDescription = AppStrings.openSourceLicensesTitle(lang),
+                                    tint = TextSecondary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+
+                            SettingsHairlineDivider()
+
+                            // On-Device Privacy & Biometric Guard Row (opens Legal & Laws tab)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .bounceClickable(pressedScale = 0.98f) {
+                                        licensesInitialTab = LicensesSheetTab.LEGAL_LAWS
+                                        showLicensesSheet = true
+                                    }
+                                    .padding(14.dp)
+                                    .testTag("settings_privacy_biometrics_row"),
                                 verticalAlignment = Alignment.Top
                             ) {
-                                SettingsIconBadge(icon = Icons.Default.Security, tint = AccentAmber)
+                                SettingsIconBadge(icon = Icons.Default.Shield, tint = SuccessGreen)
                                 Spacer(modifier = Modifier.width(12.dp))
-                                Text(
-                                    text = AppStrings.privacyNote(lang),
-                                    fontSize = 11.sp,
-                                    color = TextSecondary,
-                                    lineHeight = 16.sp
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = AppStrings.privacyBiometricsTitle(lang),
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = TextPrimary
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = AppStrings.privacyNote(lang),
+                                        fontSize = 11.sp,
+                                        color = TextSecondary,
+                                        lineHeight = 16.sp
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    contentDescription = AppStrings.privacyBiometricsTitle(lang),
+                                    tint = TextSecondary,
+                                    modifier = Modifier
+                                        .padding(top = 8.dp)
+                                        .size(20.dp)
                                 )
                             }
                         }
@@ -1597,6 +1714,15 @@ fun SettingsScreen(
                 onDownloadAndInstall = { onReady -> viewModel.downloadAndInstallUpdate(onReady) },
                 onCancelDownload = { viewModel.cancelApkDownload() },
                 onDismiss = { viewModel.dismissUpdateDialog() }
+            )
+        }
+
+        // Open-Source Licenses & Legal Notices Sheet
+        if (showLicensesSheet) {
+            OpenSourceAndLegalSheet(
+                lang = lang,
+                initialTab = licensesInitialTab,
+                onDismiss = { showLicensesSheet = false }
             )
         }
 

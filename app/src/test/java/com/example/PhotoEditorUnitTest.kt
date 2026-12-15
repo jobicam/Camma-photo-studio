@@ -1325,10 +1325,11 @@ class PhotoEditorUnitTest {
         assertTrue(com.example.processing.AppUpdateChecker.compareSemanticVersions("3.0.0-rc.1", "3.0.0-beta.3") > 0)
         assertTrue(com.example.processing.AppUpdateChecker.compareSemanticVersions("3.0.0", "3.0.0-beta.3") > 0)
 
-        // 2. BetaReleaseSchedule keeps Beta 2 (Dec 11), Beta 3 (Dec 26), and Beta 4 (Jan 10) milestones
+        // 2. BetaReleaseSchedule keeps Beta 2 (Dec 11), Beta 3 (Dec 26), Beta 4 (Jan 10), and Beta 5 (Jan 24) milestones
         val beta2 = com.example.model.BetaReleaseSchedule.BETA_2
         val beta3 = com.example.model.BetaReleaseSchedule.BETA_3
         val beta4 = com.example.model.BetaReleaseSchedule.BETA_4
+        val beta5 = com.example.model.BetaReleaseSchedule.BETA_5
         assertEquals("beta2", beta2.id)
         assertEquals("3.0.0-beta.2", beta2.versionName)
         assertEquals(25L, beta2.versionCode)
@@ -1343,7 +1344,12 @@ class PhotoEditorUnitTest {
         assertEquals("3.0.0-beta.4", beta4.versionName)
         assertEquals(27L, beta4.versionCode)
         assertEquals("2027-01-10", beta4.targetDateIso)
-        assertEquals(listOf(beta2, beta3, beta4), com.example.model.BetaReleaseSchedule.MILESTONES)
+
+        assertEquals("beta5", beta5.id)
+        assertEquals("3.0.0-beta.5", beta5.versionName)
+        assertEquals(29L, beta5.versionCode)
+        assertEquals("2027-01-24", beta5.targetDateIso)
+        assertEquals(listOf(beta2, beta3, beta4, beta5), com.example.model.BetaReleaseSchedule.MILESTONES)
 
         // 3. upcomingMilestones filters accurately based on installed SemVer
         val upcomingFromBeta1 = com.example.model.BetaReleaseSchedule.upcomingMilestones(
@@ -1351,28 +1357,35 @@ class PhotoEditorUnitTest {
             "3.0.0-beta.1",
             com.example.processing.AppUpdateChecker::compareSemanticVersions
         )
-        assertEquals(listOf(beta2, beta3, beta4), upcomingFromBeta1)
+        assertEquals(listOf(beta2, beta3, beta4, beta5), upcomingFromBeta1)
 
         val upcomingFromBeta2 = com.example.model.BetaReleaseSchedule.upcomingMilestones(
             25L,
             "3.0.0-beta.2",
             com.example.processing.AppUpdateChecker::compareSemanticVersions
         )
-        assertEquals(listOf(beta3, beta4), upcomingFromBeta2)
+        assertEquals(listOf(beta3, beta4, beta5), upcomingFromBeta2)
 
         val upcomingFromBeta3 = com.example.model.BetaReleaseSchedule.upcomingMilestones(
             26L,
             "3.0.0-beta.3",
             com.example.processing.AppUpdateChecker::compareSemanticVersions
         )
-        assertEquals(listOf(beta4), upcomingFromBeta3)
+        assertEquals(listOf(beta4, beta5), upcomingFromBeta3)
 
         val upcomingFromBeta4 = com.example.model.BetaReleaseSchedule.upcomingMilestones(
             27L,
             "3.0.0-beta.4",
             com.example.processing.AppUpdateChecker::compareSemanticVersions
         )
-        assertTrue(upcomingFromBeta4.isEmpty())
+        assertEquals(listOf(beta5), upcomingFromBeta4)
+
+        val upcomingFromBeta5 = com.example.model.BetaReleaseSchedule.upcomingMilestones(
+            29L,
+            "3.0.0-beta.5",
+            com.example.processing.AppUpdateChecker::compareSemanticVersions
+        )
+        assertTrue(upcomingFromBeta5.isEmpty())
 
         // 4. Countdown days calculation for Beta 3 (Dec 26, 2026)
         fun decDayMillis(dayOfMonth: Int): Long {

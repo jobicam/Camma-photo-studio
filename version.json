@@ -1,7 +1,7 @@
 {
-  "versionCode": 28,
-  "versionName": "3.0.0-beta.4",
-  "releaseNotes": "Camma Beta 4 (v3.0.0-beta.4): Instant hardware-accelerated camera viewfinder without live filter frame overhead, front/rear lens switching and orientation fixes, calibrated analog film stocks & 3D LUTs, optical Film Halation & Anamorphic Streak, parallel strip 4K quality engine with instant shutter unlock, and unified Camma branding.",
-  "downloadUrl": "https://github.com/jobicam/Camma-photo-studio/releases/download/v3.0.0-beta.4/Camma.apk",
+  "versionCode": 29,
+  "versionName": "3.0.0-beta.5",
+  "releaseNotes": "Camma Beta 5 (v3.0.0-beta.5): Redesigned Settings About & Licensing hub, interactive Open-Source Licenses & Legal Notices sheet (Apache 2.0, MIT, EPL 1.0, SIL OFL 1.1), biometric & camera consent compliance disclosures, proprietary All Rights Reserved protection, and trademark-clean presets.",
+  "downloadUrl": "https://github.com/jobicam/Camma-photo-studio/releases/download/v3.0.0-beta.5/Camma.apk",
   "mandatory": false
 }
