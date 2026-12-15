@@ -1,10 +1,6 @@
 package com.example.ui.components
 
-import android.content.Intent
-import android.net.Uri
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -35,9 +31,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.InstallMobile
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
@@ -48,16 +42,12 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -71,7 +61,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
-import com.example.model.ApkDownloadState
 import com.example.model.AppLanguage
 import com.example.model.BetaMilestone
 import com.example.model.BetaReleaseSchedule
@@ -84,15 +73,12 @@ import com.example.ui.theme.ErrorRed
 import com.example.ui.theme.StudioBorder
 import com.example.ui.theme.StudioCard
 import com.example.ui.theme.StudioSurface
-import com.example.ui.theme.StudioSurfaceVariant
 import com.example.ui.theme.SuccessGreen
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.util.AppStrings
-import java.io.File
 import java.text.DateFormat
 import java.util.Date
-import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -100,51 +86,13 @@ fun UpdateCheckerModal(
     updateStatus: UpdateStatus,
     lastCheckedMillis: Long,
     lang: AppLanguage = AppLanguage.SYSTEM,
-    apkDownloadState: ApkDownloadState = ApkDownloadState.Idle,
     onCheckAgain: () -> Unit,
     onOpenWhatsNew: () -> Unit,
-    onDownloadAndInstall: ((File) -> Unit) -> Unit = {},
-    onCancelDownload: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
-    var pendingInstallFile by remember { mutableStateOf<File?>(null) }
-
-    val startPackageInstaller: (File) -> Unit = remember(context) {
-        { apkFile ->
-            try {
-                context.startActivity(AppUpdateChecker.createInstallApkIntent(context, apkFile))
-            } catch (_: Exception) {
-                Toast.makeText(context, "Unable to launch package installer", Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
-
-    val unknownSourcesLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult()
-    ) {
-        val queuedFile = pendingInstallFile
-        pendingInstallFile = null
-        if (queuedFile != null && AppUpdateChecker.canInstallPackages(context) && AppUpdateChecker.isValidApkFile(queuedFile)) {
-            startPackageInstaller(queuedFile)
-        }
-    }
-
-    val installOrRequestPermission: (File) -> Unit = { apkFile ->
-        if (AppUpdateChecker.canInstallPackages(context)) {
-            startPackageInstaller(apkFile)
-        } else {
-            pendingInstallFile = apkFile
-            Toast.makeText(context, AppStrings.allowInstallPermissionHint(lang), Toast.LENGTH_LONG).show()
-            try {
-                unknownSourcesLauncher.launch(AppUpdateChecker.createManageUnknownSourcesIntent(context))
-            } catch (_: Exception) {
-                startPackageInstaller(apkFile)
-            }
-        }
-    }
 
     val formattedTime = remember(lastCheckedMillis) {
         if (lastCheckedMillis <= 0L) {
@@ -390,394 +338,120 @@ fun UpdateCheckerModal(
 
             val customLinkEnabled = AppUpdateChecker.isCustomLinkEnabled()
 
-            // Download / Direct In-App Install CTA when available
+            // Play-Compliant External Release Page CTA when available
             AnimatedVisibility(
                 visible = updateStatus is UpdateStatus.UpdateAvailable,
                 enter = fadeIn(tween(200)) + expandVertically(tween(220)),
                 exit = fadeOut(tween(150)) + shrinkVertically(tween(180))
             ) {
                 if (updateStatus is UpdateStatus.UpdateAvailable) {
-                    if (updateStatus.downloadUrl.isNotBlank()) {
-                        val isDirectApk = AppUpdateChecker.isDirectApkUrl(updateStatus.downloadUrl)
-                        val openBrowserAction = {
-                            if (customLinkEnabled) {
-                                try {
-                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(updateStatus.downloadUrl)).apply {
-                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                    }
-                                    context.startActivity(intent)
-                                } catch (_: Exception) {
-                                    Toast.makeText(context, "Unable to open update link", Toast.LENGTH_SHORT).show()
-                                }
+                    val resolvedReleaseUrl = AppUpdateChecker.resolveExternalReleaseUrl(updateStatus.downloadUrl)
+                    val openBrowserAction = {
+                        if (customLinkEnabled) {
+                            try {
+                                context.startActivity(
+                                    AppUpdateChecker.createOpenReleasePageIntent(resolvedReleaseUrl)
+                                )
+                            } catch (_: Exception) {
+                                Toast.makeText(context, "Unable to open update link", Toast.LENGTH_SHORT).show()
                             }
                         }
+                    }
 
-                        Column {
-                            Spacer(modifier = Modifier.height(12.dp))
+                    Column {
+                        Spacer(modifier = Modifier.height(12.dp))
 
-                            if (isDirectApk) {
-                                when (apkDownloadState) {
-                                    is ApkDownloadState.Downloading -> {
-                                        Column(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .background(StudioCard)
-                                                .border(1.dp, AccentAmber.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
-                                                .padding(12.dp)
-                                                .testTag("apk_download_progress_card")
-                                        ) {
-                                            val downloadedMb = apkDownloadState.bytesDownloaded / (1024.0 * 1024.0)
-                                            val sizeText = if (apkDownloadState.totalBytes > 0L) {
-                                                val totalMb = apkDownloadState.totalBytes / (1024.0 * 1024.0)
-                                                val pct = ((apkDownloadState.progress ?: 0f) * 100f).toInt()
-                                                String.format(Locale.US, "%.1f / %.1f MB (%d%%)", downloadedMb, totalMb, pct)
-                                            } else {
-                                                String.format(Locale.US, "%.1f MB", downloadedMb)
-                                            }
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Text(
-                                                    text = AppStrings.downloadingApkLabel(lang),
-                                                    fontSize = 12.sp,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    color = TextPrimary
-                                                )
-                                                Text(
-                                                    text = sizeText,
-                                                    fontSize = 11.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = AccentAmber
-                                                )
-                                            }
-                                            Spacer(modifier = Modifier.height(8.dp))
-                                            val progress = apkDownloadState.progress
-                                            if (progress != null) {
-                                                LinearProgressIndicator(
-                                                    progress = { progress },
-                                                    color = AccentAmber,
-                                                    trackColor = StudioSurfaceVariant,
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .height(6.dp)
-                                                        .clip(RoundedCornerShape(4.dp))
-                                                )
-                                            } else {
-                                                LinearProgressIndicator(
-                                                    color = AccentAmber,
-                                                    trackColor = StudioSurfaceVariant,
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .height(6.dp)
-                                                        .clip(RoundedCornerShape(4.dp))
-                                                )
-                                            }
-                                            Spacer(modifier = Modifier.height(10.dp))
-                                            OutlinedButton(
-                                                onClick = onCancelDownload,
-                                                shape = RoundedCornerShape(10.dp),
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .height(40.dp)
-                                                    .testTag("cancel_apk_download_button")
-                                            ) {
-                                                Text(
-                                                    text = AppStrings.cancel(lang),
-                                                    color = TextPrimary,
-                                                    fontSize = 12.sp,
-                                                    fontWeight = FontWeight.SemiBold
-                                                )
-                                            }
-                                        }
-                                    }
-
-                                    is ApkDownloadState.ReadyToInstall -> {
-                                        val readyMb = String.format(Locale.US, "%.1f MB", apkDownloadState.fileSizeBytes / (1024.0 * 1024.0))
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .background(SuccessGreen.copy(alpha = 0.12f))
-                                                .border(1.dp, SuccessGreen.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
-                                                .padding(horizontal = 10.dp, vertical = 7.dp),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Icon(
-                                                    imageVector = Icons.Default.CheckCircle,
-                                                    contentDescription = null,
-                                                    tint = SuccessGreen,
-                                                    modifier = Modifier.size(16.dp)
-                                                )
-                                                Spacer(modifier = Modifier.width(6.dp))
-                                                Text(
-                                                    text = AppStrings.apkReadyToInstallLabel(lang),
-                                                    fontSize = 11.sp,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    color = TextPrimary
-                                                )
-                                            }
-                                            Text(
-                                                text = readyMb,
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = SuccessGreen
-                                            )
-                                        }
-                                        Spacer(modifier = Modifier.height(8.dp))
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            val installInteraction = remember { MutableInteractionSource() }
-                                            Button(
-                                                onClick = { installOrRequestPermission(File(apkDownloadState.apkFilePath)) },
-                                                interactionSource = installInteraction,
-                                                colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen),
-                                                shape = RoundedCornerShape(12.dp),
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .height(48.dp)
-                                                    .pressBounce(installInteraction, pressedScale = 0.96f)
-                                                    .testTag("install_apk_now_button")
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.InstallMobile,
-                                                    contentDescription = null,
-                                                    tint = Color.Black,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                                Spacer(modifier = Modifier.width(8.dp))
-                                                Text(
-                                                    text = AppStrings.installApkNow(lang),
-                                                    color = Color.Black,
-                                                    fontWeight = FontWeight.Bold,
-                                                    fontSize = 14.sp,
-                                                    maxLines = 1,
-                                                    softWrap = false
-                                                )
-                                            }
-
-                                            if (customLinkEnabled) {
-                                                val browserInteraction = remember { MutableInteractionSource() }
-                                                OutlinedButton(
-                                                    onClick = openBrowserAction,
-                                                    interactionSource = browserInteraction,
-                                                    shape = RoundedCornerShape(12.dp),
-                                                    modifier = Modifier
-                                                        .size(48.dp)
-                                                        .pressBounce(browserInteraction, pressedScale = 0.92f)
-                                                        .testTag("open_browser_fallback_button"),
-                                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                                                        contentDescription = AppStrings.openInBrowserLabel(lang),
-                                                        tint = TextSecondary,
-                                                        modifier = Modifier.size(18.dp)
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                    is ApkDownloadState.Idle,
-                                    is ApkDownloadState.Failed -> {
-                                        if (apkDownloadState is ApkDownloadState.Failed) {
-                                            Text(
-                                                text = apkDownloadState.message,
-                                                fontSize = 11.sp,
-                                                color = ErrorRed,
-                                                lineHeight = 15.sp,
-                                                modifier = Modifier.padding(bottom = 8.dp)
-                                            )
-                                        }
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            val downloadInteraction = remember { MutableInteractionSource() }
-                                            Button(
-                                                onClick = { onDownloadAndInstall(installOrRequestPermission) },
-                                                interactionSource = downloadInteraction,
-                                                colors = ButtonDefaults.buttonColors(containerColor = AccentAmber),
-                                                shape = RoundedCornerShape(12.dp),
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .height(48.dp)
-                                                    .pressBounce(downloadInteraction, pressedScale = 0.96f)
-                                                    .testTag("open_update_url_button")
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Download,
-                                                    contentDescription = null,
-                                                    tint = Color.Black,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                                Spacer(modifier = Modifier.width(8.dp))
-                                                Text(
-                                                    text = AppStrings.downloadApkUpdate(lang),
-                                                    color = Color.Black,
-                                                    fontWeight = FontWeight.Bold,
-                                                    fontSize = 14.sp,
-                                                    maxLines = 1,
-                                                    softWrap = false
-                                                )
-                                            }
-
-                                            if (customLinkEnabled) {
-                                                val browserInteraction = remember { MutableInteractionSource() }
-                                                OutlinedButton(
-                                                    onClick = openBrowserAction,
-                                                    interactionSource = browserInteraction,
-                                                    shape = RoundedCornerShape(12.dp),
-                                                    modifier = Modifier
-                                                        .size(48.dp)
-                                                        .pressBounce(browserInteraction, pressedScale = 0.92f)
-                                                        .testTag("open_browser_fallback_button"),
-                                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                                                        contentDescription = AppStrings.openInBrowserLabel(lang),
-                                                        tint = AccentAmber,
-                                                        modifier = Modifier.size(18.dp)
-                                                    )
-                                                }
-
-                                                val copyInteraction = remember { MutableInteractionSource() }
-                                                OutlinedButton(
-                                                    onClick = {
-                                                        clipboardManager.setText(AnnotatedString(updateStatus.downloadUrl))
-                                                        Toast.makeText(context, AppStrings.linkCopiedToast(lang), Toast.LENGTH_SHORT).show()
-                                                    },
-                                                    interactionSource = copyInteraction,
-                                                    shape = RoundedCornerShape(12.dp),
-                                                    modifier = Modifier
-                                                        .size(48.dp)
-                                                        .pressBounce(copyInteraction, pressedScale = 0.92f)
-                                                        .testTag("copy_update_url_button"),
-                                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Default.ContentCopy,
-                                                        contentDescription = AppStrings.linkCopiedToast(lang),
-                                                        tint = AccentAmber,
-                                                        modifier = Modifier.size(18.dp)
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            } else if (customLinkEnabled) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    val downloadInteraction = remember { MutableInteractionSource() }
-                                    Button(
-                                        onClick = openBrowserAction,
-                                        interactionSource = downloadInteraction,
-                                        colors = ButtonDefaults.buttonColors(containerColor = AccentAmber),
-                                        shape = RoundedCornerShape(12.dp),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(48.dp)
-                                            .pressBounce(downloadInteraction, pressedScale = 0.96f)
-                                            .testTag("open_update_url_button")
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                                            contentDescription = null,
-                                            tint = Color.Black,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text(
-                                            text = AppStrings.downloadUpdate(lang),
-                                            color = Color.Black,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 14.sp,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
-                                    }
-
-                                    val copyInteraction = remember { MutableInteractionSource() }
-                                    OutlinedButton(
-                                        onClick = {
-                                            clipboardManager.setText(AnnotatedString(updateStatus.downloadUrl))
-                                            Toast.makeText(context, AppStrings.linkCopiedToast(lang), Toast.LENGTH_SHORT).show()
-                                        },
-                                        interactionSource = copyInteraction,
-                                        shape = RoundedCornerShape(12.dp),
-                                        modifier = Modifier
-                                            .size(48.dp)
-                                            .pressBounce(copyInteraction, pressedScale = 0.92f)
-                                            .testTag("copy_update_url_button"),
-                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.ContentCopy,
-                                            contentDescription = AppStrings.linkCopiedToast(lang),
-                                            tint = AccentAmber,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                }
-                            } else {
-                                Row(
+                        if (customLinkEnabled) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                val openReleaseInteraction = remember { MutableInteractionSource() }
+                                Button(
+                                    onClick = openBrowserAction,
+                                    interactionSource = openReleaseInteraction,
+                                    colors = ButtonDefaults.buttonColors(containerColor = AccentAmber),
+                                    shape = RoundedCornerShape(12.dp),
                                     modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(StudioCard)
-                                        .border(1.dp, StudioBorder, RoundedCornerShape(12.dp))
-                                        .padding(12.dp)
-                                        .testTag("custom_link_disabled_banner"),
-                                    verticalAlignment = Alignment.CenterVertically
+                                        .weight(1f)
+                                        .height(48.dp)
+                                        .pressBounce(openReleaseInteraction, pressedScale = 0.96f)
+                                        .testTag("open_update_url_button")
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.Lock,
+                                        imageVector = Icons.AutoMirrored.Filled.OpenInNew,
                                         contentDescription = null,
-                                        tint = AccentAmber,
-                                        modifier = Modifier.size(16.dp)
+                                        tint = Color.Black,
+                                        modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = AppStrings.externalLinksDisabledInBeta1Note(lang),
-                                        fontSize = 11.sp,
-                                        color = TextSecondary,
-                                        lineHeight = 15.sp
+                                        text = AppStrings.downloadUpdate(lang),
+                                        color = Color.Black,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+
+                                val copyInteraction = remember { MutableInteractionSource() }
+                                OutlinedButton(
+                                    onClick = {
+                                        clipboardManager.setText(AnnotatedString(resolvedReleaseUrl))
+                                        Toast.makeText(context, AppStrings.linkCopiedToast(lang), Toast.LENGTH_SHORT).show()
+                                    },
+                                    interactionSource = copyInteraction,
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .pressBounce(copyInteraction, pressedScale = 0.92f)
+                                        .testTag("copy_update_url_button"),
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.ContentCopy,
+                                        contentDescription = AppStrings.copyUpdateLinkLabel(lang),
+                                        tint = AccentAmber,
+                                        modifier = Modifier.size(18.dp)
                                     )
                                 }
                             }
+                        } else {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(StudioCard)
+                                    .border(1.dp, StudioBorder, RoundedCornerShape(12.dp))
+                                    .padding(12.dp)
+                                    .testTag("custom_link_disabled_banner"),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Lock,
+                                    contentDescription = null,
+                                    tint = AccentAmber,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = AppStrings.externalLinksDisabledInBeta1Note(lang),
+                                    fontSize = 11.sp,
+                                    color = TextSecondary,
+                                    lineHeight = 15.sp
+                                )
+                            }
+                        }
 
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = AppStrings.directUpdateHint(lang),
-                                fontSize = 11.sp,
-                                color = TextSecondary,
-                                lineHeight = 15.sp
-                            )
-                        }
-                    } else {
-                        Column {
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Text(
-                                text = AppStrings.noDownloadLinkHint(lang),
-                                fontSize = 11.sp,
-                                color = AccentAmber,
-                                lineHeight = 15.sp
-                            )
-                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = AppStrings.playCompliantUpdateHint(lang),
+                            fontSize = 11.sp,
+                            color = TextSecondary,
+                            lineHeight = 15.sp
+                        )
                     }
                 }
             }
@@ -805,7 +479,8 @@ fun UpdateCheckerModal(
                     }
                 }
             } else if (updateStatus !is UpdateStatus.UpdateAvailable &&
-                (BuildConfig.VERSION_NAME.contains("beta.5", ignoreCase = true) ||
+                (BuildConfig.VERSION_NAME.contains("rc.", ignoreCase = true) ||
+                    BuildConfig.VERSION_NAME.contains("beta.5", ignoreCase = true) ||
                     BuildConfig.VERSION_NAME.contains("beta.4", ignoreCase = true))
             ) {
                 Spacer(modifier = Modifier.height(12.dp))
@@ -914,6 +589,7 @@ fun BetaMilestoneCard(
     val daysLeft = remember(milestone.id) { BetaReleaseSchedule.daysUntil(milestone) }
     val badgeColor = when {
         daysLeft <= 0L -> SuccessGreen
+        milestone.id == "rc1" -> SuccessGreen
         milestone.id == "beta5" -> AccentCyan
         milestone.id == "beta4" -> AccentPurple
         milestone.id == "beta3" -> AccentCyan
@@ -1004,7 +680,28 @@ fun ActiveBetaReleaseCard(
     onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val isRc1 = BuildConfig.VERSION_NAME.contains("rc.", ignoreCase = true)
     val isBeta5 = BuildConfig.VERSION_NAME.contains("beta.5", ignoreCase = true)
+    val cardTag = when {
+        isRc1 -> "rc1_active_release_card"
+        isBeta5 -> "beta5_active_release_card"
+        else -> "beta4_active_release_card"
+    }
+    val cardTitle = when {
+        isRc1 -> AppStrings.rc1ActiveTitle(lang)
+        isBeta5 -> AppStrings.beta5ActiveTitle(lang)
+        else -> AppStrings.beta4ActiveTitle(lang)
+    }
+    val cardBadge = when {
+        isRc1 -> AppStrings.rc1ActiveBadge(lang)
+        isBeta5 -> AppStrings.beta5ActiveBadge(lang)
+        else -> AppStrings.beta4ActiveBadge(lang)
+    }
+    val cardSummary = when {
+        isRc1 -> AppStrings.rc1ActiveSummary(lang)
+        isBeta5 -> AppStrings.beta5ActiveSummary(lang)
+        else -> AppStrings.beta4ActiveSummary(lang)
+    }
     val cardModifier = modifier
         .fillMaxWidth()
         .clip(RoundedCornerShape(12.dp))
@@ -1021,7 +718,7 @@ fun ActiveBetaReleaseCard(
             }
         }
         .padding(12.dp)
-        .testTag(if (isBeta5) "beta5_active_release_card" else "beta4_active_release_card")
+        .testTag(cardTag)
 
     Column(
         modifier = cardModifier,
@@ -1044,7 +741,7 @@ fun ActiveBetaReleaseCard(
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = if (isBeta5) AppStrings.beta5ActiveTitle(lang) else AppStrings.beta4ActiveTitle(lang),
+                    text = cardTitle,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary
@@ -1059,7 +756,7 @@ fun ActiveBetaReleaseCard(
                     .padding(horizontal = 8.dp, vertical = 4.dp)
             ) {
                 Text(
-                    text = if (isBeta5) AppStrings.beta5ActiveBadge(lang) else AppStrings.beta4ActiveBadge(lang),
+                    text = cardBadge,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                     color = SuccessGreen,
@@ -1069,7 +766,7 @@ fun ActiveBetaReleaseCard(
             }
         }
         Text(
-            text = if (isBeta5) AppStrings.beta5ActiveSummary(lang) else AppStrings.beta4ActiveSummary(lang),
+            text = cardSummary,
             fontSize = 11.sp,
             color = TextSecondary,
             lineHeight = 15.sp

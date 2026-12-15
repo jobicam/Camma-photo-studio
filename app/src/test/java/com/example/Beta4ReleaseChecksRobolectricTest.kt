@@ -47,18 +47,18 @@ class Beta4ReleaseChecksRobolectricTest {
 
     @Test
     fun versionPromotionAndBeta4RoadmapSemVer_areConsistent() {
-        assertEquals("3.0.0-beta.5", BuildConfig.VERSION_NAME)
-        assertEquals(29, BuildConfig.VERSION_CODE)
+        assertEquals("3.0.0-rc.1", BuildConfig.VERSION_NAME)
+        assertEquals(30, BuildConfig.VERSION_CODE)
 
         assertTrue(
             AppUpdateChecker.compareSemanticVersions(
                 BuildConfig.VERSION_NAME,
-                BetaReleaseSchedule.BETA_4.versionName
+                BetaReleaseSchedule.BETA_5.versionName
             ) > 0
         )
         assertTrue(
             AppUpdateChecker.compareSemanticVersions(
-                "3.0.0-rc.1",
+                "3.0.0",
                 BuildConfig.VERSION_NAME
             ) > 0
         )
@@ -68,7 +68,7 @@ class Beta4ReleaseChecksRobolectricTest {
             currentVersionName = BuildConfig.VERSION_NAME,
             compareSemVer = AppUpdateChecker::compareSemanticVersions
         )
-        assertTrue("No upcoming beta milestone should remain once Beta 5 is installed", upcoming.isEmpty())
+        assertTrue("No upcoming beta milestone should remain once RC 1 is installed", upcoming.isEmpty())
     }
 
     @Test
@@ -288,12 +288,12 @@ class Beta4ReleaseChecksRobolectricTest {
         }
 
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("beta5_active_release_card").performScrollTo().assertIsDisplayed()
-        composeTestRule.onNodeWithTag("beta5_schedule_card").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("rc1_active_release_card").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("rc1_schedule_card").assertDoesNotExist()
 
         showWhatsNew = true
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("upgraded_from_banner").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("beta5_active_release_card").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("rc1_active_release_card").performScrollTo().assertIsDisplayed()
     }
 }

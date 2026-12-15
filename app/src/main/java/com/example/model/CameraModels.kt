@@ -89,15 +89,64 @@ enum class CameraResolutionTier(val maxDimension: Int, val badge: String) {
     ULTRA_4K(3840, "4K")
 }
 
+enum class CameraFocusMode(val shortBadge: String) {
+    CONTINUOUS_AF("AF-C"),
+    SINGLE_TAP_AF("AF-S")
+}
+
+enum class CameraFocusStatus {
+    HUNTING,
+    LOCKED,
+    FAILED_LOW_CONTRAST,
+    AE_METERING_ONLY,
+    AE_AF_LOCKED
+}
+
 data class CameraFocusPoint(
     val x: Float,
     val y: Float,
     val locked: Boolean = false,
     val isAeAfLocked: Boolean = false,
-    val timestampMs: Long = System.currentTimeMillis()
+    val timestampMs: Long = System.currentTimeMillis(),
+    val status: CameraFocusStatus = when {
+        isAeAfLocked -> CameraFocusStatus.AE_AF_LOCKED
+        locked -> CameraFocusStatus.LOCKED
+        else -> CameraFocusStatus.HUNTING
+    },
+    val isAfSupported: Boolean = true
 )
 
 object CameraStudioUtils {
+
+    const val AF_POINT_SIZE = 0.12f
+    const val AE_AWB_POINT_SIZE = 0.22f
+
+    fun autoFocusControlMode(
+        focusMode: CameraFocusMode,
+        isAfSupported: Boolean
+    ): Int = when {
+        !isAfSupported -> CaptureRequest.CONTROL_AF_MODE_OFF
+        focusMode == CameraFocusMode.CONTINUOUS_AF -> CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE
+        else -> CaptureRequest.CONTROL_AF_MODE_AUTO
+    }
+
+    fun resolveFocusStatusAfterMetering(
+        isAfSupported: Boolean,
+        isFocusSuccessful: Boolean,
+        isAeAfLocked: Boolean
+    ): CameraFocusStatus = when {
+        isAeAfLocked -> CameraFocusStatus.AE_AF_LOCKED
+        !isAfSupported -> CameraFocusStatus.AE_METERING_ONLY
+        isFocusSuccessful -> CameraFocusStatus.LOCKED
+        else -> CameraFocusStatus.FAILED_LOW_CONTRAST
+    }
+
+    fun focusClearDelayMs(status: CameraFocusStatus): Long? = when (status) {
+        CameraFocusStatus.AE_AF_LOCKED -> null
+        CameraFocusStatus.FAILED_LOW_CONTRAST -> 2200L
+        CameraFocusStatus.HUNTING -> 4500L
+        CameraFocusStatus.LOCKED, CameraFocusStatus.AE_METERING_ONLY -> 2800L
+    }
 
     fun cropBitmapToAspectRatio(
         source: Bitmap,

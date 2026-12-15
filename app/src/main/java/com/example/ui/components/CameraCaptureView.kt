@@ -40,6 +40,7 @@ import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
+import androidx.camera.core.SurfaceOrientedMeteringPointFactory
 import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
@@ -163,7 +164,9 @@ import com.example.model.CameraAspectRatio
 import com.example.model.CameraCaptureMode
 import com.example.model.CameraEnhanceLevel
 import com.example.model.CameraFlashMode
+import com.example.model.CameraFocusMode
 import com.example.model.CameraFocusPoint
+import com.example.model.CameraFocusStatus
 import com.example.model.CameraGridMode
 import com.example.model.CameraResolutionTier
 import com.example.model.CameraStudioUtils
@@ -182,6 +185,7 @@ import com.example.ui.theme.AccentPurple
 import com.example.ui.theme.StudioBackground
 import com.example.ui.theme.StudioBorder
 import com.example.ui.theme.StudioCard
+import com.example.ui.theme.SuccessGreen
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.util.AppStrings
@@ -249,6 +253,8 @@ private fun buildProPreviewUseCase(
     initialRotation: Int,
     aspectRatio: CameraAspectRatio,
     whiteBalance: CameraWhiteBalance,
+    focusMode: CameraFocusMode,
+    isAfSupported: Boolean = true,
     enableStabilization: Boolean,
     surfaceProvider: Preview.SurfaceProvider
 ): Preview {
@@ -270,6 +276,10 @@ private fun buildProPreviewUseCase(
     runCatching {
         Camera2Interop.Extender(builder)
             .setCaptureRequestOption(CaptureRequest.CONTROL_AWB_MODE, whiteBalance.awbMetadataMode)
+            .setCaptureRequestOption(
+                CaptureRequest.CONTROL_AF_MODE,
+                CameraStudioUtils.autoFocusControlMode(focusMode, isAfSupported)
+            )
     }
     return builder.build().also { it.setSurfaceProvider(surfaceProvider) }
 }
@@ -281,6 +291,8 @@ private fun buildProImageCaptureUseCase(
     captureMode: CameraCaptureMode,
     aspectRatio: CameraAspectRatio,
     whiteBalance: CameraWhiteBalance,
+    focusMode: CameraFocusMode,
+    isAfSupported: Boolean = true,
     allowZsl: Boolean = true,
     allowExtendedCamera2: Boolean = true
 ): ImageCapture {
@@ -313,6 +325,10 @@ private fun buildProImageCaptureUseCase(
     runCatching {
         val extender = Camera2Interop.Extender(builder)
             .setCaptureRequestOption(CaptureRequest.CONTROL_AWB_MODE, whiteBalance.awbMetadataMode)
+            .setCaptureRequestOption(
+                CaptureRequest.CONTROL_AF_MODE,
+                CameraStudioUtils.autoFocusControlMode(focusMode, isAfSupported)
+            )
         if (allowExtendedCamera2 && captureMode != CameraCaptureMode.FAST_ZSL) {
             extender
                 .setCaptureRequestOption(CaptureRequest.EDGE_MODE, CaptureRequest.EDGE_MODE_HIGH_QUALITY)
@@ -562,6 +578,8 @@ fun CameraCaptureView(
     var enhanceLevel by rememberSaveable(defaultEnhanceLevel) { mutableStateOf(defaultEnhanceLevel) }
     var whiteBalance by rememberSaveable(defaultWhiteBalance) { mutableStateOf(defaultWhiteBalance) }
     var resolutionTier by rememberSaveable(defaultResolutionTier) { mutableStateOf(defaultResolutionTier) }
+    var focusMode by rememberSaveable { mutableStateOf(CameraFocusMode.CONTINUOUS_AF) }
+    var isAfSupported by remember { mutableStateOf(true) }
     var horizonRollDegrees by remember { mutableStateOf<Float?>(null) }
     var wasHorizonAligned by remember { mutableStateOf(false) }
 
@@ -578,6 +596,7 @@ fun CameraCaptureView(
 
     // Interactive Gesture & Capture Feedback State
     var focusPoint by remember { mutableStateOf<CameraFocusPoint?>(null) }
+    var focusRequestToken by remember { mutableIntStateOf(0) }
     var countdownSeconds by remember { mutableIntStateOf(0) }
     var showFrontScreenFlash by remember { mutableStateOf(false) }
     var showShutterBlink by remember { mutableStateOf(false) }
@@ -770,25 +789,29 @@ fun CameraCaptureView(
         boundCamera?.cameraControl?.setExposureCompensationIndex(clamped)
     }
 
-    // Auto-clear tap-to-focus reticle after 2.8 seconds (keep visible indefinitely when AF/AE locked)
-    LaunchedEffect(focusPoint?.timestampMs, focusPoint?.isAeAfLocked) {
+    // Auto-clear tap-to-focus reticle using status-aware dwell timing (locked stays visible)
+    LaunchedEffect(focusPoint?.timestampMs, focusPoint?.status) {
         val currentPoint = focusPoint ?: return@LaunchedEffect
-        if (currentPoint.isAeAfLocked) return@LaunchedEffect
+        val clearDelay = CameraStudioUtils.focusClearDelayMs(currentPoint.status) ?: return@LaunchedEffect
         val ts = currentPoint.timestampMs
-        delay(2800L)
-        if (focusPoint?.timestampMs == ts && focusPoint?.isAeAfLocked != true) {
+        delay(clearDelay)
+        if (focusPoint?.timestampMs == ts && !currentPoint.isAeAfLocked) {
             focusPoint = null
         }
     }
 
-    // Live White Balance updates without tearing down CameraX session
-    LaunchedEffect(whiteBalance, boundCamera) {
+    // Live White Balance & AF Mode updates without tearing down CameraX session
+    LaunchedEffect(whiteBalance, focusMode, isAfSupported, boundCamera) {
         val cam = boundCamera ?: return@LaunchedEffect
         runCatching {
             val c2Control = Camera2CameraControl.from(cam.cameraControl)
             c2Control.setCaptureRequestOptions(
                 CaptureRequestOptions.Builder()
                     .setCaptureRequestOption(CaptureRequest.CONTROL_AWB_MODE, whiteBalance.awbMetadataMode)
+                    .setCaptureRequestOption(
+                        CaptureRequest.CONTROL_AF_MODE,
+                        CameraStudioUtils.autoFocusControlMode(focusMode, isAfSupported)
+                    )
                     .build()
             )
         }
@@ -1007,6 +1030,8 @@ fun CameraCaptureView(
                     initialRotation = initialRotation,
                     aspectRatio = effectiveStreamAspect,
                     whiteBalance = whiteBalance,
+                    focusMode = focusMode,
+                    isAfSupported = isAfSupported,
                     enableStabilization = true,
                     surfaceProvider = previewView.surfaceProvider
                 )
@@ -1016,6 +1041,8 @@ fun CameraCaptureView(
                     captureMode = captureMode,
                     aspectRatio = effectiveStreamAspect,
                     whiteBalance = whiteBalance,
+                    focusMode = focusMode,
+                    isAfSupported = isAfSupported,
                     allowZsl = true,
                     allowExtendedCamera2 = true
                 )
@@ -1034,6 +1061,8 @@ fun CameraCaptureView(
                         initialRotation = initialRotation,
                         aspectRatio = effectiveStreamAspect,
                         whiteBalance = whiteBalance,
+                        focusMode = focusMode,
+                        isAfSupported = isAfSupported,
                         enableStabilization = false,
                         surfaceProvider = previewView.surfaceProvider
                     )
@@ -1043,6 +1072,8 @@ fun CameraCaptureView(
                         captureMode = captureMode,
                         aspectRatio = effectiveStreamAspect,
                         whiteBalance = whiteBalance,
+                        focusMode = focusMode,
+                        isAfSupported = isAfSupported,
                         allowZsl = false,
                         allowExtendedCamera2 = false
                     )
@@ -1059,6 +1090,10 @@ fun CameraCaptureView(
                 boundCapture.targetRotation = lastPhysicalRotation ?: initialRotation
                 imageCapture = boundCapture
                 boundCamera = camera
+                val afProbePoint = SurfaceOrientedMeteringPointFactory(1f, 1f).createPoint(0.5f, 0.5f)
+                val afProbeAction = FocusMeteringAction.Builder(afProbePoint, FocusMeteringAction.FLAG_AF).build()
+                isAfSupported = runCatching { camera.cameraInfo.isFocusMeteringSupported(afProbeAction) }
+                    .getOrDefault(true)
                 val zs = camera.cameraInfo.zoomState.value
                 minZoomRatio = zs?.minZoomRatio ?: 1.0f
                 maxZoomRatio = (zs?.maxZoomRatio ?: 4.0f).coerceAtLeast(minZoomRatio)
@@ -1369,10 +1404,105 @@ fun CameraCaptureView(
         }
     }
 
+    val triggerFocusAt: (Float, Float, Boolean) -> Unit = { x, y, lockAeAf ->
+        val cam = boundCamera
+        if (cam != null) {
+            val tapSessionToken = captureSessionToken
+            val reqToken = ++focusRequestToken
+            val factory = previewView.meteringPointFactory
+            val afPoint = factory.createPoint(x, y, CameraStudioUtils.AF_POINT_SIZE)
+            val aePoint = factory.createPoint(x, y, CameraStudioUtils.AE_AWB_POINT_SIZE)
+
+            val candidateBuilder = if (isAfSupported) {
+                FocusMeteringAction.Builder(afPoint, FocusMeteringAction.FLAG_AF)
+                    .addPoint(aePoint, FocusMeteringAction.FLAG_AE or FocusMeteringAction.FLAG_AWB)
+            } else {
+                FocusMeteringAction.Builder(aePoint, FocusMeteringAction.FLAG_AE or FocusMeteringAction.FLAG_AWB)
+            }
+            if (lockAeAf) {
+                candidateBuilder.disableAutoCancel()
+            } else {
+                candidateBuilder.setAutoCancelDuration(3, TimeUnit.SECONDS)
+            }
+            val candidateAction = candidateBuilder.build()
+            val effectiveAf = isAfSupported && runCatching {
+                cam.cameraInfo.isFocusMeteringSupported(candidateAction)
+            }.getOrDefault(isAfSupported)
+
+            val action = if (effectiveAf == isAfSupported) {
+                candidateAction
+            } else {
+                val aeOnlyBuilder = FocusMeteringAction.Builder(
+                    aePoint,
+                    FocusMeteringAction.FLAG_AE or FocusMeteringAction.FLAG_AWB
+                )
+                if (lockAeAf) {
+                    aeOnlyBuilder.disableAutoCancel()
+                } else {
+                    aeOnlyBuilder.setAutoCancelDuration(3, TimeUnit.SECONDS)
+                }
+                aeOnlyBuilder.build()
+            }
+
+            val tapTimestamp = System.currentTimeMillis()
+            val initialStatus = when {
+                lockAeAf -> CameraFocusStatus.AE_AF_LOCKED
+                !effectiveAf -> CameraFocusStatus.AE_METERING_ONLY
+                else -> CameraFocusStatus.HUNTING
+            }
+            focusPoint = CameraFocusPoint(
+                x = x,
+                y = y,
+                locked = false,
+                isAeAfLocked = lockAeAf,
+                timestampMs = tapTimestamp,
+                status = initialStatus,
+                isAfSupported = effectiveAf
+            )
+
+            val future = cam.cameraControl.startFocusAndMetering(action)
+            future.addListener({
+                runCatching {
+                    val res = future.get()
+                    if (isViewActive && captureSessionToken == tapSessionToken && focusRequestToken == reqToken) {
+                        val nextStatus = CameraStudioUtils.resolveFocusStatusAfterMetering(
+                            isAfSupported = effectiveAf,
+                            isFocusSuccessful = res.isFocusSuccessful,
+                            isAeAfLocked = lockAeAf
+                        )
+                        if (nextStatus == CameraFocusStatus.LOCKED) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        focusPoint = focusPoint?.copy(
+                            locked = res.isFocusSuccessful || !effectiveAf,
+                            status = nextStatus,
+                            isAfSupported = effectiveAf,
+                            timestampMs = System.currentTimeMillis()
+                        )
+                    }
+                }
+            }, ContextCompat.getMainExecutor(context))
+        }
+    }
+
+    val recenterAutofocus: () -> Unit = {
+        val cam = boundCamera
+        if (cam != null) {
+            focusRequestToken += 1
+            runCatching { cam.cameraControl.cancelFocusAndMetering() }
+            if (viewfinderSize.width > 1 && viewfinderSize.height > 1) {
+                triggerFocusAt(viewfinderSize.width / 2f, viewfinderSize.height / 2f, false)
+            } else {
+                focusPoint = null
+            }
+        }
+    }
+
     val currentApplyZoom by rememberUpdatedState(applyZoomRatio)
     val currentZoomRatio by rememberUpdatedState(zoomRatio)
     val currentBoundCamera by rememberUpdatedState(boundCamera)
     val currentSessionToken by rememberUpdatedState(captureSessionToken)
+    val currentTriggerFocus by rememberUpdatedState(triggerFocusAt)
     val currentTapFocusBlocked by rememberUpdatedState(
         isCapturing || countdownSeconds > 0 || pendingReviewShot != null
     )
@@ -1413,68 +1543,19 @@ fun CameraCaptureView(
                             }
                             if (currentTapFocusBlocked) return@detectTapGestures
                             val cam = currentBoundCamera ?: return@detectTapGestures
-                            val tapSessionToken = currentSessionToken
                             if (focusPoint?.isAeAfLocked == true) {
+                                focusRequestToken += 1
                                 runCatching { cam.cameraControl.cancelFocusAndMetering() }
                                 focusPoint = null
                                 return@detectTapGestures
                             }
-                            val factory = previewView.meteringPointFactory
-                            val point = factory.createPoint(offset.x, offset.y)
-                            val action = FocusMeteringAction.Builder(
-                                point,
-                                FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE or FocusMeteringAction.FLAG_AWB
-                            )
-                                .setAutoCancelDuration(3, TimeUnit.SECONDS)
-                                .build()
-                            val tapTimestamp = System.currentTimeMillis()
-                            focusPoint = CameraFocusPoint(
-                                x = offset.x,
-                                y = offset.y,
-                                locked = false,
-                                isAeAfLocked = false,
-                                timestampMs = tapTimestamp
-                            )
-                            val future = cam.cameraControl.startFocusAndMetering(action)
-                            future.addListener({
-                                runCatching {
-                                    val res = future.get()
-                                    if (isViewActive && currentSessionToken == tapSessionToken && focusPoint?.timestampMs == tapTimestamp) {
-                                        focusPoint = focusPoint?.copy(locked = res.isFocusSuccessful)
-                                    }
-                                }
-                            }, ContextCompat.getMainExecutor(context))
+                            currentTriggerFocus(offset.x, offset.y, false)
                         },
                         onLongPress = { offset ->
                             if (showProDrawer || showStampDrawer || currentTapFocusBlocked) return@detectTapGestures
-                            val cam = currentBoundCamera ?: return@detectTapGestures
-                            val tapSessionToken = currentSessionToken
+                            if (currentBoundCamera == null) return@detectTapGestures
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            val factory = previewView.meteringPointFactory
-                            val point = factory.createPoint(offset.x, offset.y)
-                            val lockAction = FocusMeteringAction.Builder(
-                                point,
-                                FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE or FocusMeteringAction.FLAG_AWB
-                            )
-                                .disableAutoCancel()
-                                .build()
-                            val tapTimestamp = System.currentTimeMillis()
-                            focusPoint = CameraFocusPoint(
-                                x = offset.x,
-                                y = offset.y,
-                                locked = false,
-                                isAeAfLocked = true,
-                                timestampMs = tapTimestamp
-                            )
-                            val future = cam.cameraControl.startFocusAndMetering(lockAction)
-                            future.addListener({
-                                runCatching {
-                                    val res = future.get()
-                                    if (isViewActive && currentSessionToken == tapSessionToken && focusPoint?.timestampMs == tapTimestamp) {
-                                        focusPoint = focusPoint?.copy(locked = res.isFocusSuccessful)
-                                    }
-                                }
-                            }, ContextCompat.getMainExecutor(context))
+                            currentTriggerFocus(offset.x, offset.y, true)
                         }
                     )
                 }
@@ -1528,21 +1609,12 @@ fun CameraCaptureView(
                     val current = focusPoint ?: return@FocusReticleOverlay
                     val cam = currentBoundCamera
                     if (current.isAeAfLocked) {
+                        focusRequestToken += 1
                         runCatching { cam?.cameraControl?.cancelFocusAndMetering() }
                         focusPoint = null
                     } else {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        val point = previewView.meteringPointFactory.createPoint(current.x, current.y)
-                        val lockAction = FocusMeteringAction.Builder(
-                            point,
-                            FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE or FocusMeteringAction.FLAG_AWB
-                        ).disableAutoCancel().build()
-                        cam?.cameraControl?.startFocusAndMetering(lockAction)
-                        focusPoint = current.copy(
-                            locked = true,
-                            isAeAfLocked = true,
-                            timestampMs = System.currentTimeMillis()
-                        )
+                        currentTriggerFocus(current.x, current.y, true)
                     }
                 }
             )
@@ -1776,11 +1848,15 @@ fun CameraCaptureView(
                 whiteBalance = whiteBalance,
                 exposureIndex = exposureIndex,
                 exposureStep = exposureStep,
+                focusMode = focusMode,
+                isAfSupported = isAfSupported,
+                focusStatus = focusPoint?.status,
                 isAfAeLocked = focusPoint?.isAeAfLocked == true,
                 lang = lang,
                 onToggleFilterStrip = { showFilterStrip = !showFilterStrip },
                 onToggleProDrawer = toggleProDrawerAction,
                 onUnlockAfAe = {
+                    focusRequestToken += 1
                     runCatching { currentBoundCamera?.cameraControl?.cancelFocusAndMetering() }
                     focusPoint = null
                 },
@@ -1819,6 +1895,8 @@ fun CameraCaptureView(
                     enhanceLevel = enhanceLevel,
                     whiteBalance = whiteBalance,
                     resolutionTier = resolutionTier,
+                    focusMode = focusMode,
+                    afSupported = isAfSupported,
                     lang = lang,
                     onSelectAspectRatio = { aspectRatio = it },
                     onSelectTimerMode = { timerMode = it },
@@ -1852,6 +1930,16 @@ fun CameraCaptureView(
                     onSelectResolutionTier = {
                         resolutionTier = it
                         onResolutionTierChanged?.invoke(it)
+                    },
+                    onSelectFocusMode = { nextMode ->
+                        focusMode = nextMode
+                        if (nextMode == CameraFocusMode.CONTINUOUS_AF && focusPoint?.isAeAfLocked != true) {
+                            recenterAutofocus()
+                        }
+                    },
+                    onResetFocusCenter = {
+                        showProDrawer = false
+                        recenterAutofocus()
                     },
                     modifier = Modifier.heightIn(max = landscapeDrawerMaxH)
                 )
@@ -1934,11 +2022,15 @@ fun CameraCaptureView(
                         whiteBalance = whiteBalance,
                         exposureIndex = exposureIndex,
                         exposureStep = exposureStep,
+                        focusMode = focusMode,
+                        isAfSupported = isAfSupported,
+                        focusStatus = focusPoint?.status,
                         isAfAeLocked = focusPoint?.isAeAfLocked == true,
                         lang = lang,
                         onToggleFilterStrip = { showFilterStrip = !showFilterStrip },
                         onToggleProDrawer = toggleProDrawerAction,
                         onUnlockAfAe = {
+                            focusRequestToken += 1
                             runCatching { currentBoundCamera?.cameraControl?.cancelFocusAndMetering() }
                             focusPoint = null
                         },
@@ -1981,6 +2073,8 @@ fun CameraCaptureView(
                     enhanceLevel = enhanceLevel,
                     whiteBalance = whiteBalance,
                     resolutionTier = resolutionTier,
+                    focusMode = focusMode,
+                    afSupported = isAfSupported,
                     lang = lang,
                     onSelectAspectRatio = { aspectRatio = it },
                     onSelectTimerMode = { timerMode = it },
@@ -2014,6 +2108,16 @@ fun CameraCaptureView(
                     onSelectResolutionTier = {
                         resolutionTier = it
                         onResolutionTierChanged?.invoke(it)
+                    },
+                    onSelectFocusMode = { nextMode ->
+                        focusMode = nextMode
+                        if (nextMode == CameraFocusMode.CONTINUOUS_AF && focusPoint?.isAeAfLocked != true) {
+                            recenterAutofocus()
+                        }
+                    },
+                    onResetFocusCenter = {
+                        showProDrawer = false
+                        recenterAutofocus()
                     }
                 )
 
@@ -2525,6 +2629,9 @@ private fun CameraStatusPillsRow(
     whiteBalance: CameraWhiteBalance,
     exposureIndex: Int = 0,
     exposureStep: Float = 0.33f,
+    focusMode: CameraFocusMode = CameraFocusMode.CONTINUOUS_AF,
+    isAfSupported: Boolean = true,
+    focusStatus: CameraFocusStatus? = null,
     isAfAeLocked: Boolean,
     lang: AppLanguage,
     onToggleFilterStrip: () -> Unit,
@@ -2606,6 +2713,33 @@ private fun CameraStatusPillsRow(
             }
         }
 
+        // Autofocus Telemetry Pill (AF-C / AF-S / AE)
+        val afAccent = when (focusStatus) {
+            CameraFocusStatus.LOCKED -> SuccessGreen
+            CameraFocusStatus.FAILED_LOW_CONTRAST, CameraFocusStatus.AE_AF_LOCKED -> AccentAmber
+            else -> AccentCyan
+        }
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color.Black.copy(alpha = 0.62f))
+                .border(1.dp, afAccent.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+                .clickable(onClick = onToggleProDrawer)
+                .padding(horizontal = 8.dp, vertical = 6.dp)
+                .testTag("camera_status_af_pill"),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = if (!isAfSupported) "AE" else focusMode.shortBadge,
+                color = afAccent,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
+
         if (exposureIndex != 0) {
             Row(
                 modifier = Modifier
@@ -2640,12 +2774,12 @@ private fun CameraStatusPillsRow(
             ) {
                 Icon(
                     imageVector = Icons.Default.Lock,
-                    contentDescription = AppStrings.cameraAfAeLocked(lang),
+                    contentDescription = if (isAfSupported) AppStrings.cameraAfAeLocked(lang) else AppStrings.cameraAeOnlyLocked(lang),
                     tint = Color.Black,
                     modifier = Modifier.size(11.dp)
                 )
                 Text(
-                    text = "AE/AF",
+                    text = if (isAfSupported) "AE/AF" else "AE",
                     color = Color.Black,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.ExtraBold,

@@ -5,9 +5,13 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -61,9 +65,11 @@ import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Camera
+import androidx.compose.material.icons.filled.CenterFocusStrong
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Exposure
 import androidx.compose.material.icons.filled.Flip
 import androidx.compose.material.icons.filled.GridOn
@@ -120,7 +126,9 @@ import com.example.model.AppLanguage
 import com.example.model.CameraAspectRatio
 import com.example.model.CameraCaptureMode
 import com.example.model.CameraEnhanceLevel
+import com.example.model.CameraFocusMode
 import com.example.model.CameraFocusPoint
+import com.example.model.CameraFocusStatus
 import com.example.model.CameraGridMode
 import com.example.model.CameraResolutionTier
 import com.example.model.CameraStudioUtils
@@ -134,6 +142,7 @@ import com.example.ui.theme.AccentAmber
 import com.example.ui.theme.AccentCyan
 import com.example.ui.theme.AccentPurple
 import com.example.ui.theme.StudioBorder
+import com.example.ui.theme.SuccessGreen
 import com.example.ui.theme.TextDisabled
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
@@ -434,12 +443,32 @@ fun FocusReticleOverlay(
         )
     }
 
-    val isLockedVisual = focusPoint.isAeAfLocked || focusPoint.locked
+    val infiniteTransition = rememberInfiniteTransition(label = "focus_reticle_pulse")
+    val huntingPulseAlpha by infiniteTransition.animateFloat(
+        initialValue = 0.40f,
+        targetValue = 1.0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(420),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "focus_hunting_alpha"
+    )
+
+    val isLockedVisual = focusPoint.status == CameraFocusStatus.AE_AF_LOCKED ||
+        focusPoint.status == CameraFocusStatus.LOCKED ||
+        focusPoint.isAeAfLocked ||
+        focusPoint.locked
     val ringColor by animateColorAsState(
-        targetValue = if (focusPoint.isAeAfLocked) AccentAmber else if (focusPoint.locked) AccentCyan else AccentCyan,
+        targetValue = when (focusPoint.status) {
+            CameraFocusStatus.AE_AF_LOCKED -> AccentAmber
+            CameraFocusStatus.LOCKED -> SuccessGreen
+            CameraFocusStatus.FAILED_LOW_CONTRAST -> AccentAmber
+            CameraFocusStatus.HUNTING, CameraFocusStatus.AE_METERING_ONLY -> AccentCyan
+        },
         animationSpec = tween(180),
         label = "focus_reticle_color"
     )
+    val effectiveAlpha = if (focusPoint.status == CameraFocusStatus.HUNTING) huntingPulseAlpha else 1f
 
     val density = LocalDensity.current
     val reticleSize = 72.dp
@@ -468,12 +497,13 @@ fun FocusReticleOverlay(
                     .graphicsLayer {
                         scaleX = scaleAnim.value
                         scaleY = scaleAnim.value
+                        alpha = effectiveAlpha
                     }
                     .testTag("camera_focus_reticle"),
                 contentAlignment = Alignment.Center
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    val stroke = if (focusPoint.isAeAfLocked) 2.4.dp.toPx() else 2.dp.toPx()
+                    val stroke = if (isLockedVisual) 2.4.dp.toPx() else 2.dp.toPx()
                     val corner = 14.dp.toPx()
                     val w = size.width
                     val h = size.height
@@ -491,6 +521,63 @@ fun FocusReticleOverlay(
                         color = ringColor.copy(alpha = if (isLockedVisual) 0.96f else 0.85f),
                         radius = 3.dp.toPx(),
                         center = Offset(w / 2f, h / 2f)
+                    )
+                }
+            }
+
+            if (focusPoint.status != CameraFocusStatus.AE_AF_LOCKED) {
+                Spacer(modifier = Modifier.height(4.dp))
+                val (badgeLabel, badgeTint, badgeIcon) = when (focusPoint.status) {
+                    CameraFocusStatus.HUNTING -> Triple(
+                        AppStrings.cameraFocusingLabel(lang),
+                        AccentCyan,
+                        Icons.Default.CenterFocusStrong
+                    )
+                    CameraFocusStatus.LOCKED -> Triple(
+                        AppStrings.cameraFocusLockedLabel(lang),
+                        SuccessGreen,
+                        Icons.Default.Check
+                    )
+                    CameraFocusStatus.FAILED_LOW_CONTRAST -> Triple(
+                        AppStrings.cameraFocusLowContrastRetry(lang),
+                        AccentAmber,
+                        Icons.Default.ErrorOutline
+                    )
+                    CameraFocusStatus.AE_METERING_ONLY -> Triple(
+                        AppStrings.cameraAeSpotOnlyLabel(lang),
+                        AccentCyan,
+                        Icons.Default.WbSunny
+                    )
+                    CameraFocusStatus.AE_AF_LOCKED -> Triple("", AccentAmber, Icons.Default.Lock)
+                }
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color.Black.copy(alpha = 0.72f))
+                        .border(
+                            width = 1.dp,
+                            color = badgeTint.copy(alpha = 0.65f),
+                            shape = RoundedCornerShape(10.dp)
+                        )
+                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                        .semantics(mergeDescendants = true) {}
+                        .testTag("camera_focus_status_badge"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        imageVector = badgeIcon,
+                        contentDescription = null,
+                        tint = badgeTint,
+                        modifier = Modifier.size(11.dp)
+                    )
+                    Text(
+                        text = badgeLabel,
+                        color = badgeTint,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
@@ -526,7 +613,8 @@ fun FocusReticleOverlay(
                     )
                     Text(
                         text = if (focusPoint.isAeAfLocked) {
-                            AppStrings.cameraAfAeLocked(lang)
+                            if (focusPoint.isAfSupported) AppStrings.cameraAfAeLocked(lang)
+                            else AppStrings.cameraAeOnlyLocked(lang)
                         } else {
                             AppStrings.cameraAfAeLockHint(lang)
                         },
@@ -784,7 +872,11 @@ fun CameraProControlDrawer(
     onSelectCaptureMode: (CameraCaptureMode) -> Unit = {},
     onSelectEnhanceLevel: (CameraEnhanceLevel) -> Unit = {},
     onSelectWhiteBalance: (CameraWhiteBalance) -> Unit = {},
-    onSelectResolutionTier: (CameraResolutionTier) -> Unit = {}
+    onSelectResolutionTier: (CameraResolutionTier) -> Unit = {},
+    focusMode: CameraFocusMode = CameraFocusMode.CONTINUOUS_AF,
+    afSupported: Boolean = true,
+    onSelectFocusMode: (CameraFocusMode) -> Unit = {},
+    onResetFocusCenter: (() -> Unit)? = null
 ) {
     AnimatedVisibility(
         visible = visible,
@@ -805,6 +897,66 @@ fun CameraProControlDrawer(
                 .testTag("camera_pro_drawer"),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            // Focus Mode & Center AF Reset row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.CenterFocusStrong,
+                        contentDescription = null,
+                        tint = AccentCyan,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = AppStrings.cameraFocusModeTitle(lang),
+                        color = TextPrimary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (afSupported) {
+                        CameraFocusMode.values().forEach { mode ->
+                            val selected = mode == focusMode
+                            ProOptionChip(
+                                label = AppStrings.cameraFocusModeLabel(mode, lang),
+                                selected = selected,
+                                accent = AccentCyan,
+                                onClick = { onSelectFocusMode(mode) },
+                                modifier = Modifier.testTag("camera_focus_mode_${mode.name.lowercase()}")
+                            )
+                        }
+                    } else {
+                        ProOptionChip(
+                            label = AppStrings.cameraAeSpotOnlyLabel(lang),
+                            selected = true,
+                            accent = AccentAmber,
+                            onClick = {},
+                            modifier = Modifier.testTag("camera_focus_mode_ae_only")
+                        )
+                    }
+                    if (onResetFocusCenter != null) {
+                        ProOptionChip(
+                            label = AppStrings.cameraReCenterAf(lang),
+                            selected = false,
+                            accent = AccentAmber,
+                            onClick = onResetFocusCenter,
+                            modifier = Modifier.testTag("camera_focus_recenter_button")
+                        )
+                    }
+                }
+            }
             // Capture Priority Mode row (Max Quality / HDR+ / Fast ZSL)
             Row(
                 modifier = Modifier.fillMaxWidth(),

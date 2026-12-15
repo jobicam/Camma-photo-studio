@@ -72,7 +72,17 @@ object BetaReleaseSchedule {
         targetDay = 24
     )
 
-    val MILESTONES: List<BetaMilestone> = listOf(BETA_2, BETA_3, BETA_4, BETA_5)
+    val RC_1 = BetaMilestone(
+        id = "rc1",
+        versionName = "3.0.0-rc.1",
+        versionCode = 30L,
+        targetDateIso = "2027-02-01",
+        targetYear = 2027,
+        targetMonth = 2,
+        targetDay = 1
+    )
+
+    val MILESTONES: List<BetaMilestone> = listOf(BETA_2, BETA_3, BETA_4, BETA_5, RC_1)
 
     fun isMilestoneAheadOf(
         milestone: BetaMilestone,
@@ -150,23 +160,4 @@ sealed class UpdateStatus {
         val message: String,
         val checkedAtMillis: Long
     ) : UpdateStatus()
-}
-
-sealed class ApkDownloadState {
-    data object Idle : ApkDownloadState()
-
-    data class Downloading(
-        val bytesDownloaded: Long,
-        val totalBytes: Long,
-        val progress: Float?
-    ) : ApkDownloadState()
-
-    data class ReadyToInstall(
-        val apkFilePath: String,
-        val fileSizeBytes: Long
-    ) : ApkDownloadState()
-
-    data class Failed(
-        val message: String
-    ) : ApkDownloadState()
 }

@@ -70,8 +70,8 @@ class Beta5SettingsLicensingRobolectricTest {
 
     @Test
     fun beta5VersionAndBilingualLicensingStrings_areCompleteInEnglishAndKhmer() {
-        assertEquals("3.0.0-beta.5", BuildConfig.VERSION_NAME)
-        assertEquals(29, BuildConfig.VERSION_CODE)
+        assertEquals("3.0.0-rc.1", BuildConfig.VERSION_NAME)
+        assertEquals(30, BuildConfig.VERSION_CODE)
         assertTrue(
             AppUpdateChecker.compareSemanticVersions(
                 BetaReleaseSchedule.BETA_5.versionName,
@@ -131,7 +131,8 @@ class Beta5SettingsLicensingRobolectricTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("settings_about_card").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("settings_about_identity_row").performScrollTo().assertIsDisplayed()
-        composeTestRule.onNodeWithTag("settings_beta5_active_row").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("settings_rc1_active_row").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("settings_play_readiness_row").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("settings_open_source_licenses_row").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("settings_privacy_biometrics_row").performScrollTo().assertIsDisplayed()
 

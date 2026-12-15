@@ -15,7 +15,6 @@ import com.example.R
 import com.example.data.ProjectRepository
 import com.example.model.AdjustCategory
 import com.example.model.AdjustmentState
-import com.example.model.ApkDownloadState
 import com.example.model.AppLanguage
 import com.example.model.BatchExportState
 import com.example.model.CameraCaptureMode
@@ -195,7 +194,6 @@ data class EditorUiState(
     val statusMessage: String? = null,
     // App Update Checker & Upgrade Migration state (v2.4 - v2.5)
     val updateStatus: UpdateStatus = UpdateStatus.Idle,
-    val apkDownloadState: ApkDownloadState = ApkDownloadState.Idle,
     val lastUpdateCheckMillis: Long = 0L,
     val showUpdateDialog: Boolean = false,
     val upgradedFromVersion: String? = null,
@@ -276,7 +274,6 @@ class PhotoEditorViewModel @JvmOverloads constructor(
     private var previewWorkingBitmap: Bitmap? = null
     private var previewWorkingSource: Bitmap? = null
     private var updateCheckJob: Job? = null
-    private var apkDownloadJob: Job? = null
     private var batchJob: Job? = null
     private var autoDraftJob: Job? = null
     private var sceneAnalyzeJob: Job? = null
@@ -591,11 +588,9 @@ class PhotoEditorViewModel @JvmOverloads constructor(
 
     fun checkForUpdates(openDialog: Boolean = true) {
         updateCheckJob?.cancel()
-        apkDownloadJob?.cancel()
         _uiState.update {
             it.copy(
                 updateStatus = UpdateStatus.Checking,
-                apkDownloadState = ApkDownloadState.Idle,
                 showUpdateDialog = if (openDialog) true else it.showUpdateDialog
             )
         }
@@ -615,93 +610,6 @@ class PhotoEditorViewModel @JvmOverloads constructor(
                 )
             }
         }
-    }
-
-    fun downloadAndInstallUpdate(onReadyToInstall: (File) -> Unit) {
-        val currentState = _uiState.value
-        val existingReady = currentState.apkDownloadState as? ApkDownloadState.ReadyToInstall
-        if (existingReady != null) {
-            val cachedFile = File(existingReady.apkFilePath)
-            if (AppUpdateChecker.isValidApkFile(cachedFile)) {
-                onReadyToInstall(cachedFile)
-                return
-            }
-        }
-
-        val available = currentState.updateStatus as? UpdateStatus.UpdateAvailable ?: return
-        if (available.downloadUrl.isBlank()) return
-        if (currentState.apkDownloadState is ApkDownloadState.Downloading) return
-
-        apkDownloadJob?.cancel()
-        _uiState.update {
-            it.copy(
-                apkDownloadState = ApkDownloadState.Downloading(
-                    bytesDownloaded = 0L,
-                    totalBytes = -1L,
-                    progress = null
-                )
-            )
-        }
-
-        val appCtx = getApplication<Application>()
-        apkDownloadJob = viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) {
-                AppUpdateChecker.downloadApkUpdate(
-                    context = appCtx,
-                    downloadUrl = available.downloadUrl,
-                    versionName = available.latestVersionName,
-                    isCancelled = { apkDownloadJob?.isActive != true },
-                    onProgress = { downloaded, total ->
-                        val frac = if (total > 0L) (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f) else null
-                        _uiState.update {
-                            it.copy(
-                                apkDownloadState = ApkDownloadState.Downloading(
-                                    bytesDownloaded = downloaded,
-                                    totalBytes = total,
-                                    progress = frac
-                                )
-                            )
-                        }
-                    }
-                )
-            }
-
-            result.fold(
-                onSuccess = { apkFile ->
-                    _uiState.update {
-                        it.copy(
-                            apkDownloadState = ApkDownloadState.ReadyToInstall(
-                                apkFilePath = apkFile.absolutePath,
-                                fileSizeBytes = apkFile.length()
-                            )
-                        )
-                    }
-                    onReadyToInstall(apkFile)
-                },
-                onFailure = { err ->
-                    if (err is java.util.concurrent.CancellationException) {
-                        _uiState.update { it.copy(apkDownloadState = ApkDownloadState.Idle) }
-                    } else {
-                        _uiState.update {
-                            it.copy(
-                                apkDownloadState = ApkDownloadState.Failed(
-                                    err.localizedMessage ?: "Failed to download APK update"
-                                )
-                            )
-                        }
-                    }
-                }
-            )
-        }
-    }
-
-    fun cancelApkDownload() {
-        apkDownloadJob?.cancel()
-        apkDownloadJob = null
-        viewModelScope.launch(Dispatchers.IO) {
-            AppUpdateChecker.cleanupPartialApkDownloads(getApplication())
-        }
-        _uiState.update { it.copy(apkDownloadState = ApkDownloadState.Idle) }
     }
 
     fun dismissUpdateDialog() {
@@ -3258,7 +3166,6 @@ class PhotoEditorViewModel @JvmOverloads constructor(
         histogramJob?.cancel()
         photoLoadJob?.cancel()
         updateCheckJob?.cancel()
-        apkDownloadJob?.cancel()
         batchJob?.cancel()
         autoDraftJob?.cancel()
         sceneAnalyzeJob?.cancel()

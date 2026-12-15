@@ -1518,10 +1518,32 @@ fun SettingsScreen(
 
                                     SettingsHairlineDivider()
                                 }
-                            } else if (BuildConfig.VERSION_NAME.contains("beta.5", ignoreCase = true) ||
+                            } else if (BuildConfig.VERSION_NAME.contains("rc.", ignoreCase = true) ||
+                                BuildConfig.VERSION_NAME.contains("beta.5", ignoreCase = true) ||
                                 BuildConfig.VERSION_NAME.contains("beta.4", ignoreCase = true)
                             ) {
+                                val isRc1 = BuildConfig.VERSION_NAME.contains("rc.", ignoreCase = true)
                                 val isBeta5 = BuildConfig.VERSION_NAME.contains("beta.5", ignoreCase = true)
+                                val activeRowTag = when {
+                                    isRc1 -> "settings_rc1_active_row"
+                                    isBeta5 -> "settings_beta5_active_row"
+                                    else -> "settings_beta4_active_row"
+                                }
+                                val activeRowTitle = when {
+                                    isRc1 -> AppStrings.rc1ActiveTitle(lang)
+                                    isBeta5 -> AppStrings.beta5ActiveTitle(lang)
+                                    else -> AppStrings.beta4ActiveTitle(lang)
+                                }
+                                val activeRowDate = when {
+                                    isRc1 -> AppStrings.rc1ReleaseDateLabel(lang)
+                                    isBeta5 -> AppStrings.beta5ReleaseDateLabel(lang)
+                                    else -> AppStrings.beta4ReleaseDateLabel(lang)
+                                }
+                                val activeRowBadge = when {
+                                    isRc1 -> AppStrings.rc1ActiveBadge(lang)
+                                    isBeta5 -> AppStrings.beta5ActiveBadge(lang)
+                                    else -> AppStrings.beta4ActiveBadge(lang)
+                                }
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -1529,7 +1551,7 @@ fun SettingsScreen(
                                             showWhatsNew = true
                                         }
                                         .padding(14.dp)
-                                        .testTag(if (isBeta5) "settings_beta5_active_row" else "settings_beta4_active_row"),
+                                        .testTag(activeRowTag),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -1541,13 +1563,13 @@ fun SettingsScreen(
                                         Spacer(modifier = Modifier.width(12.dp))
                                         Column {
                                             Text(
-                                                text = if (isBeta5) AppStrings.beta5ActiveTitle(lang) else AppStrings.beta4ActiveTitle(lang),
+                                                text = activeRowTitle,
                                                 fontSize = 14.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = TextPrimary
                                             )
                                             Text(
-                                                text = if (isBeta5) AppStrings.beta5ReleaseDateLabel(lang) else AppStrings.beta4ReleaseDateLabel(lang),
+                                                text = activeRowDate,
                                                 fontSize = 11.sp,
                                                 color = TextSecondary
                                             )
@@ -1564,7 +1586,7 @@ fun SettingsScreen(
                                             .padding(horizontal = 10.dp, vertical = 6.dp)
                                     ) {
                                         Text(
-                                            text = if (isBeta5) AppStrings.beta5ActiveBadge(lang) else AppStrings.beta4ActiveBadge(lang),
+                                            text = activeRowBadge,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = SuccessGreen,
@@ -1680,6 +1702,63 @@ fun SettingsScreen(
                                         .size(20.dp)
                                 )
                             }
+
+                            SettingsHairlineDivider()
+
+                            // Google Play & Release Readiness Summary Row
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 60.dp)
+                                    .bounceClickable(pressedScale = 0.98f) {
+                                        licensesInitialTab = LicensesSheetTab.LEGAL_LAWS
+                                        showLicensesSheet = true
+                                    }
+                                    .padding(14.dp)
+                                    .testTag("settings_play_readiness_row"),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    SettingsIconBadge(icon = Icons.Default.Verified, tint = SuccessGreen)
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Column {
+                                        Text(
+                                            text = AppStrings.playReadinessTitle(lang),
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = TextPrimary
+                                        )
+                                        Text(
+                                            text = AppStrings.playReadinessSub(lang),
+                                            fontSize = 11.sp,
+                                            color = TextSecondary
+                                        )
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.width(8.dp))
+
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(SuccessGreen.copy(alpha = 0.16f))
+                                        .border(1.dp, SuccessGreen.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                                        .padding(horizontal = 9.dp, vertical = 5.dp)
+                                ) {
+                                    Text(
+                                        text = AppStrings.playReadinessPassBadge(lang),
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = SuccessGreen,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
                         }
 
                         Spacer(modifier = Modifier.height(28.dp))
@@ -1708,11 +1787,8 @@ fun SettingsScreen(
                 updateStatus = uiState.updateStatus,
                 lastCheckedMillis = uiState.lastUpdateCheckMillis,
                 lang = lang,
-                apkDownloadState = uiState.apkDownloadState,
                 onCheckAgain = { viewModel.checkForUpdates(openDialog = true) },
                 onOpenWhatsNew = { showWhatsNew = true },
-                onDownloadAndInstall = { onReady -> viewModel.downloadAndInstallUpdate(onReady) },
-                onCancelDownload = { viewModel.cancelApkDownload() },
                 onDismiss = { viewModel.dismissUpdateDialog() }
             )
         }

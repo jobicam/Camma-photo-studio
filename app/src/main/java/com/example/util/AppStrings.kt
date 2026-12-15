@@ -282,6 +282,17 @@ object AppStrings {
     }
     fun cameraAfAeLocked(lang: AppLanguage) = if (isKhmer(lang)) "ចាក់សោ AF/AE" else "AF/AE LOCK"
     fun cameraAfAeLockHint(lang: AppLanguage) = if (isKhmer(lang)) "ចុចជាប់ដើម្បីចាក់សោ" else "Hold to lock"
+    fun cameraAeOnlyLocked(lang: AppLanguage) = if (isKhmer(lang)) "ចាក់សោ AE" else "AE LOCK"
+    fun cameraFocusModeTitle(lang: AppLanguage) = if (isKhmer(lang)) "ផ្ដោត" else "Focus"
+    fun cameraFocusModeLabel(mode: com.example.model.CameraFocusMode, lang: AppLanguage): String = when (mode) {
+        com.example.model.CameraFocusMode.CONTINUOUS_AF -> if (isKhmer(lang)) "AF-C ស្វ័យប្រវត្តិ" else "AF-C Auto"
+        com.example.model.CameraFocusMode.SINGLE_TAP_AF -> if (isKhmer(lang)) "AF-S ចំណុច" else "AF-S Spot"
+    }
+    fun cameraReCenterAf(lang: AppLanguage) = if (isKhmer(lang)) "ផ្ដោតកណ្ដាល" else "Center AF"
+    fun cameraFocusingLabel(lang: AppLanguage) = if (isKhmer(lang)) "កំពុងផ្ដោត..." else "Focusing..."
+    fun cameraFocusLockedLabel(lang: AppLanguage) = if (isKhmer(lang)) "ចាប់ផ្ដោតច្បាស់" else "AF Locked"
+    fun cameraFocusLowContrastRetry(lang: AppLanguage) = if (isKhmer(lang)) "ពន្លឺទាប · សាកម្ដងទៀត" else "Low Contrast · Retry"
+    fun cameraAeSpotOnlyLabel(lang: AppLanguage) = if (isKhmer(lang)) "វាស់ពន្លឺ AE" else "AE Spot"
     fun cameraExposureDecrease(lang: AppLanguage) = if (isKhmer(lang)) "បន្ថយពន្លឺ EV" else "Decrease exposure"
     fun cameraExposureIncrease(lang: AppLanguage) = if (isKhmer(lang)) "បង្កើនពន្លឺ EV" else "Increase exposure"
     fun cameraEnhancingPhoto(lang: AppLanguage) = if (isKhmer(lang)) "កំពុងបង្កើនភាពច្បាស់រូបភាព..." else "Enhancing photo quality..."
@@ -432,21 +443,21 @@ object AppStrings {
     fun lastCheckedLabel(lang: AppLanguage) = if (isKhmer(lang)) "ពិនិត្យចុងក្រោយ" else "Last checked"
     fun neverChecked(lang: AppLanguage) = if (isKhmer(lang)) "មិនទាន់បានពិនិត្យ" else "Not checked yet"
     fun checkAgain(lang: AppLanguage) = if (isKhmer(lang)) "ពិនិត្យម្តងទៀត" else "Check Again"
-    fun downloadUpdate(lang: AppLanguage) = if (isKhmer(lang)) "បើកទាញយកកំណែថ្មី" else "Get Update"
-    fun downloadApkUpdate(lang: AppLanguage) = if (isKhmer(lang)) "ទាញយក & ដំឡើងក្នុងកម្មវិធី" else "Download & Install"
-    fun installApkNow(lang: AppLanguage) = if (isKhmer(lang)) "ដំឡើងកំណែថ្មីឥឡូវនេះ" else "Install Update Now"
-    fun downloadingApkLabel(lang: AppLanguage) = if (isKhmer(lang)) "កំពុងទាញយកកំណែថ្មី APK..." else "Downloading update APK..."
-    fun apkReadyToInstallLabel(lang: AppLanguage) = if (isKhmer(lang)) "បានទាញយក APK រួចរាល់" else "Update package ready to install"
-    fun allowInstallPermissionHint(lang: AppLanguage) = if (isKhmer(lang)) "សូមអនុញ្ញាតឱ្យ Camma ដំឡើងកម្មវិធីក្នុងការកំណត់ បន្ទាប់មកការដំឡើងនឹងចាប់ផ្តើមដោយស្វ័យប្រវត្តិ។" else "Enable \"Allow from this source\" in Settings — installation will resume automatically when you return."
+    fun downloadUpdate(lang: AppLanguage) = if (isKhmer(lang)) "បើកទំព័រកំណែថ្មី" else "Open Release Page"
     fun openInBrowserLabel(lang: AppLanguage) = if (isKhmer(lang)) "បើកក្នុងកម្មវិធីរុករក" else "Open in browser"
-    fun directUpdateHint(lang: AppLanguage) = if (isKhmer(lang)) "ទាញយក និងដំឡើង APK ដោយផ្ទាល់ក្នុងកម្មវិធី។ ប្រសិនបើ Android បដិសេធការអាប់ដេតដោយសារហត្ថលេខាខុសគ្នា សូមលុបកំណែចាស់ចេញម្តងសិនមុនដំឡើង។" else "Downloads & installs directly inside the app. If Android rejects the update due to a mismatched signing key, uninstall the previous build once before installing."
-    fun linkCopiedToast(lang: AppLanguage) = if (isKhmer(lang)) "បានចម្លងតំណទាញយកហើយ" else "Download link copied"
-    fun noDownloadLinkHint(lang: AppLanguage) = if (isKhmer(lang)) "រកឃើញកំណែថ្មី ប៉ុន្តែមិនទាន់មានតំណ APK ភ្ជាប់មកជាមួយទេ។" else "New version detected, but this release has no APK download link attached yet."
+    fun playCompliantUpdateHint(lang: AppLanguage) = if (isKhmer(lang)) {
+        "ដើម្បីសុវត្ថិភាព និងអនុលោមតាម Google Play ការអាប់ដេតនឹងបើកទំព័រ HTTPS ផ្លូវការក្នុងកម្មវិធីរុករក — មិនដំឡើង APK ក្នុងកម្មវិធីឡើយ។"
+    } else {
+        "For Google Play compliance and security, updates open the verified HTTPS release page in your browser—zero in-app APK sideloading."
+    }
+    fun linkCopiedToast(lang: AppLanguage) = if (isKhmer(lang)) "បានចម្លងតំណកំណែថ្មីហើយ" else "Release link copied"
+    fun copyUpdateLinkLabel(lang: AppLanguage) = if (isKhmer(lang)) "ចម្លងតំណ" else "Copy Link"
+    fun noDownloadLinkHint(lang: AppLanguage) = if (isKhmer(lang)) "រកឃើញកំណែថ្មី ប៉ុន្តែមិនទាន់មានតំណទាញយកភ្ជាប់មកជាមួយទេ។" else "New version detected, but this release has no release link attached yet."
     fun autoCheckUpdates(lang: AppLanguage) = if (isKhmer(lang)) "ពិនិត្យកំណែថ្មីស្វ័យប្រវត្តិ" else "Auto-Check on Launch"
     fun autoCheckUpdatesSub(lang: AppLanguage) = if (isKhmer(lang)) "ពិនិត្យរកកំណែថ្មីពី GitHub ដោយស្វ័យប្រវត្តិពេលបើកកម្មវិធី" else "Check GitHub releases automatically when app starts"
     fun updateSourceLabel(lang: AppLanguage) = if (isKhmer(lang)) "ប្រភពអាប់ដេតផ្លូវការ" else "Update Source"
-    fun customLinkDisabledNote(lang: AppLanguage) = if (isKhmer(lang)) "ប្រភពអាប់ដេត GitHub ផ្លូវការត្រូវបានចាក់សោ — តំណផ្ទាល់ខ្លួនត្រូវបានបិទក្នុង Beta 1។" else "Official GitHub release channel locked — custom links disabled in Beta 1."
-    fun externalLinksDisabledInBeta1Note(lang: AppLanguage) = if (isKhmer(lang)) "តំណខាងក្រៅ និងតំណផ្ទាល់ខ្លួនត្រូវបានបិទក្នុង Beta 1។ សូមប្រើការដំឡើងក្នុងកម្មវិធី។" else "External & custom update links are disabled in Beta 1. Use in-app APK install when available."
+    fun customLinkDisabledNote(lang: AppLanguage) = if (isKhmer(lang)) "ប្រភពអាប់ដេត GitHub ផ្លូវការត្រូវបានចាក់សោ — តំណផ្ទាល់ខ្លួនត្រូវបានបិទ។" else "Official GitHub release channel active."
+    fun externalLinksDisabledInBeta1Note(lang: AppLanguage) = if (isKhmer(lang)) "តំណខាងក្រៅត្រូវបានបិទក្នុង Beta 1។" else "External links disabled in Beta 1."
     fun updatedFromLabel(fromVer: String, toVer: String, lang: AppLanguage) =
         if (isKhmer(lang)) "បានអាប់ដេតពី v$fromVer ទៅ v$toVer" else "Updated from v$fromVer → v$toVer"
     fun privacyNote(lang: AppLanguage) = if (isKhmer(lang)) "ដំណើរការលើទូរសព្ទ ១០០%។ គ្មានរូបភាព ទិន្នន័យផ្ទៃមុខ ឬជីវមាត្រណាមួយត្រូវបានរក្សាទុកជាអចិន្ត្រៃយ៍ ឬបញ្ជូនទៅម៉ាស៊ីនមេខាងក្រៅឡើយ។" else "100% On-Device Processing. No images, persistent facial templates, or biometric identifiers are stored or uploaded to external servers."
@@ -942,6 +953,7 @@ object AppStrings {
     }
 
     fun betaMilestoneTitle(milestone: com.example.model.BetaMilestone, lang: AppLanguage): String = when (milestone.id) {
+        "rc1" -> rc1ScheduleTitle(lang)
         "beta5" -> beta5ScheduleTitle(lang)
         "beta4" -> beta4ScheduleTitle(lang)
         "beta3" -> beta3ScheduleTitle(lang)
@@ -949,6 +961,7 @@ object AppStrings {
     }
 
     fun betaMilestoneDateLabel(milestone: com.example.model.BetaMilestone, lang: AppLanguage): String = when (milestone.id) {
+        "rc1" -> rc1ReleaseDateLabel(lang)
         "beta5" -> beta5ReleaseDateLabel(lang)
         "beta4" -> beta4ReleaseDateLabel(lang)
         "beta3" -> beta3ReleaseDateLabel(lang)
@@ -956,10 +969,23 @@ object AppStrings {
     }
 
     fun betaMilestoneSummary(milestone: com.example.model.BetaMilestone, lang: AppLanguage): String = when (milestone.id) {
+        "rc1" -> rc1ScheduleSummary(lang)
         "beta5" -> beta5ScheduleSummary(lang)
         "beta4" -> beta4ScheduleSummary(lang)
         "beta3" -> beta3ScheduleSummary(lang)
         else -> beta2ScheduleSummary(lang)
+    }
+
+    fun rc1ScheduleTitle(lang: AppLanguage) =
+        if (isKhmer(lang)) "កំណែត្រៀមចេញផ្សាយ៖ v3.0.0-rc.1" else "Release Candidate: v3.0.0-rc.1"
+
+    fun rc1ReleaseDateLabel(lang: AppLanguage) =
+        if (isKhmer(lang)) "RC1 • អនុលោមតាម Google Play & AF" else "RC1 · Play Compliance & Autofocus"
+
+    fun rc1ScheduleSummary(lang: AppLanguage) = if (isKhmer(lang)) {
+        "កំណែត្រៀមចេញផ្សាយ RC1 — ដកការដំឡើង APK ក្នុងកម្មវិធីដើម្បីអនុលោមតាម Google Play បន្ថែមតារាងពិនិត្យភាពរួចរាល់ និងកែលម្អម៉ាស៊ីនផ្ដោតកាមេរ៉ា។"
+    } else {
+        "Release Candidate 1 — removes in-app APK sideloading for Google Play compliance, adds Play Readiness checks, and upgrades Camera Studio autofocus."
     }
 
     // --- Beta 3 Intro First Loading Screen ---
@@ -1005,10 +1031,41 @@ object AppStrings {
         "Official Beta 5 studio build — redesigned Settings About & Licensing hub, interactive Open-Source & Legal Notices sheet, biometric/consent compliance, and trademark-clean presets."
     }
 
+    fun rc1ActiveBadge(lang: AppLanguage) =
+        if (isKhmer(lang)) "កំណែ RC1 ផ្លូវការ" else "RC1 Active"
+
+    fun rc1ActiveTitle(lang: AppLanguage) = beta4ActiveTitle(lang)
+
+    fun rc1ActiveSummary(lang: AppLanguage) = if (isKhmer(lang)) {
+        "កំណែត្រៀមចេញផ្សាយ RC1 — អនុលោមតាម Google Play ដោយគ្មានការដំឡើង APK ក្នុងកម្មវិធី ផ្ទាំងផ្ទៀងផ្ទាត់ភាពរួចរាល់ Play និងម៉ាស៊ីនផ្ដោតកាមេរ៉ា AF-C/AF-S ថ្មី។"
+    } else {
+        "Official Release Candidate 1 — Google Play compliant update flow without in-app APK sideloading, Play Readiness checks, and upgraded dual-region AF-C/AF-S Camera Studio autofocus."
+    }
+
+    fun playReadinessTitle(lang: AppLanguage) =
+        if (isKhmer(lang)) "ភាពរួចរាល់សម្រាប់ Google Play" else "Play & Release Readiness"
+
+    fun playReadinessSub(lang: AppLanguage) = if (isKhmer(lang)) {
+        "គ្មានសិទ្ធិដំឡើង APK • Photo Picker • ដំណើរការលើទូរសព្ទ ១០០%"
+    } else {
+        "No APK install perm · Photo Picker · Zero trackers"
+    }
+
+    fun playReadinessSectionHeader(lang: AppLanguage) = if (isKhmer(lang)) {
+        "ការផ្ទៀងផ្ទាត់ភាពរួចរាល់ GOOGLE PLAY"
+    } else {
+        "GOOGLE PLAY & RELEASE READINESS"
+    }
+
+    fun playReadinessPassBadge(lang: AppLanguage) =
+        if (isKhmer(lang)) "រួចរាល់" else "Verified"
+
     fun introReleaseBadge(
         versionName: String = com.example.BuildConfig.VERSION_NAME,
         lang: AppLanguage
     ): String = when {
+        versionName.contains("rc.", ignoreCase = true) ->
+            if (isKhmer(lang)) "កំណែ RC1 • Camma Studio" else "RC1 • Camma Studio"
         versionName.contains("beta.5", ignoreCase = true) ->
             if (isKhmer(lang)) "កំណែថ្មី Beta 5 • Camma" else "Beta 5 • Camma Studio"
         versionName.contains("beta.4", ignoreCase = true) ->

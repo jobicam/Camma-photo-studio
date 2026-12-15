@@ -30,6 +30,7 @@ import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.BookmarkAdd
+import androidx.compose.material.icons.filled.CenterFocusStrong
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.Compare
@@ -47,6 +48,7 @@ import androidx.compose.material.icons.filled.MotionPhotosOn
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.SaveAlt
+import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Timer
@@ -250,6 +252,8 @@ fun WhatsNewModal(
                 Text(
                     text = if (isKhmer) {
                         when {
+                            versionName.contains("rc.", ignoreCase = true) ->
+                                "កំណែថ្មី v$versionName (Build $versionCode) — កំណែត្រៀមចេញផ្សាយ RC1"
                             versionName.contains("beta.5", ignoreCase = true) ->
                                 "កំណែថ្មី v$versionName (Build $versionCode) — កំណែ Beta 5 ផ្លូវការ"
                             versionName.contains("beta.4", ignoreCase = true) ->
@@ -260,6 +264,8 @@ fun WhatsNewModal(
                         }
                     } else {
                         when {
+                            versionName.contains("rc.", ignoreCase = true) ->
+                                "What's New in v$versionName — Release Candidate 1"
                             versionName.contains("beta.5", ignoreCase = true) ->
                                 "What's New in v$versionName — Beta 5 Release"
                             versionName.contains("beta.4", ignoreCase = true) ->
@@ -279,43 +285,43 @@ fun WhatsNewModal(
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 WhatsNewItem(
+                    icon = Icons.Default.CenterFocusStrong,
+                    iconTint = AccentCyan,
+                    title = if (isKhmer) "ប្រព័ន្ធ Autofocus AF-C / AF-S ពីរតំបន់ & AE Spot" else "Dual-Region AF-C / AF-S & Fixed-Focus AE Spot",
+                    description = if (isKhmer)
+                        "ម៉ាស៊ីនផ្តោត Camera2Interop ថ្មីជាមួយតំបន់ផ្តោត AF 0.12f និង AE/AWB 0.22f, ប្តូរ AF-C/AF-S, ញ័រពេលចាប់ចំណុចច្បាស់, និងប៊ូតុង Center AF។"
+                    else
+                        "Upgraded Camera2Interop focus engine with 0.12f AF + 0.22f AE/AWB metering zones, AF-C/AF-S modes, haptic focus-lock confirmation, AE Spot fallback, and 1-tap Center AF reset."
+                )
+
+                WhatsNewItem(
                     icon = Icons.Default.Verified,
                     iconTint = AccentCyan,
-                    title = if (isKhmer) "ផ្នែកអំពីកម្មវិធីថ្មី & អាជ្ញាប័ណ្ណកូដបើកចំហ" else "Redesigned Settings About & Open-Source Hub",
+                    title = if (isKhmer) "កំណែអាប់ដេតស្របតាមគោលការណ៍ Google Play" else "Play-Compliant External Release Flow",
                     description = if (isKhmer)
-                        "បន្ថែមផ្ទាំងអាជ្ញាប័ណ្ណកូដបើកចំហដែលអាចស្វែងរក និងចម្លងអត្ថបទ SPDX ពេញលេញ (Apache 2.0, MIT, EPL 1.0, SIL OFL 1.1) ព្រមទាំងផ្លាកកម្មសិទ្ធិ Camma។"
+                        "ដកចេញសិទ្ធិដំឡើង APK ក្នុងកម្មវិធីទាំងស្រុង ហើយជំនួសដោយការបើកទំព័រចេញផ្សាយផ្លូវការក្នុងកម្មវិធីរុករក និងចម្លងតំណ។"
                     else
-                        "New Darkroom About card with a searchable Open-Source Licenses sheet covering active runtime libraries, bundled Kantumruy Pro font, and copyable SPDX texts."
+                        "Removed REQUEST_INSTALL_PACKAGES and in-app APK sideloading cleanly, routing verified release notes to the system browser with 1-tap Copy Link."
+                )
+
+                WhatsNewItem(
+                    icon = Icons.Default.Security,
+                    iconTint = AccentPurple,
+                    title = if (isKhmer) "ផ្ទាំងត្រួតពិនិត្យ Release Readiness & Play" else "Google Play & Release Readiness Audit",
+                    description = if (isKhmer)
+                        "បន្ថែមបញ្ជីផ្ទៀងផ្ទាត់ Release Readiness ចំនួន ៥ ចំណុចក្នុង Settings → អំពីកម្មវិធី និងផ្ទាំងផ្លូវច្បាប់ សម្រាប់ពិនិត្យភាពរួចរាល់មុនចេញផ្សាយ។"
+                    else
+                        "Added a 5-point Play & Release Readiness verification checklist inside Settings About and Legal Notices confirming permission, privacy, and trademark hygiene."
                 )
 
                 WhatsNewItem(
                     icon = Icons.Default.PhotoCamera,
                     iconTint = AccentAmber,
-                    title = if (isKhmer) "សេចក្តីជូនដំណឹងច្បាប់ជីវមាត្រ ការយល់ព្រមថតរូប & ការធានា" else "Legal, Privacy & Camera Consent Disclosures",
+                    title = if (isKhmer) "សញ្ញាផ្តោតមានចលនា & Status Pill ក្នុងកាមេរ៉ា" else "Animated Focus Reticle & Camera Status HUD",
                     description = if (isKhmer)
-                        "បន្ថែមការបកស្រាយច្បាស់លាស់អំពីដំណើរការលើទូរសព្ទ ១០០% គ្មានការរក្សាទុកទិន្នន័យជីវមាត្រ ការគោរពច្បាប់ថតរូប និងលក្ខខណ្ឌកំណែ Beta។"
+                        "បង្ហាញស្ថានភាព Focusing, AF Locked, AE Spot និង Low-Contrast ដោយផ្ទាល់លើអេក្រង់កាមេរ៉ា ដើម្បីងាយស្រួលតាមដានពេលថត។"
                     else
-                        "Added plain-language legal cards for zero-retention on-device biometrics, photography & export consent responsibilities, proprietary copyright, and AS-IS Beta terms."
-                )
-
-                WhatsNewItem(
-                    icon = Icons.Default.Palette,
-                    iconTint = AccentPurple,
-                    title = if (isKhmer) "តម្រងគ្មានម៉ាកយីហោភាគីទី៣ & គ្មានកម្រៃអាជ្ញាប័ណ្ណ" else "Trademark-Clean Looks & Zero Fee-Bearing SDKs",
-                    description = if (isKhmer)
-                        "ជម្រះម៉ាកយីហោភាគីទី៣ លើតម្រងហ្វីល និងស៊ុមរូបថត ព្រមទាំងដកចេញ SDK Cloud ដែលមិនប្រើប្រាស់ ដើម្បីឱ្យកម្មវិធីស្អាត និងស្រាលជាងមុន។"
-                    else
-                        "Renamed film looks and frames to original studio names (Tungsten 800T, Vivid Chrome 50, Archival 400, Golden 200, Instant) and removed unused metered cloud SDKs."
-                )
-
-                WhatsNewItem(
-                    icon = Icons.Default.Speed,
-                    iconTint = AccentCyan,
-                    title = if (isKhmer) "កាមេរ៉ាថតរហ័ស & ដំណើរការច្រើន Core" else "Instant Shutter Unlock & Multi-Core Polish",
-                    description = if (isKhmer)
-                        "ដោះសោប៊ូតុងថតភ្លាមៗក្រោយពេលចាប់រូប ហើយបន្តកែលម្អគុណភាពរូបតាមបន្ទះច្រើន Core នៅផ្ទៃខាងក្រោយ។"
-                    else
-                        "Decoupled shutter release from background decode and strip-parallel quality polish so back-to-back shooting stays crisp and responsive."
+                        "Live animated AF/AE reticle states (Focusing, AF Locked, Low-Contrast retry, and AE Spot) paired with an interactive AF mode pill in the Camera HUD."
                 )
             }
 
@@ -339,7 +345,8 @@ fun WhatsNewModal(
                     }
                 }
                 Spacer(modifier = Modifier.height(14.dp))
-            } else if (versionName.contains("beta.5", ignoreCase = true) ||
+            } else if (versionName.contains("rc.", ignoreCase = true) ||
+                versionName.contains("beta.5", ignoreCase = true) ||
                 versionName.contains("beta.4", ignoreCase = true)
             ) {
                 ActiveBetaReleaseCard(
@@ -399,6 +406,13 @@ fun WhatsNewModal(
                 Column {
                     Spacer(modifier = Modifier.height(10.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        WhatsNewItem(
+                            icon = Icons.Default.Verified,
+                            iconTint = AccentCyan,
+                            title = "v3.0.0-beta.5: Redesigned About Hub, Legal Notices & Clean Looks",
+                            description = "Searchable Open-Source Licenses sheet (Apache 2.0, MIT, EPL 1.0, SIL OFL 1.1), plain-language biometric & camera consent disclosures, proprietary All Rights Reserved protection, and trademark-clean presets."
+                        )
+
                         WhatsNewItem(
                             icon = Icons.Default.LensBlur,
                             iconTint = AccentPink,

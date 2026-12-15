@@ -261,3 +261,62 @@ object OpenSourceLicenseCatalog {
         }
     }
 }
+
+enum class ReleaseReadinessStatus {
+    VERIFIED
+}
+
+data class ReleaseReadinessCheck(
+    val id: String,
+    val titleEn: String,
+    val titleKm: String,
+    val detailEn: String,
+    val detailKm: String,
+    val policyRef: String,
+    val status: ReleaseReadinessStatus = ReleaseReadinessStatus.VERIFIED
+)
+
+object ReleaseReadinessCatalog {
+    val CHECKS: List<ReleaseReadinessCheck> = listOf(
+        ReleaseReadinessCheck(
+            id = "no_install_packages",
+            titleEn = "No Sideloading or Package Install Permission",
+            titleKm = "គ្មានការទាមទារសិទ្ធិដំឡើង APK ក្រៅផ្សារ Play",
+            detailEn = "REQUEST_INSTALL_PACKAGES and in-app APK sideloaders are removed. Updates open verified release notes in the system browser.",
+            detailKm = "បានដកចេញ REQUEST_INSTALL_PACKAGES និងការដំឡើង APK ក្នុងកម្មវិធី។ ការអាប់ដេតបើកតំណផ្លូវការតាមកម្មវិធីរុករក។",
+            policyRef = "Play Device & Network Abuse"
+        ),
+        ReleaseReadinessCheck(
+            id = "photo_picker_only",
+            titleEn = "Zero-Permission Android Photo Picker",
+            titleKm = "ប្រើប្រាស់ Android Photo Picker ដោយមិនទាមទារសិទ្ធិថតរូបទូទៅ",
+            detailEn = "Media imports use ActivityResultContracts.PickVisualMedia with no READ_MEDIA_IMAGES, READ_MEDIA_VIDEO, or READ_EXTERNAL_STORAGE.",
+            detailKm = "ការនាំចូលរូបប្រើ PickVisualMedia ដោយគ្មាន READ_MEDIA_IMAGES ឬ READ_EXTERNAL_STORAGE។",
+            policyRef = "Play Photo & Video Permissions"
+        ),
+        ReleaseReadinessCheck(
+            id = "zero_ads_trackers",
+            titleEn = "Zero Ad SDKs, Trackers, or Analytics",
+            titleKm = "គ្មានផ្ទាំងផ្សាយពាណិជ្ជកម្ម ឬកូដតាមដានអ្នកប្រើប្រាស់",
+            detailEn = "Offline-first Creative Studio with no advertising SDKs, behavioral telemetry, or hidden background network uploads.",
+            detailKm = "កម្មវិធីដំណើរការ Offline ដោយគ្មាន SDK ផ្សាយពាណិជ្ជកម្ម ឬការបញ្ជូនទិន្នន័យសម្ងាត់ឡើយ។",
+            policyRef = "Play Data Safety & Families"
+        ),
+        ReleaseReadinessCheck(
+            id = "on_device_biometrics",
+            titleEn = "On-Device Facial Geometry Only",
+            titleKm = "ដំណើរការទិន្នន័យផ្ទៃមុខលើទូរសព្ទតែប៉ុណ្ណោះ",
+            detailEn = "Portrait Sculpt & Auto Retouch execute strictly inside local RAM; zero facial geometry or photos ever leave your device.",
+            detailKm = "មុខងារ Portrait Sculpt ដំណើរការតែក្នុង RAM ទូរសព្ទប៉ុណ្ណោះ មិនបញ្ជូនទិន្នន័យចេញក្រៅឡើយ។",
+            policyRef = "Play Biometric Privacy"
+        ),
+        ReleaseReadinessCheck(
+            id = "trademark_clean_presets",
+            titleEn = "100% Original Filter & Brand Naming",
+            titleKm = "ឈ្មោះ Preset និងពាណិជ្ជសញ្ញាដើមសុទ្ធសាធ",
+            detailEn = "All look presets, LUTs, and camera stamps use original Camma naming with clear attribution and proprietary rights notices.",
+            detailKm = "ឈ្មោះ Preset LUT និង Stamp ទាំងអស់ប្រើឈ្មោះដើមរបស់ Camma ដោយគោរពកម្មសិទ្ធិបញ្ញា។",
+            policyRef = "Play Store Listing & IP"
+        )
+    )
+}

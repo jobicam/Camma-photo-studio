@@ -1,7 +1,7 @@
 {
-  "versionCode": 29,
-  "versionName": "3.0.0-beta.5",
-  "releaseNotes": "Camma Beta 5 (v3.0.0-beta.5): Redesigned Settings About & Licensing hub, interactive Open-Source Licenses & Legal Notices sheet (Apache 2.0, MIT, EPL 1.0, SIL OFL 1.1), biometric & camera consent compliance disclosures, proprietary All Rights Reserved protection, and trademark-clean presets.",
-  "downloadUrl": "https://github.com/jobicam/Camma-photo-studio/releases/download/v3.0.0-beta.5/Camma.apk",
+  "versionCode": 30,
+  "versionName": "3.0.0-rc.1",
+  "releaseNotes": "Camma RC1 (v3.0.0-rc.1): Dual-region AF-C/AF-S camera autofocus engine with Camera2Interop, AE Spot fallback, haptic focus lock, Play-compliant external update links (removed REQUEST_INSTALL_PACKAGES), and 5-point Google Play Release Readiness audit.",
+  "downloadUrl": "https://github.com/jobicam/Camma-photo-studio/releases/tag/v3.0.0-rc.1",
   "mandatory": false
 }

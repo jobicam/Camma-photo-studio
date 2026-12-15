@@ -38,6 +38,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ExpandMore
@@ -83,6 +84,8 @@ import com.example.model.OpenSourceDependencyScope
 import com.example.model.OpenSourceLicenseCatalog
 import com.example.model.OpenSourceLicenseEntry
 import com.example.model.OpenSourceLicenseType
+import com.example.model.ReleaseReadinessCatalog
+import com.example.model.ReleaseReadinessCheck
 import com.example.ui.theme.AccentAmber
 import com.example.ui.theme.AccentCyan
 import com.example.ui.theme.AccentPurple
@@ -478,6 +481,62 @@ fun OpenSourceAndLegalSheet(
                                 lang = lang
                             )
                         }
+                        item(key = "play_readiness_header") {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(SuccessGreen.copy(alpha = 0.10f))
+                                    .border(1.dp, SuccessGreen.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                                    .testTag("play_readiness_section"),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.VerifiedUser,
+                                        contentDescription = null,
+                                        tint = SuccessGreen,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = AppStrings.playReadinessSectionHeader(lang),
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = TextPrimary
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(SuccessGreen.copy(alpha = 0.18f))
+                                        .border(1.dp, SuccessGreen.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                                ) {
+                                    Text(
+                                        text = AppStrings.playReadinessPassBadge(lang),
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = SuccessGreen,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
+                        }
+                        items(ReleaseReadinessCatalog.CHECKS, key = { "readiness_${it.id}" }) { check ->
+                            PlayReadinessCard(
+                                check = check,
+                                lang = lang
+                            )
+                        }
                     }
                 }
             }
@@ -835,5 +894,78 @@ private fun LegalComplianceCard(
                 lineHeight = 15.sp
             )
         }
+    }
+}
+
+@Composable
+private fun PlayReadinessCard(
+    check: ReleaseReadinessCheck,
+    lang: AppLanguage
+) {
+    val isKhmer = AppStrings.isKhmer(lang)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(StudioCard)
+            .border(1.dp, SuccessGreen.copy(alpha = 0.30f), RoundedCornerShape(14.dp))
+            .padding(14.dp)
+            .testTag("play_readiness_${check.id}")
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.CheckCircle,
+                    contentDescription = null,
+                    tint = SuccessGreen,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = if (isKhmer) check.titleKm else check.titleEn,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(SuccessGreen.copy(alpha = 0.14f))
+                    .border(1.dp, SuccessGreen.copy(alpha = 0.38f), RoundedCornerShape(7.dp))
+                    .padding(horizontal = 7.dp, vertical = 3.dp)
+            ) {
+                Text(
+                    text = AppStrings.playReadinessPassBadge(lang),
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = SuccessGreen,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = if (isKhmer) check.detailKm else check.detailEn,
+            fontSize = 12.sp,
+            color = TextSecondary,
+            lineHeight = 17.sp
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = check.policyRef,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = AccentCyan
+        )
     }
 }

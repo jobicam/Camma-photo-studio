@@ -2,7 +2,7 @@
 
 **Camma** is a 100% on-device Android photo editor, pro camera studio, and portrait retouching suite built with Kotlin and Jetpack Compose (Material 3). Every edit, skin analysis, 3D LUT color grade, and optical lens effect runs locally on your phone—no images or facial metrics are ever uploaded to external servers.
 
-**Current Version:** `v3.0.0-beta.5` (Build `29`)  
+**Current Version:** `v3.0.0-rc.1` (Build `30`)  
 **Min SDK:** Android 7.0 (API 24) · **Target / Compile SDK:** Android 16 (API 36)
 
 ---
@@ -10,7 +10,7 @@
 ## Features
 
 ### Camera Studio & Quick Review
-- **Hardware-Accelerated Viewfinder:** Smooth low-latency CameraX `PreviewView` with tap-to-focus AF/AE lock, pinch & preset zoom pills scoped per lens, live EV exposure slider, horizon level indicator, and aspect framing (`Full`, `4:3`, `16:9`, `1:1`).
+- **Hardware-Accelerated Viewfinder & Dual-Region Autofocus:** Smooth low-latency CameraX `PreviewView` with `Camera2Interop` `AF-C` / `AF-S` focus modes, dual-region weighted AF + AE/AWB tap-to-focus, fixed-focus `AE Spot` fallback, haptic focus-lock confirmation, pinch & preset zoom pills scoped per lens, live EV exposure slider, horizon level indicator, and aspect framing (`Full`, `4:3`, `16:9`, `1:1`).
 - **Front & Rear Capture Accuracy:** Decoupled physical sensor orientation capture, per-lens state isolation, automatic fallback when a lens is unavailable, and bounded high-MP JPEG decoding with on-device Shot-On Studio Stamps.
 
 ### Creative Film Looks, 3D LUTs & Optical Lens Effects
@@ -70,6 +70,6 @@ When running **Release Camma APK** manually via **Run workflow**, you can set:
 - **`apk_name`:** Optional APK asset filename (default `Camma.apk`)
 - **`release_title`:** Optional GitHub Release title
 
-### 3. Built-In In-App Update Checker
-In the app, open **Settings → Check for Updates** (or tap the **Check for Updates** button on the Home screen). The official release feed (`https://github.com/jobicam/Camma-photo-studio`) is preconfigured, with custom update feed links supported.
+### 3. Built-In Release Checker (Play-Compliant)
+In the app, open **Settings → Check for Updates** (or tap the **Check for Updates** button on the Home screen). The official release feed (`https://github.com/jobicam/Camma-photo-studio`) checks version availability and opens the release page in your external browser with 1-tap link copy (no in-app APK sideloading).
 *(Requires the repository to be Public with at least one published Release.)*
