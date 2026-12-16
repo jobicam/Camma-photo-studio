@@ -258,8 +258,28 @@ object AppStrings {
     fun cameraCaptureModeLabel(mode: com.example.model.CameraCaptureMode, lang: AppLanguage): String = when (mode) {
         com.example.model.CameraCaptureMode.MAX_QUALITY -> if (isKhmer(lang)) "ច្បាស់បំផុត" else "Max Quality"
         com.example.model.CameraCaptureMode.HDR_STUDIO -> "HDR+"
+        com.example.model.CameraCaptureMode.NIGHT -> if (isKhmer(lang)) "ពេលយប់" else "Night"
         com.example.model.CameraCaptureMode.FAST_ZSL -> if (isKhmer(lang)) "រហ័ស ZSL" else "Fast ZSL"
     }
+    fun cameraNightModePillLabel(lang: AppLanguage) = if (isKhmer(lang)) "ថតពេលយប់" else "Night"
+    fun cameraNightModeSettingTitle(lang: AppLanguage) = if (isKhmer(lang)) "ទម្រង់កាមេរ៉ាពេលយប់" else "Night Mode Camera"
+    fun cameraBeautyTitle(lang: AppLanguage) = if (isKhmer(lang)) "សម្រស់ផ្ទៃមុខ" else "Beauty"
+    fun cameraBeautyHudBadge(mode: com.example.model.CameraBeautyMode, intensity: Float, lang: AppLanguage): String = when (mode) {
+        com.example.model.CameraBeautyMode.OFF -> if (isKhmer(lang)) "សម្រស់" else "Beauty"
+        com.example.model.CameraBeautyMode.SUBTLE -> if (isKhmer(lang)) "សម្រស់ ${(intensity * 100f).toInt()}%" else "Beauty ${(intensity * 100f).toInt()}%"
+        com.example.model.CameraBeautyMode.PRO -> if (isKhmer(lang)) "Pro ${(intensity * 100f).toInt()}%" else "Pro ${(intensity * 100f).toInt()}%"
+    }
+    fun cameraBeautyModeLabel(mode: com.example.model.CameraBeautyMode, lang: AppLanguage): String = when (mode) {
+        com.example.model.CameraBeautyMode.OFF -> if (isKhmer(lang)) "បិទ" else "Off"
+        com.example.model.CameraBeautyMode.SUBTLE -> if (isKhmer(lang)) "ស្រាលស្អាត" else "Subtle"
+        com.example.model.CameraBeautyMode.PRO -> "Pro"
+    }
+    fun cameraBeautyDefaultTitle(lang: AppLanguage) = if (isKhmer(lang)) "កម្រិតសម្រស់កាមេរ៉ា" else "Default Camera Beauty"
+    fun cameraBeautyDefaultSub(lang: AppLanguage) = if (isKhmer(lang)) "ធ្វើឱ្យស្បែករលោង ភ្លឺថ្លា និងបន្ថយស្នាមស្វ័យប្រវត្តិ" else "Smooth skin, blemish soften, auto tone brighten & natural glow"
+    fun cameraNightLowLightHoldHint(lang: AppLanguage) = if (isKhmer(lang)) "ពន្លឺតិច · កាន់ទូរសព្ទឱ្យនឹង" else "Low Light · Hold Steady"
+    fun cameraNightSteadyReady(lang: AppLanguage) = if (isKhmer(lang)) "ទម្រង់យប់រួចរាល់ · នឹងល្អ" else "Night Ready · Steady"
+    fun cameraNightCapturingHold(lang: AppLanguage) = if (isKhmer(lang)) "កាន់ឱ្យនឹង · កំពុងថតពេលយប់..." else "Hold Steady · Capturing Night..."
+    fun cameraLowLightDetectedHint(lang: AppLanguage) = if (isKhmer(lang)) "រកឃើញពន្លឺតិច" else "Low Light"
     fun cameraEnhanceTitle(lang: AppLanguage) = if (isKhmer(lang)) "គុណភាពរូប" else "Quality"
     fun cameraEnhanceLabel(level: com.example.model.CameraEnhanceLevel, lang: AppLanguage): String = when (level) {
         com.example.model.CameraEnhanceLevel.OFF -> if (isKhmer(lang)) "បិទ" else "Off"
@@ -953,6 +973,7 @@ object AppStrings {
     }
 
     fun betaMilestoneTitle(milestone: com.example.model.BetaMilestone, lang: AppLanguage): String = when (milestone.id) {
+        "rc3" -> rc3ScheduleTitle(lang)
         "rc2" -> rc2ScheduleTitle(lang)
         "rc1" -> rc1ScheduleTitle(lang)
         "beta5" -> beta5ScheduleTitle(lang)
@@ -962,6 +983,7 @@ object AppStrings {
     }
 
     fun betaMilestoneDateLabel(milestone: com.example.model.BetaMilestone, lang: AppLanguage): String = when (milestone.id) {
+        "rc3" -> rc3ReleaseDateLabel(lang)
         "rc2" -> rc2ReleaseDateLabel(lang)
         "rc1" -> rc1ReleaseDateLabel(lang)
         "beta5" -> beta5ReleaseDateLabel(lang)
@@ -971,6 +993,7 @@ object AppStrings {
     }
 
     fun betaMilestoneSummary(milestone: com.example.model.BetaMilestone, lang: AppLanguage): String = when (milestone.id) {
+        "rc3" -> rc3ScheduleSummary(lang)
         "rc2" -> rc2ScheduleSummary(lang)
         "rc1" -> rc1ScheduleSummary(lang)
         "beta5" -> beta5ScheduleSummary(lang)
@@ -1001,6 +1024,18 @@ object AppStrings {
         "កំណែត្រៀមចេញផ្សាយ RC2 — កែសម្រួលអក្សរ Shot-On វែងក្នុងស៊ុមដល់ ២ បន្ទាត់, UI កាមេរ៉ា និងកម្មវិធីកែរូបភាព, HTTPS-only, លុប EXIF ឯកជន និងចាក់សោ Biometric/PIN។"
     } else {
         "Release Candidate 2 — 2-line auto-scaling Shot-On frame stamps, Camera & Editor UX polish, strict HTTPS feeds, EXIF privacy stripping, and Biometric/PIN App Lock."
+    }
+
+    fun rc3ScheduleTitle(lang: AppLanguage) =
+        if (isKhmer(lang)) "កំណែត្រៀមចេញផ្សាយ៖ v3.0.0-rc.3" else "Release Candidate: v3.0.0-rc.3"
+
+    fun rc3ReleaseDateLabel(lang: AppLanguage) =
+        if (isKhmer(lang)) "RC3 • កែសម្រួល Night & Beauty Mode" else "RC3 · Beauty & Night Mode Camera Fixes"
+
+    fun rc3ScheduleSummary(lang: AppLanguage) = if (isKhmer(lang)) {
+        "កំណែត្រៀមចេញផ្សាយ RC3 — បន្ថែមទម្រង់ Beauty Mode (Off/Subtle/Pro & របារកម្រិត) កែបញ្ហាកាមេរ៉ាពេលយប់ សំឡេងរំខានពណ៌ ស្រមោលងងឹត និងការចាប់ពន្លឺតិច។"
+    } else {
+        "Release Candidate 3 — dedicated Camera Beauty Mode (Off/Subtle/Pro + intensity slider), Night Mode toggle, low-light chroma denoising, shadow color-cast fixes, and steady-hold HUD."
     }
 
     // --- Beta 3 Intro First Loading Screen ---
@@ -1066,6 +1101,17 @@ object AppStrings {
         "កំណែត្រៀមចេញផ្សាយ RC2 — កែអក្សរ Shot-On វែងក្នុងស៊ុមរូបដល់ ២ បន្ទាត់ដោយស្វ័យប្រវត្តិ, UI/UX កាមេរ៉ា និង Darkroom កាន់តែរលូន, HTTPS-only, លុបទិន្នន័យ EXIF និងចាក់សោ Biometric/PIN។"
     } else {
         "Official Release Candidate 2 — auto-scaling 2-line Shot-On frame stamps, polished Camera & Editor ergonomics, strict HTTPS update security, EXIF privacy stripping, and Biometric/PIN App Lock."
+    }
+
+    fun rc3ActiveBadge(lang: AppLanguage) =
+        if (isKhmer(lang)) "កំណែ RC3 ផ្លូវការ" else "RC3 Active"
+
+    fun rc3ActiveTitle(lang: AppLanguage) = beta4ActiveTitle(lang)
+
+    fun rc3ActiveSummary(lang: AppLanguage) = if (isKhmer(lang)) {
+        "កំណែត្រៀមចេញផ្សាយ RC3 — បន្ថែមទម្រង់ Beauty Mode កែបញ្ហាកាមេរ៉ាពេលយប់ កាត់បន្ថយសំឡេងរំខានពណ៌ តុល្យភាពស្រមោល និងការពារពន្លឺខ្លាំងពេក។"
+    } else {
+        "Official Release Candidate 3 — Beauty Mode (Off/Subtle/Pro + intensity slider), dedicated Night Mode toggle, low-light chroma/luma denoising, shadow color-cast fixes, and steady-hold HUD."
     }
 
     // --- Security, Privacy & Frame Wrapping (RC2) ---
@@ -1241,6 +1287,8 @@ object AppStrings {
         versionName: String = com.example.BuildConfig.VERSION_NAME,
         lang: AppLanguage
     ): String = when {
+        versionName.contains("rc.3", ignoreCase = true) ->
+            if (isKhmer(lang)) "កំណែ RC3 • Camma Studio" else "RC3 • Camma Studio"
         versionName.contains("rc.2", ignoreCase = true) ->
             if (isKhmer(lang)) "កំណែ RC2 • Camma Studio" else "RC2 • Camma Studio"
         versionName.contains("rc.", ignoreCase = true) ->

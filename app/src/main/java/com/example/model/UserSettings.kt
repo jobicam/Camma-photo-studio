@@ -42,6 +42,7 @@ data class UserSettings(
     val cameraWhiteBalance: CameraWhiteBalance = CameraWhiteBalance.AUTO,
     val cameraResolutionTier: CameraResolutionTier = CameraResolutionTier.ULTRA_4K,
     val cameraQuickReview: Boolean = false,
+    val cameraBeautyIntensity: Float = 0f,
     val appLockEnabled: Boolean = false,
     val biometricUnlockEnabled: Boolean = true,
     val lockOnBackground: Boolean = true,

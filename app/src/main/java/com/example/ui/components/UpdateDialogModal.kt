@@ -680,28 +680,33 @@ fun ActiveBetaReleaseCard(
     onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    val isRc2 = BuildConfig.VERSION_NAME.contains("rc.2", ignoreCase = true)
-    val isRc1 = !isRc2 && BuildConfig.VERSION_NAME.contains("rc.", ignoreCase = true)
+    val isRc3 = BuildConfig.VERSION_NAME.contains("rc.3", ignoreCase = true)
+    val isRc2 = !isRc3 && BuildConfig.VERSION_NAME.contains("rc.2", ignoreCase = true)
+    val isRc1 = !isRc3 && !isRc2 && BuildConfig.VERSION_NAME.contains("rc.", ignoreCase = true)
     val isBeta5 = BuildConfig.VERSION_NAME.contains("beta.5", ignoreCase = true)
     val cardTag = when {
+        isRc3 -> "rc3_active_release_card"
         isRc2 -> "rc2_active_release_card"
         isRc1 -> "rc1_active_release_card"
         isBeta5 -> "beta5_active_release_card"
         else -> "beta4_active_release_card"
     }
     val cardTitle = when {
+        isRc3 -> AppStrings.rc3ActiveTitle(lang)
         isRc2 -> AppStrings.rc2ActiveTitle(lang)
         isRc1 -> AppStrings.rc1ActiveTitle(lang)
         isBeta5 -> AppStrings.beta5ActiveTitle(lang)
         else -> AppStrings.beta4ActiveTitle(lang)
     }
     val cardBadge = when {
+        isRc3 -> AppStrings.rc3ActiveBadge(lang)
         isRc2 -> AppStrings.rc2ActiveBadge(lang)
         isRc1 -> AppStrings.rc1ActiveBadge(lang)
         isBeta5 -> AppStrings.beta5ActiveBadge(lang)
         else -> AppStrings.beta4ActiveBadge(lang)
     }
     val cardSummary = when {
+        isRc3 -> AppStrings.rc3ActiveSummary(lang)
         isRc2 -> AppStrings.rc2ActiveSummary(lang)
         isRc1 -> AppStrings.rc1ActiveSummary(lang)
         isBeta5 -> AppStrings.beta5ActiveSummary(lang)

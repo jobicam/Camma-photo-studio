@@ -399,6 +399,7 @@ class PhotoEditorViewModel @JvmOverloads constructor(
         val camResolutionTier = CameraResolutionTier.values().firstOrNull { it.name == camResolutionTierName }
             ?: CameraResolutionTier.ULTRA_4K
         val camQuickReview = prefs.getBoolean("camera_quick_review", false)
+        val camBeautyIntensity = prefs.getFloat("camera_beauty_intensity", 0f).coerceIn(0f, 1f)
         val storedFeedUrl = prefs.getString("update_feed_url", null)?.takeIf { it.isNotBlank() }
         val resolvedFeedUrl = AppUpdateChecker.resolveEffectiveFeedUrl(
             storedFeedUrl ?: AppUpdateChecker.DEFAULT_UPDATE_FEED_URL
@@ -432,6 +433,7 @@ class PhotoEditorViewModel @JvmOverloads constructor(
             cameraWhiteBalance = camWhiteBalance,
             cameraResolutionTier = camResolutionTier,
             cameraQuickReview = camQuickReview,
+            cameraBeautyIntensity = camBeautyIntensity,
             appLockEnabled = prefs.getBoolean("app_lock_enabled", false),
             biometricUnlockEnabled = prefs.getBoolean("biometric_unlock_enabled", true),
             lockOnBackground = prefs.getBoolean("lock_on_background", true),
@@ -465,6 +467,7 @@ class PhotoEditorViewModel @JvmOverloads constructor(
             .putString("camera_white_balance", s.cameraWhiteBalance.name)
             .putString("camera_resolution_tier", s.cameraResolutionTier.name)
             .putBoolean("camera_quick_review", s.cameraQuickReview)
+            .putFloat("camera_beauty_intensity", s.cameraBeautyIntensity.coerceIn(0f, 1f))
             .putBoolean("app_lock_enabled", s.appLockEnabled)
             .putBoolean("biometric_unlock_enabled", s.biometricUnlockEnabled)
             .putBoolean("lock_on_background", s.lockOnBackground)

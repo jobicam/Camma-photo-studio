@@ -71,10 +71,12 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Exposure
+import androidx.compose.material.icons.filled.FaceRetouchingNatural
 import androidx.compose.material.icons.filled.Flip
 import androidx.compose.material.icons.filled.GridOn
 import androidx.compose.material.icons.filled.Hd
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Remove
@@ -93,6 +95,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -124,6 +127,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.AppLanguage
 import com.example.model.CameraAspectRatio
+import com.example.model.CameraBeautyMode
 import com.example.model.CameraCaptureMode
 import com.example.model.CameraEnhanceLevel
 import com.example.model.CameraFocusMode
@@ -876,7 +880,10 @@ fun CameraProControlDrawer(
     focusMode: CameraFocusMode = CameraFocusMode.CONTINUOUS_AF,
     afSupported: Boolean = true,
     onSelectFocusMode: (CameraFocusMode) -> Unit = {},
-    onResetFocusCenter: (() -> Unit)? = null
+    onResetFocusCenter: (() -> Unit)? = null,
+    beautyIntensity: Float = 0f,
+    onBeautyIntensityChange: (Float) -> Unit = {},
+    onToggleNightMode: (() -> Unit)? = null
 ) {
     AnimatedVisibility(
         visible = visible,
@@ -957,7 +964,29 @@ fun CameraProControlDrawer(
                     }
                 }
             }
-            // Capture Priority Mode row (Max Quality / HDR+ / Fast ZSL)
+            // Dedicated Night Mode quick toggle
+            val isNightActive = captureMode == CameraCaptureMode.NIGHT
+            ProToggleChip(
+                icon = Icons.Default.NightsStay,
+                label = AppStrings.cameraNightModeSettingTitle(lang),
+                checked = isNightActive,
+                accent = AccentAmber,
+                onClick = {
+                    if (onToggleNightMode != null) {
+                        onToggleNightMode()
+                    } else {
+                        onSelectCaptureMode(
+                            if (isNightActive) CameraCaptureMode.MAX_QUALITY else CameraCaptureMode.NIGHT
+                        )
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .minimumInteractiveComponentSize()
+                    .testTag("camera_night_mode_toggle")
+            )
+
+            // Capture Priority Mode row (Max Quality / HDR+ / Night / Fast ZSL)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -988,15 +1017,97 @@ fun CameraProControlDrawer(
                 ) {
                     CameraCaptureMode.values().forEach { mode ->
                         val selected = mode == captureMode
+                        val modeAccent = if (mode == CameraCaptureMode.HDR_STUDIO || mode == CameraCaptureMode.NIGHT) {
+                            AccentAmber
+                        } else {
+                            AccentCyan
+                        }
                         ProOptionChip(
                             label = AppStrings.cameraCaptureModeLabel(mode, lang),
                             selected = selected,
-                            accent = if (mode == CameraCaptureMode.HDR_STUDIO) AccentAmber else AccentCyan,
+                            accent = modeAccent,
                             onClick = { onSelectCaptureMode(mode) },
                             modifier = Modifier.testTag("camera_capture_mode_${mode.name.lowercase()}")
                         )
                     }
                 }
+            }
+
+            // Beauty Mode preset chips (Off / Subtle / Pro) + live intensity slider
+            val clampedBeauty = beautyIntensity.coerceIn(0f, 1f)
+            val activeBeautyMode = CameraBeautyMode.fromIntensity(clampedBeauty)
+            val beautyPct = (clampedBeauty * 100f).roundToInt()
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("camera_pro_beauty_section"),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.FaceRetouchingNatural,
+                            contentDescription = null,
+                            tint = AccentPurple,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = AppStrings.cameraBeautyTitle(lang),
+                            color = TextPrimary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "$beautyPct%",
+                            color = if (clampedBeauty > 0.01f) AccentPurple else TextSecondary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.testTag("camera_beauty_percent")
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(8.dp))
+
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        CameraBeautyMode.values().forEach { mode ->
+                            val selected = mode == activeBeautyMode
+                            ProOptionChip(
+                                label = AppStrings.cameraBeautyModeLabel(mode, lang),
+                                selected = selected,
+                                accent = AccentPurple,
+                                onClick = { onBeautyIntensityChange(mode.defaultIntensity) },
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("camera_beauty_${mode.name.lowercase()}")
+                            )
+                        }
+                    }
+                }
+
+                Slider(
+                    value = clampedBeauty,
+                    onValueChange = { onBeautyIntensityChange(it.coerceIn(0f, 1f)) },
+                    valueRange = 0f..1f,
+                    colors = SliderDefaults.colors(
+                        thumbColor = AccentPurple,
+                        activeTrackColor = AccentPurple,
+                        inactiveTrackColor = Color.White.copy(alpha = 0.22f)
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("camera_beauty_slider")
+                )
             }
 
             // Computational Photo Quality Polish row (Off / Natural / Crisp Pro / Night Clean)
@@ -1821,7 +1932,8 @@ fun CameraQuickReviewOverlay(
     modifier: Modifier = Modifier,
     onSavePhoto: (() -> Unit)? = null,
     isSavingPhoto: Boolean = false,
-    captureMode: CameraCaptureMode? = null
+    captureMode: CameraCaptureMode? = null,
+    beautyIntensity: Float = 0f
 ) {
     var reviewZoom by remember(bitmap) { mutableFloatStateOf(1f) }
     var reviewOffsetX by remember(bitmap) { mutableFloatStateOf(0f) }
@@ -1853,8 +1965,14 @@ fun CameraQuickReviewOverlay(
     ) {
         val isLandscape = maxWidth > maxHeight
         val modePrefix = if (captureMode != null) "${captureMode.shortBadge} • " else ""
+        val beautyNote = if (beautyIntensity > 0.01f) {
+            val beautyMode = CameraBeautyMode.fromIntensity(beautyIntensity)
+            " • ${AppStrings.cameraBeautyHudBadge(beautyMode, beautyIntensity, lang)}"
+        } else {
+            ""
+        }
         val stampNote = if (stamp.hasVisibleEffect) " • ${stamp.style.label}" else ""
-        val badgeText = "$modePrefix${AppStrings.cameraRatioLabel(aspectRatio, lang)} • ${bitmap.width}×${bitmap.height}$stampNote"
+        val badgeText = "$modePrefix${AppStrings.cameraRatioLabel(aspectRatio, lang)} • ${bitmap.width}×${bitmap.height}$beautyNote$stampNote"
 
         val inspectGestureModifier = Modifier
             .pointerInput(bitmap) {

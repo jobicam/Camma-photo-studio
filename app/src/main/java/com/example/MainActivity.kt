@@ -275,6 +275,7 @@ class MainActivity : ComponentActivity() {
                             } else {
                                 com.example.model.CameraGridMode.OFF
                             },
+                            defaultBeautyIntensity = uiState.settings.cameraBeautyIntensity,
                             volumeShutterTrigger = volumeShutterNonce,
                             onMirrorFrontCameraChanged = { mirror ->
                                 viewModel.updateSettings { it.copy(mirrorFrontCamera = mirror) }
@@ -302,6 +303,9 @@ class MainActivity : ComponentActivity() {
                                 viewModel.updateSettings {
                                     it.copy(showGridOverlay = mode != com.example.model.CameraGridMode.OFF)
                                 }
+                            },
+                            onBeautyIntensityChanged = { beauty ->
+                                viewModel.updateSettings { it.copy(cameraBeautyIntensity = beauty) }
                             },
                             onSavePhotoDirectly = { bitmap, preset, intensity, stamp ->
                                 viewModel.saveCameraCaptureDirectly(bitmap, preset, intensity, stamp)

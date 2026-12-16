@@ -36,6 +36,7 @@ import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ExperimentalZeroShutterLag
 import androidx.camera.core.FocusMeteringAction
+import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
@@ -98,11 +99,13 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Cameraswitch
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.FaceRetouchingNatural
 import androidx.compose.material.icons.filled.FlashAuto
 import androidx.compose.material.icons.filled.FlashOff
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.FlashlightOn
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Timer
@@ -117,6 +120,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -161,6 +165,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.model.AppLanguage
 import com.example.model.CameraAspectRatio
+import com.example.model.CameraBeautyMode
 import com.example.model.CameraCaptureMode
 import com.example.model.CameraEnhanceLevel
 import com.example.model.CameraFlashMode
@@ -178,6 +183,7 @@ import com.example.model.FilterPresets
 import com.example.model.StudioStampState
 import com.example.model.StudioStampStyle
 import com.example.processing.BitmapProcessor
+import com.example.processing.CameraBeautyProcessor
 import com.example.processing.CameraPhotoQualityProcessor
 import com.example.ui.theme.AccentAmber
 import com.example.ui.theme.AccentCyan
@@ -208,7 +214,8 @@ private data class PendingCameraShot(
     val preset: FilterPreset,
     val intensity: Float,
     val stamp: StudioStampState,
-    val captureMode: CameraCaptureMode = CameraCaptureMode.MAX_QUALITY
+    val captureMode: CameraCaptureMode = CameraCaptureMode.MAX_QUALITY,
+    val beautyIntensity: Float = 0f
 )
 
 private val StudioStampSaver = listSaver<StudioStampState, Any?>(
@@ -256,6 +263,7 @@ private fun buildProPreviewUseCase(
     focusMode: CameraFocusMode,
     isAfSupported: Boolean = true,
     enableStabilization: Boolean,
+    isNightMode: Boolean = false,
     surfaceProvider: Preview.SurfaceProvider
 ): Preview {
     val aspectStrategy = if (aspectRatio == CameraAspectRatio.RATIO_16_9) {
@@ -274,12 +282,18 @@ private fun buildProPreviewUseCase(
         runCatching { builder.setPreviewStabilizationEnabled(true) }
     }
     runCatching {
-        Camera2Interop.Extender(builder)
+        val extender = Camera2Interop.Extender(builder)
             .setCaptureRequestOption(CaptureRequest.CONTROL_AWB_MODE, whiteBalance.awbMetadataMode)
             .setCaptureRequestOption(
                 CaptureRequest.CONTROL_AF_MODE,
                 CameraStudioUtils.autoFocusControlMode(focusMode, isAfSupported)
             )
+        if (isNightMode) {
+            extender.setCaptureRequestOption(
+                CaptureRequest.NOISE_REDUCTION_MODE,
+                CaptureRequest.NOISE_REDUCTION_MODE_HIGH_QUALITY
+            )
+        }
     }
     return builder.build().also { it.setSurfaceProvider(surfaceProvider) }
 }
@@ -307,7 +321,9 @@ private fun buildProImageCaptureUseCase(
         .build()
 
     val resolvedCaptureMode = when (captureMode) {
-        CameraCaptureMode.MAX_QUALITY, CameraCaptureMode.HDR_STUDIO -> ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY
+        CameraCaptureMode.MAX_QUALITY,
+        CameraCaptureMode.HDR_STUDIO,
+        CameraCaptureMode.NIGHT -> ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY
         CameraCaptureMode.FAST_ZSL -> if (allowZsl) {
             ImageCapture.CAPTURE_MODE_ZERO_SHUTTER_LAG
         } else {
@@ -354,6 +370,16 @@ private fun buildProImageCaptureUseCase(
                         CaptureRequest.CONTROL_SCENE_MODE,
                         CaptureRequest.CONTROL_SCENE_MODE_HDR
                     )
+            } else if (captureMode == CameraCaptureMode.NIGHT) {
+                extender
+                    .setCaptureRequestOption(
+                        CaptureRequest.CONTROL_MODE,
+                        CaptureRequest.CONTROL_MODE_USE_SCENE_MODE
+                    )
+                    .setCaptureRequestOption(
+                        CaptureRequest.CONTROL_SCENE_MODE,
+                        CaptureRequest.CONTROL_SCENE_MODE_NIGHT
+                    )
             }
         }
     }
@@ -374,6 +400,7 @@ fun CameraCaptureView(
     defaultResolutionTier: CameraResolutionTier = CameraResolutionTier.ULTRA_4K,
     defaultQuickReviewEnabled: Boolean = false,
     defaultGridMode: CameraGridMode = CameraGridMode.OFF,
+    defaultBeautyIntensity: Float = 0f,
     volumeShutterTrigger: Int = 0,
     onMirrorFrontCameraChanged: ((Boolean) -> Unit)? = null,
     onCameraStampChanged: ((StudioStampState) -> Unit)? = null,
@@ -383,6 +410,7 @@ fun CameraCaptureView(
     onResolutionTierChanged: ((CameraResolutionTier) -> Unit)? = null,
     onQuickReviewChanged: ((Boolean) -> Unit)? = null,
     onGridModeChanged: ((CameraGridMode) -> Unit)? = null,
+    onBeautyIntensityChanged: ((Float) -> Unit)? = null,
     onSavePhotoDirectly: (suspend (Bitmap, FilterPreset, Float, StudioStampState) -> Result<*>)? = null,
     onOpenGallery: (() -> Unit)? = null,
     lang: AppLanguage = AppLanguage.SYSTEM
@@ -579,6 +607,25 @@ fun CameraCaptureView(
     var whiteBalance by rememberSaveable(defaultWhiteBalance) { mutableStateOf(defaultWhiteBalance) }
     var resolutionTier by rememberSaveable(defaultResolutionTier) { mutableStateOf(defaultResolutionTier) }
     var focusMode by rememberSaveable { mutableStateOf(CameraFocusMode.CONTINUOUS_AF) }
+    var beautyIntensity by rememberSaveable(defaultBeautyIntensity) {
+        mutableFloatStateOf(defaultBeautyIntensity.coerceIn(0f, 1f))
+    }
+    val beautyMode = remember(beautyIntensity) { CameraBeautyMode.fromIntensity(beautyIntensity) }
+    var showBeautyQuickSlider by rememberSaveable { mutableStateOf(false) }
+    var previousNonNightCaptureMode by rememberSaveable {
+        mutableStateOf(
+            if (defaultCaptureMode == CameraCaptureMode.NIGHT) CameraCaptureMode.MAX_QUALITY else defaultCaptureMode
+        )
+    }
+    var previousNonNightEnhanceLevel by rememberSaveable {
+        mutableStateOf(
+            if (defaultEnhanceLevel == CameraEnhanceLevel.NIGHT_CLEAN) CameraEnhanceLevel.NATURAL else defaultEnhanceLevel
+        )
+    }
+    var ambientLuma by remember { mutableFloatStateOf(128f) }
+    val isLowLightScene = remember(ambientLuma) { CameraStudioUtils.isLowLightLuma(ambientLuma) }
+    var isDeviceSteady by remember { mutableStateOf(true) }
+    var isCapturingNightFrame by remember { mutableStateOf(false) }
     var isAfSupported by remember { mutableStateOf(true) }
     var horizonRollDegrees by remember { mutableStateOf<Float?>(null) }
     var wasHorizonAligned by remember { mutableStateOf(false) }
@@ -746,10 +793,12 @@ fun CameraCaptureView(
     }
 
     val captureExecutor = remember { Executors.newSingleThreadExecutor() }
+    val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
     val processingExecutor = remember { Executors.newFixedThreadPool(2) }
-    DisposableEffect(captureExecutor, processingExecutor) {
+    DisposableEffect(captureExecutor, analysisExecutor, processingExecutor) {
         onDispose {
             captureExecutor.shutdownNow()
+            analysisExecutor.shutdownNow()
             processingExecutor.shutdown()
         }
     }
@@ -786,7 +835,30 @@ fun CameraCaptureView(
     val applyExposureIndex: (Int) -> Unit = { targetIndex ->
         val clamped = targetIndex.coerceIn(exposureMin, exposureMax)
         exposureIndex = clamped
-        boundCamera?.cameraControl?.setExposureCompensationIndex(clamped)
+        val effectiveBias = CameraStudioUtils.resolveNightPreviewExposureBias(
+            userExposureIndex = clamped,
+            exposureMin = exposureMin,
+            exposureMax = exposureMax,
+            exposureStep = exposureStep,
+            isNightMode = captureMode == CameraCaptureMode.NIGHT,
+            isLowLight = isLowLightScene
+        )
+        boundCamera?.cameraControl?.setExposureCompensationIndex(effectiveBias)
+    }
+
+    // Automatically balance dark viewfinder exposure in Night Mode without overriding manual EV
+    LaunchedEffect(captureMode, isLowLightScene, exposureIndex, exposureSupported, exposureMin, exposureMax, exposureStep, boundCamera) {
+        val cam = boundCamera ?: return@LaunchedEffect
+        if (!exposureSupported) return@LaunchedEffect
+        val effectiveBias = CameraStudioUtils.resolveNightPreviewExposureBias(
+            userExposureIndex = exposureIndex,
+            exposureMin = exposureMin,
+            exposureMax = exposureMax,
+            exposureStep = exposureStep,
+            isNightMode = captureMode == CameraCaptureMode.NIGHT,
+            isLowLight = isLowLightScene
+        )
+        runCatching { cam.cameraControl.setExposureCompensationIndex(effectiveBias) }
     }
 
     // Auto-clear tap-to-focus reticle using status-aware dwell timing (locked stays visible)
@@ -864,6 +936,42 @@ fun CameraCaptureView(
             runCatching { sensorManager.unregisterListener(listener) }
             horizonRollDegrees = null
             wasHorizonAligned = false
+        }
+    }
+
+    // Handheld stability monitor for Night Mode & Low-Light capture indicator
+    DisposableEffect(captureMode, isLowLightScene, hasCameraPermission, context) {
+        if (!hasCameraPermission || (captureMode != CameraCaptureMode.NIGHT && !isLowLightScene)) {
+            isDeviceSteady = true
+            return@DisposableEffect onDispose {}
+        }
+        val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+        val accelSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        if (sensorManager == null || accelSensor == null) {
+            isDeviceSteady = true
+            return@DisposableEffect onDispose {}
+        }
+        var lastMag: Float? = null
+        var smoothedDelta = 0f
+        val steadyListener = object : SensorEventListener {
+            override fun onSensorChanged(event: SensorEvent) {
+                val ax = event.values[0]
+                val ay = event.values[1]
+                val az = event.values[2]
+                val (mag, delta) = CameraStudioUtils.computeAccelerationDelta(ax, ay, az, lastMag)
+                lastMag = mag
+                smoothedDelta = smoothedDelta * 0.65f + delta * 0.35f
+                isDeviceSteady = CameraStudioUtils.isCameraSteady(smoothedDelta)
+            }
+
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+        }
+        runCatching {
+            sensorManager.registerListener(steadyListener, accelSensor, SensorManager.SENSOR_DELAY_UI)
+        }
+        onDispose {
+            runCatching { sensorManager.unregisterListener(steadyListener) }
+            isDeviceSteady = true
         }
     }
 
@@ -1033,6 +1141,7 @@ fun CameraCaptureView(
                     focusMode = focusMode,
                     isAfSupported = isAfSupported,
                     enableStabilization = true,
+                    isNightMode = captureMode == CameraCaptureMode.NIGHT,
                     surfaceProvider = previewView.surfaceProvider
                 )
                 var boundCapture = buildProImageCaptureUseCase(
@@ -1046,6 +1155,40 @@ fun CameraCaptureView(
                     allowZsl = true,
                     allowExtendedCamera2 = true
                 )
+                var lastLumaSampleMs = 0L
+                val boundAnalysis = ImageAnalysis.Builder()
+                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                    .setTargetResolution(android.util.Size(320, 240))
+                    .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_YUV_420_888)
+                    .build().apply {
+                        setAnalyzer(analysisExecutor) { image ->
+                            try {
+                                val now = android.os.SystemClock.elapsedRealtime()
+                                if (now - lastLumaSampleMs >= 450L && image.planes.isNotEmpty()) {
+                                    lastLumaSampleMs = now
+                                    val yPlane = image.planes[0]
+                                    val yBuffer = yPlane.buffer
+                                    val yBytes = ByteArray(yBuffer.remaining())
+                                    yBuffer.get(yBytes)
+                                    val sceneLuma = CameraStudioUtils.computeLowLightSceneLuma(
+                                        yBytes = yBytes,
+                                        width = image.width,
+                                        height = image.height,
+                                        rowStride = yPlane.rowStride
+                                    )
+                                    mainExecutor.execute {
+                                        if (isViewActive && !disposed) {
+                                            ambientLuma = sceneLuma
+                                        }
+                                    }
+                                }
+                            } catch (_: Throwable) {
+                                // Ignore transient frame sampling errors
+                            } finally {
+                                runCatching { image.close() }
+                            }
+                        }
+                    }
 
                 val camera = try {
                     cameraProvider.unbindAll()
@@ -1053,10 +1196,11 @@ fun CameraCaptureView(
                         lifecycleOwner,
                         resolvedSelector,
                         boundPreview,
-                        boundCapture
+                        boundCapture,
+                        boundAnalysis
                     )
                 } catch (_: Exception) {
-                    // Fallback: retry without preview stabilization, ZSL & extended Camera2 scene/OIS metadata
+                    // Fallback: 2-stream bind without ImageAnalysis, preview stabilization, ZSL & extended Camera2 metadata
                     boundPreview = buildProPreviewUseCase(
                         initialRotation = initialRotation,
                         aspectRatio = effectiveStreamAspect,
@@ -1064,6 +1208,7 @@ fun CameraCaptureView(
                         focusMode = focusMode,
                         isAfSupported = isAfSupported,
                         enableStabilization = false,
+                        isNightMode = captureMode == CameraCaptureMode.NIGHT,
                         surfaceProvider = previewView.surfaceProvider
                     )
                     boundCapture = buildProImageCaptureUseCase(
@@ -1109,8 +1254,18 @@ fun CameraCaptureView(
                 exposureStep = exp.exposureCompensationStep.toFloat()
                 val restoredExposure = exposureIndex.coerceIn(exposureMin, exposureMax)
                 exposureIndex = restoredExposure
-                if (exposureSupported && restoredExposure != 0) {
-                    camera.cameraControl.setExposureCompensationIndex(restoredExposure)
+                if (exposureSupported) {
+                    val effectiveEv = CameraStudioUtils.resolveNightPreviewExposureBias(
+                        userExposureIndex = restoredExposure,
+                        exposureMin = exposureMin,
+                        exposureMax = exposureMax,
+                        exposureStep = exposureStep,
+                        isNightMode = captureMode == CameraCaptureMode.NIGHT,
+                        isLowLight = isLowLightScene
+                    )
+                    if (effectiveEv != 0) {
+                        camera.cameraControl.setExposureCompensationIndex(effectiveEv)
+                    }
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
@@ -1156,6 +1311,8 @@ fun CameraCaptureView(
             val appliedCaptureMode = captureMode
             val appliedEnhanceLevel = enhanceLevel
             val appliedResolutionTier = resolutionTier
+            val appliedBeautyIntensity = beautyIntensity
+            isCapturingNightFrame = appliedCaptureMode == CameraCaptureMode.NIGHT || isLowLightScene
             val isFrontCapture = lensFacing == CameraSelector.LENS_FACING_FRONT
             val shouldMirrorSelfie = isFrontCapture && mirrorFrontCamera
             val needScreenFillFlash = isFrontCapture &&
@@ -1169,6 +1326,7 @@ fun CameraCaptureView(
                         if (!isViewActive || captureSessionToken != requestToken) {
                             showFrontScreenFlash = false
                             isCapturing = false
+                            isCapturingNightFrame = false
                             return@launch
                         }
                     }
@@ -1218,6 +1376,7 @@ fun CameraCaptureView(
                                 mainExec.execute {
                                     showFrontScreenFlash = false
                                     isCapturing = false
+                                    isCapturingNightFrame = false
                                     if (!isViewActive) {
                                         return@execute
                                     }
@@ -1290,7 +1449,7 @@ fun CameraCaptureView(
                                         decodedBitmap = null
 
                                         val nonNullBounded = boundedBitmap
-                                        finalBitmap = if (appliedCaptureMode == CameraCaptureMode.FAST_ZSL &&
+                                        val qualityProcessed = if (appliedCaptureMode == CameraCaptureMode.FAST_ZSL &&
                                             appliedEnhanceLevel == CameraEnhanceLevel.OFF
                                         ) {
                                             nonNullBounded
@@ -1306,6 +1465,19 @@ fun CameraCaptureView(
                                             enhanced
                                         }
                                         boundedBitmap = null
+
+                                        finalBitmap = if (appliedBeautyIntensity > 0.01f && !qualityProcessed.isRecycled) {
+                                            val beautified = CameraBeautyProcessor.applyBeauty(
+                                                source = qualityProcessed,
+                                                intensity = appliedBeautyIntensity
+                                            )
+                                            if (beautified !== qualityProcessed && !qualityProcessed.isRecycled) {
+                                                qualityProcessed.recycle()
+                                            }
+                                            beautified
+                                        } else {
+                                            qualityProcessed
+                                        }
 
                                         val outputBitmap = finalBitmap
                                         if (outputBitmap.isRecycled) return@execute
@@ -1327,7 +1499,8 @@ fun CameraCaptureView(
                                                     preset = appliedPreset,
                                                     intensity = appliedIntensity,
                                                     stamp = appliedStamp,
-                                                    captureMode = appliedCaptureMode
+                                                    captureMode = appliedCaptureMode,
+                                                    beautyIntensity = appliedBeautyIntensity
                                                 )
                                                 if (old != null && old !== outputBitmap && !old.isRecycled && !isSavingReviewPhoto) {
                                                     old.recycle()
@@ -1363,6 +1536,7 @@ fun CameraCaptureView(
                                 mainExec.execute {
                                     showFrontScreenFlash = false
                                     isCapturing = false
+                                    isCapturingNightFrame = false
                                     if (!isViewActive || captureSessionToken != requestToken) return@execute
                                     Toast.makeText(
                                         context,
@@ -1377,6 +1551,7 @@ fun CameraCaptureView(
                     showFrontScreenFlash = false
                     showShutterBlink = false
                     isCapturing = false
+                    isCapturingNightFrame = false
                     if (t is CancellationException) throw t
                     if (isViewActive && captureSessionToken == requestToken) {
                         Toast.makeText(
@@ -1658,7 +1833,10 @@ fun CameraCaptureView(
         val toggleProDrawerAction = {
             val next = !showProDrawer
             showProDrawer = next
-            if (next) showStampDrawer = false
+            if (next) {
+                showStampDrawer = false
+                showBeautyQuickSlider = false
+            }
         }
         val toggleStampDrawerAction = {
             if (!cameraStamp.hasVisibleEffect) {
@@ -1670,10 +1848,65 @@ fun CameraCaptureView(
                 onCameraStampChanged?.invoke(enabledStamp)
                 showStampDrawer = true
                 showProDrawer = false
+                showBeautyQuickSlider = false
             } else {
                 val next = !showStampDrawer
                 showStampDrawer = next
-                if (next) showProDrawer = false
+                if (next) {
+                    showProDrawer = false
+                    showBeautyQuickSlider = false
+                }
+            }
+        }
+        val toggleNightModeAction: () -> Unit = {
+            if (captureMode == CameraCaptureMode.NIGHT) {
+                val restoredMode = previousNonNightCaptureMode
+                val restoredEnhance = previousNonNightEnhanceLevel
+                captureMode = restoredMode
+                enhanceLevel = restoredEnhance
+                onCaptureModeChanged?.invoke(restoredMode)
+                onEnhanceLevelChanged?.invoke(restoredEnhance)
+            } else {
+                previousNonNightCaptureMode = captureMode
+                previousNonNightEnhanceLevel = enhanceLevel
+                captureMode = CameraCaptureMode.NIGHT
+                enhanceLevel = CameraEnhanceLevel.NIGHT_CLEAN
+                onCaptureModeChanged?.invoke(CameraCaptureMode.NIGHT)
+                onEnhanceLevelChanged?.invoke(CameraEnhanceLevel.NIGHT_CLEAN)
+            }
+        }
+        val selectCaptureModeSmart: (CameraCaptureMode) -> Unit = { nextMode ->
+            if (nextMode == CameraCaptureMode.NIGHT) {
+                if (captureMode != CameraCaptureMode.NIGHT) {
+                    previousNonNightCaptureMode = captureMode
+                    previousNonNightEnhanceLevel = enhanceLevel
+                }
+                captureMode = CameraCaptureMode.NIGHT
+                enhanceLevel = CameraEnhanceLevel.NIGHT_CLEAN
+                onCaptureModeChanged?.invoke(CameraCaptureMode.NIGHT)
+                onEnhanceLevelChanged?.invoke(CameraEnhanceLevel.NIGHT_CLEAN)
+            } else {
+                previousNonNightCaptureMode = nextMode
+                captureMode = nextMode
+                onCaptureModeChanged?.invoke(nextMode)
+                if (enhanceLevel == CameraEnhanceLevel.NIGHT_CLEAN) {
+                    val restoredEnhance = previousNonNightEnhanceLevel
+                    enhanceLevel = restoredEnhance
+                    onEnhanceLevelChanged?.invoke(restoredEnhance)
+                }
+            }
+        }
+        val updateBeautyIntensityAction: (Float) -> Unit = { nextIntensity ->
+            val clamped = nextIntensity.coerceIn(0f, 1f)
+            beautyIntensity = clamped
+            onBeautyIntensityChanged?.invoke(clamped)
+        }
+        val toggleBeautyQuickSliderAction = {
+            val next = !showBeautyQuickSlider
+            showBeautyQuickSlider = next
+            if (next) {
+                showProDrawer = false
+                showStampDrawer = false
             }
         }
         val shutterClickAction = {
@@ -1719,6 +1952,8 @@ fun CameraCaptureView(
             gridMode != CameraGridMode.OFF ||
             exposureIndex != 0 ||
             captureMode == CameraCaptureMode.HDR_STUDIO ||
+            captureMode == CameraCaptureMode.NIGHT ||
+            beautyIntensity > 0.01f ||
             whiteBalance != CameraWhiteBalance.AUTO
 
         if (isLandscape) {
@@ -1838,28 +2073,8 @@ fun CameraCaptureView(
 
             val showBottomControls = !showProDrawer && !showStampDrawer
 
-            // Landscape Top-Center Status Pills (clear of cutouts, nav bars, and side rails)
-            CameraStatusPillsRow(
-                selectedPreset = selectedPreset,
-                aspectRatio = aspectRatio,
-                timerMode = timerMode,
-                captureMode = captureMode,
-                resolutionTier = resolutionTier,
-                whiteBalance = whiteBalance,
-                exposureIndex = exposureIndex,
-                exposureStep = exposureStep,
-                focusMode = focusMode,
-                isAfSupported = isAfSupported,
-                focusStatus = focusPoint?.status,
-                isAfAeLocked = focusPoint?.isAeAfLocked == true,
-                lang = lang,
-                onToggleFilterStrip = { showFilterStrip = !showFilterStrip },
-                onToggleProDrawer = toggleProDrawerAction,
-                onUnlockAfAe = {
-                    focusRequestToken += 1
-                    runCatching { currentBoundCamera?.cameraControl?.cancelFocusAndMetering() }
-                    focusPoint = null
-                },
+            // Landscape Top-Center Status & Night/Beauty HUD Quick Pills
+            Column(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .windowInsetsPadding(
@@ -1868,15 +2083,81 @@ fun CameraCaptureView(
                             .union(WindowInsets.displayCutout)
                             .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
                     )
-                    .padding(start = 76.dp, end = 98.dp, top = 8.dp)
-            )
+                    .padding(start = 76.dp, end = 98.dp, top = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CameraStatusPillsRow(
+                        selectedPreset = selectedPreset,
+                        aspectRatio = aspectRatio,
+                        timerMode = timerMode,
+                        captureMode = captureMode,
+                        resolutionTier = resolutionTier,
+                        whiteBalance = whiteBalance,
+                        exposureIndex = exposureIndex,
+                        exposureStep = exposureStep,
+                        focusMode = focusMode,
+                        isAfSupported = isAfSupported,
+                        focusStatus = focusPoint?.status,
+                        isAfAeLocked = focusPoint?.isAeAfLocked == true,
+                        lang = lang,
+                        onToggleFilterStrip = { showFilterStrip = !showFilterStrip },
+                        onToggleProDrawer = toggleProDrawerAction,
+                        onUnlockAfAe = {
+                            focusRequestToken += 1
+                            runCatching { currentBoundCamera?.cameraControl?.cancelFocusAndMetering() }
+                            focusPoint = null
+                        },
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+
+                    CameraNightHudPill(
+                        isNightMode = captureMode == CameraCaptureMode.NIGHT,
+                        isLowLight = isLowLightScene,
+                        lang = lang,
+                        onClick = toggleNightModeAction
+                    )
+
+                    CameraBeautyHudPill(
+                        beautyMode = beautyMode,
+                        beautyIntensity = beautyIntensity,
+                        expanded = showBeautyQuickSlider,
+                        lang = lang,
+                        onClick = toggleBeautyQuickSliderAction
+                    )
+                }
+
+                if (showBeautyQuickSlider && !showProDrawer && !showStampDrawer) {
+                    CameraHudBeautyQuickBar(
+                        beautyIntensity = beautyIntensity,
+                        lang = lang,
+                        onBeautyIntensityChange = updateBeautyIntensityAction
+                    )
+                }
+
+                CameraNightSteadyIndicator(
+                    captureMode = captureMode,
+                    isLowLightScene = isLowLightScene,
+                    isDeviceSteady = isDeviceSteady,
+                    isCapturingNightFrame = isCapturingNightFrame,
+                    lang = lang,
+                    onEnableNightMode = {
+                        if (captureMode != CameraCaptureMode.NIGHT) toggleNightModeAction()
+                    }
+                )
+            }
 
             // Landscape Floating Pro & Shot-On Drawers inside center safe zone
             Box(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(start = 76.dp, end = 98.dp, top = 46.dp, bottom = 10.dp),
+                    .padding(start = 76.dp, end = 98.dp, top = 56.dp, bottom = 10.dp),
                 contentAlignment = Alignment.TopCenter
             ) {
                 CameraProControlDrawer(
@@ -1897,6 +2178,7 @@ fun CameraCaptureView(
                     resolutionTier = resolutionTier,
                     focusMode = focusMode,
                     afSupported = isAfSupported,
+                    beautyIntensity = beautyIntensity,
                     lang = lang,
                     onSelectAspectRatio = { aspectRatio = it },
                     onSelectTimerMode = { timerMode = it },
@@ -1915,12 +2197,12 @@ fun CameraCaptureView(
                         quickReviewEnabled = updated
                         onQuickReviewChanged?.invoke(updated)
                     },
-                    onSelectCaptureMode = {
-                        captureMode = it
-                        onCaptureModeChanged?.invoke(it)
-                    },
+                    onSelectCaptureMode = selectCaptureModeSmart,
                     onSelectEnhanceLevel = {
                         enhanceLevel = it
+                        if (it != CameraEnhanceLevel.NIGHT_CLEAN) {
+                            previousNonNightEnhanceLevel = it
+                        }
                         onEnhanceLevelChanged?.invoke(it)
                     },
                     onSelectWhiteBalance = {
@@ -1941,6 +2223,8 @@ fun CameraCaptureView(
                         showProDrawer = false
                         recenterAutofocus()
                     },
+                    onBeautyIntensityChange = updateBeautyIntensityAction,
+                    onToggleNightMode = toggleNightModeAction,
                     modifier = Modifier.heightIn(max = landscapeDrawerMaxH)
                 )
 
@@ -1993,10 +2277,83 @@ fun CameraCaptureView(
                 )
             }
         } else {
-            // 2. Portrait Top Studio Bar + Expandable Pro & Stamp Drawers
+            // 2. Portrait Bottom Stack: Zoom Bar + Live Filter Controls + Bottom Shutter Dock
+            // Drawn before Top Studio Column so expandable Pro/Stamp/Beauty drawers always float above bottom trays.
+            val showPortraitBottomOverlays = !showProDrawer && !showStampDrawer && !showBeautyQuickSlider
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .align(Alignment.BottomCenter)
+                    .windowInsetsPadding(
+                        WindowInsets.navigationBars
+                            .union(WindowInsets.displayCutout)
+                            .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
+                    ),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                if (showPortraitBottomOverlays) {
+                    CameraZoomPillBar(
+                        zoomRatio = zoomRatio,
+                        presets = zoomPresets,
+                        onSelectZoom = applyZoomRatio,
+                        modifier = Modifier.padding(bottom = 10.dp)
+                    )
+                }
+
+                CameraLiveFilterStrip(
+                    visible = showFilterStrip && showPortraitBottomOverlays,
+                    compact = false,
+                    selectedPreset = selectedPreset,
+                    filterIntensity = filterIntensity,
+                    selectedCategory = selectedCategory,
+                    categoryPresets = categoryPresets,
+                    lang = lang,
+                    onIntensityChange = { filterIntensity = it },
+                    onSelectCategory = { selectedCategory = it },
+                    onSelectPreset = { selectedPresetId = it.id },
+                    modifier = Modifier.padding(bottom = 12.dp)
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 24.dp, start = 28.dp, end = 28.dp),
+                    horizontalArrangement = Arrangement.SpaceAround,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (onOpenGallery != null) {
+                        CameraGalleryButton(
+                            lang = lang,
+                            lastShotThumbnail = lastShotThumbnail,
+                            onClick = onOpenGallery
+                        )
+                    } else {
+                        Spacer(modifier = Modifier.size(48.dp))
+                    }
+
+                    CameraShutterButton(
+                        buttonSize = 78.dp,
+                        countdownSeconds = countdownSeconds,
+                        hasActiveFilter = selectedPreset != FilterPresets.NONE,
+                        isCapturing = isCapturing,
+                        timerMode = timerMode,
+                        lang = lang,
+                        onClick = shutterClickAction
+                    )
+
+                    CameraLensSwitchButton(
+                        lensSwitchTurns = lensSwitchTurns,
+                        enabled = canSwitchLens && !isCapturing,
+                        onClick = switchLensAction
+                    )
+                }
+            }
+
+            // 3. Portrait Top Studio Bar + Expandable Pro, Beauty & Stamp Drawers
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.TopCenter)
                     .windowInsetsPadding(
                         WindowInsets.statusBars
                             .union(WindowInsets.displayCutout)
@@ -2075,6 +2432,7 @@ fun CameraCaptureView(
                     resolutionTier = resolutionTier,
                     focusMode = focusMode,
                     afSupported = isAfSupported,
+                    beautyIntensity = beautyIntensity,
                     lang = lang,
                     onSelectAspectRatio = { aspectRatio = it },
                     onSelectTimerMode = { timerMode = it },
@@ -2093,12 +2451,12 @@ fun CameraCaptureView(
                         quickReviewEnabled = updated
                         onQuickReviewChanged?.invoke(updated)
                     },
-                    onSelectCaptureMode = {
-                        captureMode = it
-                        onCaptureModeChanged?.invoke(it)
-                    },
+                    onSelectCaptureMode = selectCaptureModeSmart,
                     onSelectEnhanceLevel = {
                         enhanceLevel = it
+                        if (it != CameraEnhanceLevel.NIGHT_CLEAN) {
+                            previousNonNightEnhanceLevel = it
+                        }
                         onEnhanceLevelChanged?.invoke(it)
                     },
                     onSelectWhiteBalance = {
@@ -2118,16 +2476,19 @@ fun CameraCaptureView(
                     onResetFocusCenter = {
                         showProDrawer = false
                         recenterAutofocus()
-                    }
+                    },
+                    onBeautyIntensityChange = updateBeautyIntensityAction,
+                    onToggleNightMode = toggleNightModeAction
                 )
 
-                // Compact Sub-Row: Shot-On Camera Stamp Pill
+                // Compact Sub-Row: Shot-On Camera Stamp Pill + Night Mode & Beauty Quick Pills
                 if (!showProDrawer) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
                             .padding(horizontal = 14.dp, vertical = 2.dp),
-                        horizontalArrangement = Arrangement.Start,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         val stampActive = cameraStamp.hasVisibleEffect
@@ -2184,6 +2545,44 @@ fun CameraCaptureView(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
+
+                        CameraNightHudPill(
+                            isNightMode = captureMode == CameraCaptureMode.NIGHT,
+                            isLowLight = isLowLightScene,
+                            lang = lang,
+                            onClick = toggleNightModeAction
+                        )
+
+                        CameraBeautyHudPill(
+                            beautyMode = beautyMode,
+                            beautyIntensity = beautyIntensity,
+                            expanded = showBeautyQuickSlider,
+                            lang = lang,
+                            onClick = toggleBeautyQuickSliderAction
+                        )
+                    }
+
+                    if (showBeautyQuickSlider && !showStampDrawer) {
+                        CameraHudBeautyQuickBar(
+                            beautyIntensity = beautyIntensity,
+                            lang = lang,
+                            onBeautyIntensityChange = updateBeautyIntensityAction,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
+                        )
+                    }
+
+                    if (!showStampDrawer) {
+                        CameraNightSteadyIndicator(
+                            captureMode = captureMode,
+                            isLowLightScene = isLowLightScene,
+                            isDeviceSteady = isDeviceSteady,
+                            isCapturingNightFrame = isCapturingNightFrame,
+                            lang = lang,
+                            onEnableNightMode = {
+                                if (captureMode != CameraCaptureMode.NIGHT) toggleNightModeAction()
+                            },
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
                     }
                 }
 
@@ -2196,74 +2595,6 @@ fun CameraCaptureView(
                         onCameraStampChanged?.invoke(updated)
                     }
                 )
-            }
-
-            // 3. Portrait Bottom Stack: Zoom Bar + Live Filter Controls + Bottom Shutter Dock
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.BottomCenter)
-                    .windowInsetsPadding(
-                        WindowInsets.navigationBars
-                            .union(WindowInsets.displayCutout)
-                            .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
-                    ),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                CameraZoomPillBar(
-                    zoomRatio = zoomRatio,
-                    presets = zoomPresets,
-                    onSelectZoom = applyZoomRatio,
-                    modifier = Modifier.padding(bottom = 10.dp)
-                )
-
-                CameraLiveFilterStrip(
-                    visible = showFilterStrip,
-                    compact = false,
-                    selectedPreset = selectedPreset,
-                    filterIntensity = filterIntensity,
-                    selectedCategory = selectedCategory,
-                    categoryPresets = categoryPresets,
-                    lang = lang,
-                    onIntensityChange = { filterIntensity = it },
-                    onSelectCategory = { selectedCategory = it },
-                    onSelectPreset = { selectedPresetId = it.id },
-                    modifier = Modifier.padding(bottom = 12.dp)
-                )
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 24.dp, start = 28.dp, end = 28.dp),
-                    horizontalArrangement = Arrangement.SpaceAround,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (onOpenGallery != null) {
-                        CameraGalleryButton(
-                            lang = lang,
-                            lastShotThumbnail = lastShotThumbnail,
-                            onClick = onOpenGallery
-                        )
-                    } else {
-                        Spacer(modifier = Modifier.size(48.dp))
-                    }
-
-                    CameraShutterButton(
-                        buttonSize = 78.dp,
-                        countdownSeconds = countdownSeconds,
-                        hasActiveFilter = selectedPreset != FilterPresets.NONE,
-                        isCapturing = isCapturing,
-                        timerMode = timerMode,
-                        lang = lang,
-                        onClick = shutterClickAction
-                    )
-
-                    CameraLensSwitchButton(
-                        lensSwitchTurns = lensSwitchTurns,
-                        enabled = canSwitchLens && !isCapturing,
-                        onClick = switchLensAction
-                    )
-                }
             }
         }
 
@@ -2337,6 +2668,7 @@ fun CameraCaptureView(
                 lang = lang,
                 isSavingPhoto = isSavingReviewPhoto,
                 captureMode = reviewShot.captureMode,
+                beautyIntensity = reviewShot.beautyIntensity,
                 onRetake = {
                     if (!isSavingReviewPhoto) {
                         val bmp = reviewShot.bitmap
@@ -2681,7 +3013,11 @@ private fun CameraStatusPillsRow(
         }
 
         // Capture Priority + Resolution Telemetry Pill
-        val modeAccent = if (captureMode == CameraCaptureMode.HDR_STUDIO) AccentAmber else AccentCyan
+        val modeAccent = if (captureMode == CameraCaptureMode.HDR_STUDIO || captureMode == CameraCaptureMode.NIGHT) {
+            AccentAmber
+        } else {
+            AccentCyan
+        }
         Row(
             modifier = Modifier
                 .clip(RoundedCornerShape(16.dp))
@@ -3040,6 +3376,274 @@ private fun CameraLiveFilterItem(
             color = if (isSelected) AccentCyan else Color.White,
             fontSize = if (compact) 9.sp else 10.sp,
             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun CameraNightHudPill(
+    isNightMode: Boolean,
+    isLowLight: Boolean,
+    lang: AppLanguage,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val active = isNightMode
+    val bgColor = when {
+        active -> AccentAmber.copy(alpha = 0.92f)
+        isLowLight -> AccentAmber.copy(alpha = 0.22f)
+        else -> Color.Black.copy(alpha = 0.54f)
+    }
+    val borderColor = when {
+        active -> AccentAmber
+        isLowLight -> AccentAmber.copy(alpha = 0.72f)
+        else -> Color.White.copy(alpha = 0.20f)
+    }
+    val fgColor = if (active) Color.Black else if (isLowLight) AccentAmber else Color.White
+    Row(
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .clip(RoundedCornerShape(18.dp))
+            .background(bgColor)
+            .border(1.dp, borderColor, RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 6.dp)
+            .semantics(mergeDescendants = true) {}
+            .testTag("camera_hud_night_pill"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Icon(
+            imageVector = Icons.Default.NightsStay,
+            contentDescription = AppStrings.cameraNightModeSettingTitle(lang),
+            tint = fgColor,
+            modifier = Modifier.size(14.dp)
+        )
+        Text(
+            text = AppStrings.cameraNightModePillLabel(lang),
+            color = fgColor,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false
+        )
+    }
+}
+
+@Composable
+private fun CameraBeautyHudPill(
+    beautyMode: CameraBeautyMode,
+    beautyIntensity: Float,
+    expanded: Boolean,
+    lang: AppLanguage,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val active = beautyIntensity > 0.01f
+    val bgColor = when {
+        expanded -> AccentPurple.copy(alpha = 0.90f)
+        active -> Color(0xCC1B1228)
+        else -> Color.Black.copy(alpha = 0.54f)
+    }
+    val borderColor = when {
+        expanded -> AccentPurple
+        active -> AccentPurple.copy(alpha = 0.78f)
+        else -> Color.White.copy(alpha = 0.20f)
+    }
+    val fgColor = when {
+        expanded -> Color.Black
+        active -> AccentPurple
+        else -> Color.White
+    }
+    Row(
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .clip(RoundedCornerShape(18.dp))
+            .background(bgColor)
+            .border(1.dp, borderColor, RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 6.dp)
+            .semantics(mergeDescendants = true) {}
+            .testTag("camera_hud_beauty_pill"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Icon(
+            imageVector = Icons.Default.FaceRetouchingNatural,
+            contentDescription = AppStrings.cameraBeautyTitle(lang),
+            tint = fgColor,
+            modifier = Modifier.size(14.dp)
+        )
+        Text(
+            text = AppStrings.cameraBeautyHudBadge(beautyMode, beautyIntensity, lang),
+            color = fgColor,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false
+        )
+    }
+}
+
+@Composable
+private fun CameraHudBeautyQuickBar(
+    beautyIntensity: Float,
+    lang: AppLanguage,
+    onBeautyIntensityChange: (Float) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val clamped = beautyIntensity.coerceIn(0f, 1f)
+    val activeMode = CameraBeautyMode.fromIntensity(clamped)
+    Column(
+        modifier = modifier
+            .widthIn(max = 460.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color(0xDE12131D))
+            .border(1.dp, AccentPurple.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .testTag("camera_hud_beauty_bar"),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CameraBeautyMode.values().forEach { mode ->
+                    val selected = mode == activeMode
+                    Box(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (selected) AccentPurple else Color.White.copy(alpha = 0.08f))
+                            .border(
+                                1.dp,
+                                if (selected) AccentPurple else Color.White.copy(alpha = 0.16f),
+                                RoundedCornerShape(10.dp)
+                            )
+                            .clickable { onBeautyIntensityChange(mode.defaultIntensity) }
+                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                            .semantics(mergeDescendants = true) {}
+                            .testTag("camera_hud_beauty_${mode.name.lowercase()}"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = AppStrings.cameraBeautyModeLabel(mode, lang),
+                            color = if (selected) Color.Black else Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+            }
+
+            Text(
+                text = "${(clamped * 100f).roundToInt()}%",
+                color = if (clamped > 0.01f) AccentPurple else TextSecondary,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        Slider(
+            value = clamped,
+            onValueChange = { onBeautyIntensityChange(it.coerceIn(0f, 1f)) },
+            valueRange = 0f..1f,
+            colors = SliderDefaults.colors(
+                thumbColor = AccentPurple,
+                activeTrackColor = AccentPurple,
+                inactiveTrackColor = Color.White.copy(alpha = 0.22f)
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .testTag("camera_hud_beauty_slider")
+        )
+    }
+}
+
+@Composable
+private fun CameraNightSteadyIndicator(
+    captureMode: CameraCaptureMode,
+    isLowLightScene: Boolean,
+    isDeviceSteady: Boolean,
+    isCapturingNightFrame: Boolean,
+    lang: AppLanguage,
+    onEnableNightMode: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val isNight = captureMode == CameraCaptureMode.NIGHT
+    if (!isNight && !isLowLightScene && !isCapturingNightFrame) return
+
+    val (label, tint, icon) = when {
+        isCapturingNightFrame -> Triple(
+            AppStrings.cameraNightCapturingHold(lang),
+            AccentAmber,
+            Icons.Default.NightsStay
+        )
+        isNight && isDeviceSteady -> Triple(
+            AppStrings.cameraNightSteadyReady(lang),
+            SuccessGreen,
+            Icons.Default.NightsStay
+        )
+        isNight -> Triple(
+            AppStrings.cameraNightLowLightHoldHint(lang),
+            AccentAmber,
+            Icons.Default.NightsStay
+        )
+        else -> Triple(
+            AppStrings.cameraLowLightDetectedHint(lang),
+            AccentCyan,
+            Icons.Default.NightsStay
+        )
+    }
+
+    Row(
+        modifier = modifier
+            .then(
+                if (!isNight && isLowLightScene) {
+                    Modifier.minimumInteractiveComponentSize().clickable(onClick = onEnableNightMode)
+                } else {
+                    Modifier
+                }
+            )
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color(0xD80D111A))
+            .border(1.dp, tint.copy(alpha = 0.72f), RoundedCornerShape(16.dp))
+            .padding(horizontal = 10.dp, vertical = 5.dp)
+            .semantics(mergeDescendants = true) {}
+            .testTag("camera_night_steady_indicator"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        if (isCapturingNightFrame) {
+            CircularProgressIndicator(
+                color = tint,
+                strokeWidth = 2.dp,
+                modifier = Modifier.size(13.dp)
+            )
+        } else {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(13.dp)
+            )
+        }
+        Text(
+            text = label,
+            color = tint,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )

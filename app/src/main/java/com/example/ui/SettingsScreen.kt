@@ -49,6 +49,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Camera
 import androidx.compose.material.icons.filled.CameraFront
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.FaceRetouchingNatural
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Flip
 import androidx.compose.material.icons.filled.FolderOpen
@@ -104,6 +105,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.BuildConfig
 import com.example.model.AppLanguage
 import com.example.model.BetaReleaseSchedule
+import com.example.model.CameraBeautyMode
 import com.example.model.CameraCaptureMode
 import com.example.model.CameraEnhanceLevel
 import com.example.model.CameraResolutionTier
@@ -425,6 +427,22 @@ fun SettingsScreen(
                                     tagFor = { "settings_cam_enhance_${it.name.lowercase()}" },
                                     onSelect = { level ->
                                         viewModel.updateSettings { it.copy(cameraEnhanceLevel = level) }
+                                    }
+                                )
+
+                                SettingsHairlineDivider()
+
+                                SettingsSegmentedSelector(
+                                    icon = Icons.Default.FaceRetouchingNatural,
+                                    iconTint = AccentPurple,
+                                    title = AppStrings.cameraBeautyDefaultTitle(lang),
+                                    subtitle = AppStrings.cameraBeautyDefaultSub(lang),
+                                    options = CameraBeautyMode.values().toList(),
+                                    selected = CameraBeautyMode.fromIntensity(settings.cameraBeautyIntensity),
+                                    labelFor = { AppStrings.cameraBeautyModeLabel(it, lang) },
+                                    tagFor = { "settings_cam_beauty_${it.name.lowercase()}" },
+                                    onSelect = { mode ->
+                                        viewModel.updateSettings { it.copy(cameraBeautyIntensity = mode.defaultIntensity) }
                                     }
                                 )
 
@@ -1695,28 +1713,33 @@ fun SettingsScreen(
                                 BuildConfig.VERSION_NAME.contains("beta.5", ignoreCase = true) ||
                                 BuildConfig.VERSION_NAME.contains("beta.4", ignoreCase = true)
                             ) {
-                                val isRc2 = BuildConfig.VERSION_NAME.contains("rc.2", ignoreCase = true)
-                                val isRc1 = !isRc2 && BuildConfig.VERSION_NAME.contains("rc.", ignoreCase = true)
+                                val isRc3 = BuildConfig.VERSION_NAME.contains("rc.3", ignoreCase = true)
+                                val isRc2 = !isRc3 && BuildConfig.VERSION_NAME.contains("rc.2", ignoreCase = true)
+                                val isRc1 = !isRc3 && !isRc2 && BuildConfig.VERSION_NAME.contains("rc.", ignoreCase = true)
                                 val isBeta5 = BuildConfig.VERSION_NAME.contains("beta.5", ignoreCase = true)
                                 val activeRowTag = when {
+                                    isRc3 -> "settings_rc3_active_row"
                                     isRc2 -> "settings_rc2_active_row"
                                     isRc1 -> "settings_rc1_active_row"
                                     isBeta5 -> "settings_beta5_active_row"
                                     else -> "settings_beta4_active_row"
                                 }
                                 val activeRowTitle = when {
+                                    isRc3 -> AppStrings.rc3ActiveTitle(lang)
                                     isRc2 -> AppStrings.rc2ActiveTitle(lang)
                                     isRc1 -> AppStrings.rc1ActiveTitle(lang)
                                     isBeta5 -> AppStrings.beta5ActiveTitle(lang)
                                     else -> AppStrings.beta4ActiveTitle(lang)
                                 }
                                 val activeRowDate = when {
+                                    isRc3 -> AppStrings.rc3ReleaseDateLabel(lang)
                                     isRc2 -> AppStrings.rc2ReleaseDateLabel(lang)
                                     isRc1 -> AppStrings.rc1ReleaseDateLabel(lang)
                                     isBeta5 -> AppStrings.beta5ReleaseDateLabel(lang)
                                     else -> AppStrings.beta4ReleaseDateLabel(lang)
                                 }
                                 val activeRowBadge = when {
+                                    isRc3 -> AppStrings.rc3ActiveBadge(lang)
                                     isRc2 -> AppStrings.rc2ActiveBadge(lang)
                                     isRc1 -> AppStrings.rc1ActiveBadge(lang)
                                     isBeta5 -> AppStrings.beta5ActiveBadge(lang)

@@ -57,7 +57,33 @@ enum class CameraFlashMode {
 enum class CameraCaptureMode(val shortBadge: String) {
     MAX_QUALITY("HQ"),
     HDR_STUDIO("HDR+"),
+    NIGHT("NIGHT"),
     FAST_ZSL("ZSL")
+}
+
+/**
+ * On-device Camera Studio portrait Beauty intensity profile.
+ */
+enum class CameraBeautyMode(val defaultIntensity: Float, val shortBadge: String) {
+    OFF(0f, "OFF"),
+    SUBTLE(0.45f, "SOFT"),
+    PRO(0.85f, "PRO");
+
+    companion object {
+        fun fromIntensity(intensity: Float): CameraBeautyMode {
+            val clamped = intensity.coerceIn(0f, 1f)
+            return when {
+                clamped <= 0.02f -> OFF
+                clamped <= 0.60f -> SUBTLE
+                else -> PRO
+            }
+        }
+    }
+}
+
+enum class CameraLightCondition {
+    NORMAL,
+    LOW_LIGHT
 }
 
 /**
@@ -441,4 +467,76 @@ object CameraStudioUtils {
         val rounded = (rollDegrees * 10f).roundToInt() / 10f
         return if (abs(rounded) < 0.2f) "0.0°" else String.format(Locale.US, "%+.1f°", rounded)
     }
+
+    const val LOW_LIGHT_LUMA_THRESHOLD = 0.23f
+    const val STEADY_ACCEL_DELTA_THRESHOLD = 0.48f
+
+    fun isLowLightLuma(normalizedLuma: Float): Boolean =
+        normalizedLuma.coerceIn(0f, 1f) < LOW_LIGHT_LUMA_THRESHOLD
+
+    /**
+     * Fast strided average luminance estimation (0f..1f) from CameraX YUV_420_888 plane-0 bytes.
+     */
+    fun computeLowLightSceneLuma(
+        yBytes: ByteArray,
+        width: Int,
+        height: Int,
+        rowStride: Int
+    ): Float {
+        if (yBytes.isEmpty() || width <= 0 || height <= 0 || rowStride <= 0) return 0.5f
+        val rowStep = (height / 24).coerceAtLeast(1)
+        val colStep = (width / 24).coerceAtLeast(1)
+        var sum = 0L
+        var count = 0
+        var y = 0
+        while (y < height) {
+            val rowOffset = y * rowStride
+            if (rowOffset >= yBytes.size) break
+            var x = 0
+            while (x < width && rowOffset + x < yBytes.size) {
+                sum += (yBytes[rowOffset + x].toInt() and 0xFF)
+                count++
+                x += colStep
+            }
+            y += rowStep
+        }
+        return if (count == 0) 0.5f else (sum.toFloat() / (count * 255f)).coerceIn(0f, 1f)
+    }
+
+    /**
+     * Computes a safe low-light viewfinder AE compensation index so dark previews brighten
+     * without blowing out streetlamps/highlights, while strictly deferring to manual EV edits.
+     */
+    fun resolveNightPreviewExposureBias(
+        userExposureIndex: Int,
+        exposureMin: Int,
+        exposureMax: Int,
+        exposureStep: Float,
+        isNightMode: Boolean,
+        isLowLight: Boolean
+    ): Int {
+        if (userExposureIndex != 0) return userExposureIndex.coerceIn(exposureMin, exposureMax)
+        if (!isNightMode || exposureMax <= 0) return 0
+        val step = exposureStep.coerceIn(0.10f, 1.0f)
+        val targetEv = if (isLowLight) 0.72f else 0.35f
+        val maxSafeSteps = max(1, (1.0f / step).roundToInt()).coerceAtMost(exposureMax)
+        return (targetEv / step).roundToInt().coerceIn(1, maxSafeSteps)
+    }
+
+    /**
+     * Tracks frame-to-frame accelerometer magnitude delta (m/s^2) for Night Mode steady-hold detection.
+     */
+    fun computeAccelerationDelta(
+        ax: Float,
+        ay: Float,
+        az: Float,
+        previousMagnitude: Float?
+    ): Pair<Float, Float> {
+        val mag = sqrt((ax * ax + ay * ay + az * az).toDouble()).toFloat()
+        val delta = if (previousMagnitude == null) 0f else abs(mag - previousMagnitude)
+        return mag to delta
+    }
+
+    fun isCameraSteady(accelDelta: Float?): Boolean =
+        accelDelta == null || accelDelta <= STEADY_ACCEL_DELTA_THRESHOLD
 }

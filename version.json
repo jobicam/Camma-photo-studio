@@ -1,7 +1,7 @@
 {
-  "versionCode": 31,
-  "versionName": "3.0.0-rc.2",
-  "releaseNotes": "Camma RC2 (v3.0.0-rc.2): Auto-scaling 2-line Shot-On frame stamps for long labels, polished Camera & Editor UI/UX with EXIF-clean export badges, strict HTTPS update feeds, JPEG EXIF/GPS privacy stripping, hardened backups, and optional Biometric/PIN App Lock.",
-  "downloadUrl": "https://github.com/jobicam/Camma-photo-studio/releases/tag/v3.0.0-rc.2",
+  "versionCode": 32,
+  "versionName": "3.0.0-rc.3",
+  "releaseNotes": "Camma RC3 (v3.0.0-rc.3): Camera Beauty Mode with skin smoothing, natural glow, auto tone brighten & blemish soften (Off/Subtle/Pro + intensity slider), dedicated Night Mode toggle, deep low-light noise & shadow color-cast fixes, highlight protection, and steady-hold HUD indicator.",
+  "downloadUrl": "https://github.com/jobicam/Camma-photo-studio/releases/tag/v3.0.0-rc.3",
   "mandatory": false
 }

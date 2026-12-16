@@ -120,6 +120,57 @@ object CameraPhotoQualityProcessor {
         )
     }
 
+    /**
+     * Estimates mild RGB gray-world gains (230..286 in Q8) on dark-to-mid pixels to neutralize
+     * artificial greenish/amber low-light sensor casts without washing genuine warm lights.
+     */
+    private fun estimateNightShadowCastGainsQ8(bitmap: Bitmap): IntArray {
+        val w = bitmap.width
+        val h = bitmap.height
+        if (w <= 0 || h <= 0) return intArrayOf(256, 256, 256)
+        val rowStep = max(1, h / 96)
+        val colStep = max(1, w / 96)
+        val rowPixels = IntArray(w)
+        var sumR = 0L
+        var sumG = 0L
+        var sumB = 0L
+        var count = 0
+
+        var y = 0
+        while (y < h) {
+            bitmap.getPixels(rowPixels, 0, w, 0, y, w, 1)
+            var x = 0
+            while (x < w) {
+                val c = rowPixels[x]
+                val r = (c ushr 16) and 0xFF
+                val g = (c ushr 8) and 0xFF
+                val b = c and 0xFF
+                val luma = (77 * r + 150 * g + 29 * b) ushr 8
+                if (luma in 14..150) {
+                    sumR += r
+                    sumG += g
+                    sumB += b
+                    count++
+                }
+                x += colStep
+            }
+            y += rowStep
+        }
+
+        if (count < 24) return intArrayOf(256, 256, 256)
+        val avgR = sumR.toFloat() / count
+        val avgG = sumG.toFloat() / count
+        val avgB = sumB.toFloat() / count
+        val meanAll = (avgR + avgG + avgB) / 3f
+        if (meanAll < 10f) return intArrayOf(256, 256, 256)
+
+        // Blend 82% toward neutral grey in shadows and clamp gains to 0.74..1.32
+        val gR = (1f + ((meanAll / avgR.coerceAtLeast(8f)) - 1f) * 0.82f).coerceIn(0.74f, 1.32f)
+        val gG = (1f + ((meanAll / avgG.coerceAtLeast(8f)) - 1f) * 0.82f).coerceIn(0.74f, 1.32f)
+        val gB = (1f + ((meanAll / avgB.coerceAtLeast(8f)) - 1f) * 0.82f).coerceIn(0.74f, 1.32f)
+        return intArrayOf((gR * 256f).roundToInt(), (gG * 256f).roundToInt(), (gB * 256f).roundToInt())
+    }
+
     fun enhanceCapturedPhoto(
         source: Bitmap,
         captureMode: CameraCaptureMode,
@@ -129,10 +180,11 @@ object CameraPhotoQualityProcessor {
             return source
         }
 
-        val effectiveLevel = if (captureMode == CameraCaptureMode.HDR_STUDIO && enhanceLevel == CameraEnhanceLevel.OFF) {
-            CameraEnhanceLevel.NATURAL
-        } else {
-            enhanceLevel
+        val effectiveLevel = when {
+            captureMode == CameraCaptureMode.NIGHT -> CameraEnhanceLevel.NIGHT_CLEAN
+            captureMode == CameraCaptureMode.HDR_STUDIO && enhanceLevel == CameraEnhanceLevel.OFF ->
+                CameraEnhanceLevel.NATURAL
+            else -> enhanceLevel
         }
 
         if (effectiveLevel == CameraEnhanceLevel.OFF) {
@@ -153,48 +205,51 @@ object CameraPhotoQualityProcessor {
         val height = working.height
         val analysis = analyzeExposure(working)
 
+        val isNightPipeline = captureMode == CameraCaptureMode.NIGHT ||
+            effectiveLevel == CameraEnhanceLevel.NIGHT_CLEAN
         val isHdrStudio = captureMode == CameraCaptureMode.HDR_STUDIO
         val isFastZsl = captureMode == CameraCaptureMode.FAST_ZSL
-        val shadowLiftStrength = when (effectiveLevel) {
-            CameraEnhanceLevel.OFF -> 0f
-            CameraEnhanceLevel.NATURAL -> if (isHdrStudio) 0.28f else 0.14f + (analysis.shadowFraction * 0.16f).coerceAtMost(0.14f)
-            CameraEnhanceLevel.CRISP_PRO -> if (isHdrStudio) 0.30f else 0.18f
-            CameraEnhanceLevel.NIGHT_CLEAN -> 0.34f + ((0.42f - analysis.meanLuminance).coerceAtLeast(0f) * 0.35f).coerceAtMost(0.18f)
+        val shadowLiftStrength = when {
+            isNightPipeline -> 0.36f + ((0.44f - analysis.meanLuminance).coerceAtLeast(0f) * 0.36f).coerceAtMost(0.20f)
+            effectiveLevel == CameraEnhanceLevel.NATURAL -> if (isHdrStudio) 0.28f else 0.14f + (analysis.shadowFraction * 0.16f).coerceAtMost(0.14f)
+            effectiveLevel == CameraEnhanceLevel.CRISP_PRO -> if (isHdrStudio) 0.30f else 0.18f
+            else -> 0f
         }
-        val highlightRecoveryStrength = when (effectiveLevel) {
-            CameraEnhanceLevel.OFF -> 0f
-            CameraEnhanceLevel.NATURAL -> if (isHdrStudio) 0.34f else 0.16f + (analysis.highlightFraction * 0.35f).coerceAtMost(0.18f)
-            CameraEnhanceLevel.CRISP_PRO -> if (isHdrStudio) 0.36f else 0.20f
-            CameraEnhanceLevel.NIGHT_CLEAN -> 0.18f
+        val highlightRecoveryStrength = when {
+            isNightPipeline -> 0.38f + (analysis.highlightFraction * 0.26f).coerceAtMost(0.18f)
+            effectiveLevel == CameraEnhanceLevel.NATURAL -> if (isHdrStudio) 0.34f else 0.16f + (analysis.highlightFraction * 0.35f).coerceAtMost(0.18f)
+            effectiveLevel == CameraEnhanceLevel.CRISP_PRO -> if (isHdrStudio) 0.36f else 0.20f
+            else -> 0f
         }
-        val contrastBoost = when (effectiveLevel) {
-            CameraEnhanceLevel.OFF -> 0f
-            CameraEnhanceLevel.NATURAL -> if (isHdrStudio) 0.10f else 0.06f
-            CameraEnhanceLevel.CRISP_PRO -> 0.14f
-            CameraEnhanceLevel.NIGHT_CLEAN -> 0.07f
+        val contrastBoost = when {
+            isNightPipeline -> 0.08f
+            effectiveLevel == CameraEnhanceLevel.NATURAL -> if (isHdrStudio) 0.10f else 0.06f
+            effectiveLevel == CameraEnhanceLevel.CRISP_PRO -> 0.14f
+            else -> 0f
         }
-        val vibranceBoost = when (effectiveLevel) {
-            CameraEnhanceLevel.OFF -> 0f
-            CameraEnhanceLevel.NATURAL -> if (isHdrStudio) 0.10f else 0.07f
-            CameraEnhanceLevel.CRISP_PRO -> 0.12f
-            CameraEnhanceLevel.NIGHT_CLEAN -> 0.05f
+        val vibranceBoost = when {
+            isNightPipeline -> 0.04f
+            effectiveLevel == CameraEnhanceLevel.NATURAL -> if (isHdrStudio) 0.10f else 0.07f
+            effectiveLevel == CameraEnhanceLevel.CRISP_PRO -> 0.12f
+            else -> 0f
         }
         // In Fast ZSL mode with standard Natural profile, skip expensive 3x3 neighborhood filters
         // so burst shots finish in a single ultra-fast LUT pass while preserving tone & color pop.
         val sharpenStrength = when {
             isFastZsl && effectiveLevel == CameraEnhanceLevel.NATURAL -> 0f
             effectiveLevel == CameraEnhanceLevel.OFF -> 0f
+            isNightPipeline -> 0.18f
             effectiveLevel == CameraEnhanceLevel.NATURAL -> 0.22f
-            effectiveLevel == CameraEnhanceLevel.CRISP_PRO -> 0.38f
-            else -> 0.16f
+            else -> 0.38f
         }
         val denoiseShadows = when {
-            isFastZsl && effectiveLevel != CameraEnhanceLevel.NIGHT_CLEAN -> false
-            effectiveLevel == CameraEnhanceLevel.NIGHT_CLEAN -> true
+            isNightPipeline -> true
+            isFastZsl -> false
             else -> analysis.meanLuminance < 0.28f && effectiveLevel != CameraEnhanceLevel.CRISP_PRO
         }
         val doSharpen = sharpenStrength > 0.01f && width >= 4 && height >= 4
         val doDenoise = denoiseShadows && width >= 3 && height >= 3
+        val nightCastGainsQ8 = if (isNightPipeline) estimateNightShadowCastGainsQ8(working) else intArrayOf(256, 256, 256)
 
         // Precompute integer 256-entry tone LUT for O(N) branch-free dynamic range recovery
         val toneLut255 = IntArray(256)
@@ -210,17 +265,18 @@ object CameraPhotoQualityProcessor {
                 val weight = ((0.55f - x) / 0.55f).pow(1.35f)
                 y += shadowLiftStrength * 0.28f * weight * (0.35f + 0.65f * x * 2.0f).coerceAtMost(1f)
             }
-            if (highlightRecoveryStrength > 0f && x > 0.62f) {
-                val hw = ((x - 0.62f) / 0.38f).pow(1.35f)
-                y -= highlightRecoveryStrength * 0.16f * hw
+            if (highlightRecoveryStrength > 0f && x > 0.58f) {
+                val hw = ((x - 0.58f) / 0.42f).pow(1.28f)
+                val pull = if (isNightPipeline) 0.22f else 0.16f
+                y -= highlightRecoveryStrength * pull * hw
             }
             toneLut255[i] = (y.coerceIn(0f, 1f) * 255f + 0.5f).toInt().coerceIn(0, 255)
         }
 
         val vibBoostQ8 = (vibranceBoost * 256f).roundToInt().coerceAtLeast(0)
-        val denoiseStrengthQ8 = ((if (effectiveLevel == CameraEnhanceLevel.NIGHT_CLEAN) 0.65f else 0.35f) * 256f).roundToInt()
+        val denoiseStrengthQ8 = ((if (isNightPipeline) 0.78f else 0.35f) * 256f).roundToInt()
         val sharpenStrengthQ8 = (sharpenStrength * 1.45f * 256f).roundToInt()
-        val noiseCoringQ4 = ((if (effectiveLevel == CameraEnhanceLevel.NIGHT_CLEAN) 4.5f else 2.2f) * 16f).roundToInt()
+        val noiseCoringQ4 = ((if (isNightPipeline) 5.2f else 2.2f) * 16f).roundToInt()
 
         val halo = when {
             doDenoise && doSharpen -> 2
@@ -300,14 +356,15 @@ object CameraPhotoQualityProcessor {
                         globalHeight = height,
                         rowStart = bandStart,
                         rowEnd = bandEnd,
-                        strengthQ8 = denoiseStrengthQ8
+                        strengthQ8 = denoiseStrengthQ8,
+                        nightChromaDenoise = isNightPipeline
                     )
                 }
                 curBuf = denoiseDst
                 altBuf = denoiseSrc
             }
 
-            // 2. Integer Fixed-Point Tone LUT + Selective Vibrance (parallelized in-place on curBuf)
+            // 2. Integer Fixed-Point Tone LUT + Chromaticity-Safe Night Lift & Cast Fix
             val toneBuf = curBuf
             val toneStart = if (doSharpen) max(0, writeLocalStart - 1) else writeLocalStart
             val toneEnd = if (doSharpen) min(readHeight, writeLocalEnd + 1) else writeLocalEnd
@@ -322,7 +379,9 @@ object CameraPhotoQualityProcessor {
                     rowStart = bandStart,
                     rowEnd = bandEnd,
                     toneLut255 = toneLut255,
-                    vibBoostQ8 = vibBoostQ8
+                    vibBoostQ8 = vibBoostQ8,
+                    isNightPipeline = isNightPipeline,
+                    nightCastGainsQ8 = nightCastGainsQ8
                 )
             }
 
@@ -414,9 +473,12 @@ object CameraPhotoQualityProcessor {
         globalHeight: Int,
         rowStart: Int,
         rowEnd: Int,
-        strengthQ8: Int
+        strengthQ8: Int,
+        nightChromaDenoise: Boolean = false
     ) {
-        val edgeThreshold = 26
+        val edgeThreshold = if (nightChromaDenoise) 32 else 26
+        val maxLumaCutoff = if (nightChromaDenoise) 148 else 105
+        val chromaEdgeThreshold = 46
         for (y in rowStart until rowEnd) {
             val offset = y * width
             val globalY = globalReadTop + y
@@ -428,7 +490,6 @@ object CameraPhotoQualityProcessor {
             dst[offset + width - 1] = src[offset + width - 1]
 
             val prevOff = offset - width
-            val nextOff = offset + width
             for (x in 1 until width - 1) {
                 val c = src[offset + x]
                 val cr = (c ushr 16) and 0xFF
@@ -436,52 +497,112 @@ object CameraPhotoQualityProcessor {
                 val cb = c and 0xFF
                 val cLuma = (77 * cr + 150 * cg + 29 * cb) ushr 8
 
-                if (cLuma > 105) {
+                if (cLuma > maxLumaCutoff) {
                     dst[offset + x] = c
                     continue
                 }
 
-                val shadowWeightQ8 = (((105 - cLuma) * strengthQ8) / 105).coerceIn(0, 256)
-                var accR = cr * 26
-                var accG = cg * 26
-                var accB = cb * 26
-                var wSum = 26
-
-                // Unrolled 8-neighbor bilateral accumulation in integer arithmetic
-                var rowOff = prevOff
-                for (dy in -1..1) {
-                    val xLeft = x - 1
-                    val xRight = x + 1
-                    var nx = xLeft
-                    while (nx <= xRight) {
-                        if (!(dy == 0 && nx == x)) {
-                            val nc = src[rowOff + nx]
-                            val nr = (nc ushr 16) and 0xFF
-                            val ng = (nc ushr 8) and 0xFF
-                            val nb = nc and 0xFF
-                            val nLuma = (77 * nr + 150 * ng + 29 * nb) ushr 8
-                            val diff = abs(nLuma - cLuma)
-                            if (diff < edgeThreshold) {
-                                val w = edgeThreshold - diff
-                                accR += nr * w
-                                accG += ng * w
-                                accB += nb * w
-                                wSum += w
-                            }
-                        }
-                        nx++
-                    }
-                    rowOff += width
-                }
-
-                val avgR = accR / wSum
-                val avgG = accG / wSum
-                val avgB = accB / wSum
+                val shadowWeightQ8 = (((maxLumaCutoff - cLuma) * strengthQ8) / maxLumaCutoff).coerceIn(0, 256)
                 val a = (c ushr 24) and 0xFF
-                val outR = (cr + (((avgR - cr) * shadowWeightQ8) shr 8)).coerceIn(0, 255)
-                val outG = (cg + (((avgG - cg) * shadowWeightQ8) shr 8)).coerceIn(0, 255)
-                val outB = (cb + (((avgB - cb) * shadowWeightQ8) shr 8)).coerceIn(0, 255)
-                dst[offset + x] = (a shl 24) or (outR shl 16) or (outG shl 8) or outB
+
+                if (nightChromaDenoise) {
+                    // YCbCr dual-domain night denoising:
+                    // Edge-preserving luminance smoothing + broader low-light Cb/Cr color speckle removal
+                    val cCb = ((-43 * cr - 85 * cg + 128 * cb) shr 8) + 128
+                    val cCr = ((128 * cr - 107 * cg - 21 * cb) shr 8) + 128
+                    var accY = cLuma * 28
+                    var wYSum = 28
+                    var accCb = cCb * 14
+                    var accCr = cCr * 14
+                    var wCSum = 14
+
+                    var rowOff = prevOff
+                    for (dy in -1..1) {
+                        var nx = x - 1
+                        val xRight = x + 1
+                        while (nx <= xRight) {
+                            if (!(dy == 0 && nx == x)) {
+                                val nc = src[rowOff + nx]
+                                val nr = (nc ushr 16) and 0xFF
+                                val ng = (nc ushr 8) and 0xFF
+                                val nb = nc and 0xFF
+                                val nLuma = (77 * nr + 150 * ng + 29 * nb) ushr 8
+                                val diffY = abs(nLuma - cLuma)
+                                if (diffY < edgeThreshold) {
+                                    val wy = edgeThreshold - diffY
+                                    accY += nLuma * wy
+                                    wYSum += wy
+                                }
+                                if (diffY < chromaEdgeThreshold) {
+                                    val nCb = ((-43 * nr - 85 * ng + 128 * nb) shr 8) + 128
+                                    val nCr = ((128 * nr - 107 * ng - 21 * nb) shr 8) + 128
+                                    val wc = chromaEdgeThreshold - diffY
+                                    accCb += nCb * wc
+                                    accCr += nCr * wc
+                                    wCSum += wc
+                                }
+                            }
+                            nx++
+                        }
+                        rowOff += width
+                    }
+
+                    val avgY = accY / wYSum
+                    val avgCb = accCb / wCSum
+                    val avgCr = accCr / wCSum
+                    val lumaBlendQ8 = (shadowWeightQ8 * 192) shr 8
+                    val chromaBlendQ8 = (((maxLumaCutoff + 16 - cLuma) * 256) / (maxLumaCutoff + 16))
+                        .coerceIn(72, 240)
+
+                    val outY = (cLuma + (((avgY - cLuma) * lumaBlendQ8) shr 8)).coerceIn(0, 255)
+                    val outCb = (cCb + (((avgCb - cCb) * chromaBlendQ8) shr 8)).coerceIn(0, 255) - 128
+                    val outCr = (cCr + (((avgCr - cCr) * chromaBlendQ8) shr 8)).coerceIn(0, 255) - 128
+
+                    val outR = (outY + ((359 * outCr) shr 8)).coerceIn(0, 255)
+                    val outG = (outY - ((88 * outCb + 183 * outCr) shr 8)).coerceIn(0, 255)
+                    val outB = (outY + ((454 * outCb) shr 8)).coerceIn(0, 255)
+                    dst[offset + x] = (a shl 24) or (outR shl 16) or (outG shl 8) or outB
+                } else {
+                    var accR = cr * 26
+                    var accG = cg * 26
+                    var accB = cb * 26
+                    var wSum = 26
+
+                    // Unrolled 8-neighbor bilateral accumulation in integer arithmetic
+                    var rowOff = prevOff
+                    for (dy in -1..1) {
+                        val xLeft = x - 1
+                        val xRight = x + 1
+                        var nx = xLeft
+                        while (nx <= xRight) {
+                            if (!(dy == 0 && nx == x)) {
+                                val nc = src[rowOff + nx]
+                                val nr = (nc ushr 16) and 0xFF
+                                val ng = (nc ushr 8) and 0xFF
+                                val nb = nc and 0xFF
+                                val nLuma = (77 * nr + 150 * ng + 29 * nb) ushr 8
+                                val diff = abs(nLuma - cLuma)
+                                if (diff < edgeThreshold) {
+                                    val w = edgeThreshold - diff
+                                    accR += nr * w
+                                    accG += ng * w
+                                    accB += nb * w
+                                    wSum += w
+                                }
+                            }
+                            nx++
+                        }
+                        rowOff += width
+                    }
+
+                    val avgR = accR / wSum
+                    val avgG = accG / wSum
+                    val avgB = accB / wSum
+                    val outR = (cr + (((avgR - cr) * shadowWeightQ8) shr 8)).coerceIn(0, 255)
+                    val outG = (cg + (((avgG - cg) * shadowWeightQ8) shr 8)).coerceIn(0, 255)
+                    val outB = (cb + (((avgB - cb) * shadowWeightQ8) shr 8)).coerceIn(0, 255)
+                    dst[offset + x] = (a shl 24) or (outR shl 16) or (outG shl 8) or outB
+                }
             }
         }
     }
@@ -492,45 +613,92 @@ object CameraPhotoQualityProcessor {
         rowStart: Int,
         rowEnd: Int,
         toneLut255: IntArray,
-        vibBoostQ8: Int
+        vibBoostQ8: Int,
+        isNightPipeline: Boolean = false,
+        nightCastGainsQ8: IntArray = intArrayOf(256, 256, 256)
     ) {
         val startIdx = rowStart * width
         val endIdx = rowEnd * width
+        val gainRQ8 = nightCastGainsQ8[0]
+        val gainGQ8 = nightCastGainsQ8[1]
+        val gainBQ8 = nightCastGainsQ8[2]
+
         for (i in startIdx until endIdx) {
             val c = pixels[i]
             val a = (c ushr 24) and 0xFF
-            val r = (c ushr 16) and 0xFF
-            val g = (c ushr 8) and 0xFF
-            val b = c and 0xFF
+            var r = (c ushr 16) and 0xFF
+            var g = (c ushr 8) and 0xFF
+            var b = c and 0xFF
 
-            val origLuma = (77 * r + 150 * g + 29 * b) ushr 8
+            var origLuma = (77 * r + 150 * g + 29 * b) ushr 8
+            if (isNightPipeline && origLuma in 6..159) {
+                val castBlendQ8 = (((160 - origLuma) shl 8) / 160).coerceIn(0, 256)
+                val effRQ8 = 256 + (((gainRQ8 - 256) * castBlendQ8) shr 8)
+                val effGQ8 = 256 + (((gainGQ8 - 256) * castBlendQ8) shr 8)
+                val effBQ8 = 256 + (((gainBQ8 - 256) * castBlendQ8) shr 8)
+                r = ((r * effRQ8) shr 8).coerceIn(0, 255)
+                g = ((g * effGQ8) shr 8).coerceIn(0, 255)
+                b = ((b * effBQ8) shr 8).coerceIn(0, 255)
+                origLuma = (77 * r + 150 * g + 29 * b) ushr 8
+            }
+
             val targetLuma = toneLut255[origLuma]
 
             var nr: Int
             var ng: Int
             var nb: Int
-            if (origLuma > 1) {
-                val scaleQ8 = ((targetLuma shl 8) / origLuma).coerceIn(174, 404)
-                val rDirect = toneLut255[r]
-                val gDirect = toneLut255[g]
-                val bDirect = toneLut255[b]
-                // 65% ratio scaling (166/256) + 35% direct per-channel curve (90/256)
-                nr = ((((r * scaleQ8) shr 8) * 166) + (rDirect * 90)) shr 8
-                ng = ((((g * scaleQ8) shr 8) * 166) + (gDirect * 90)) shr 8
-                nb = ((((b * scaleQ8) shr 8) * 166) + (bDirect * 90)) shr 8
+            if (origLuma > 2) {
+                val maxScaleQ8 = if (isNightPipeline) 448 else 404
+                val scaleQ8 = ((targetLuma shl 8) / origLuma).coerceIn(170, maxScaleQ8)
+                if (isNightPipeline && origLuma < 120) {
+                    // Pure chromaticity-preserving scaling in dark night shadows avoids channel-LUT color cast
+                    nr = (r * scaleQ8) shr 8
+                    ng = (g * scaleQ8) shr 8
+                    nb = (b * scaleQ8) shr 8
+                } else {
+                    val rDirect = toneLut255[r]
+                    val gDirect = toneLut255[g]
+                    val bDirect = toneLut255[b]
+                    nr = ((((r * scaleQ8) shr 8) * 166) + (rDirect * 90)) shr 8
+                    ng = ((((g * scaleQ8) shr 8) * 166) + (gDirect * 90)) shr 8
+                    nb = ((((b * scaleQ8) shr 8) * 166) + (bDirect * 90)) shr 8
+                }
             } else {
-                val lift = targetLuma - origLuma
+                // Keep near-black deep shadows rich without dumping flat milky grey onto pure black
+                val lift = if (isNightPipeline) ((targetLuma - origLuma) / 2).coerceIn(0, 4) else (targetLuma - origLuma)
                 nr = r + lift
                 ng = g + lift
                 nb = b + lift
             }
 
-            if (vibBoostQ8 > 0) {
+            // Suppress residual low-light shadow chroma blotches in deep shadows (origLuma < 64)
+            if (isNightPipeline && origLuma < 64) {
+                val shadowChromaWeightQ8 = (((64 - origLuma) * 116) / 64).coerceIn(0, 116)
+                val liftedLuma = ((77 * nr + 150 * ng + 29 * nb) ushr 8).coerceIn(0, 255)
+                val keepQ8 = 256 - shadowChromaWeightQ8
+                nr = liftedLuma + (((nr - liftedLuma) * keepQ8) shr 8)
+                ng = liftedLuma + (((ng - liftedLuma) * keepQ8) shr 8)
+                nb = liftedLuma + (((nb - liftedLuma) * keepQ8) shr 8)
+            }
+
+            // Soft-knee highlight protection prevents bright streetlamps/neon clipping to flat 255 white
+            if (isNightPipeline) {
+                val peak = max(nr, max(ng, nb))
+                if (peak > 236) {
+                    val excess = peak - 236
+                    val dampedPeak = 236 + (excess * 19) / (19 + excess)
+                    val kneeScaleQ8 = ((dampedPeak shl 8) / peak).coerceIn(180, 256)
+                    nr = (nr * kneeScaleQ8) shr 8
+                    ng = (ng * kneeScaleQ8) shr 8
+                    nb = (nb * kneeScaleQ8) shr 8
+                }
+            }
+
+            if (vibBoostQ8 > 0 && (!isNightPipeline || origLuma >= 40)) {
                 val maxC = max(nr, max(ng, nb))
                 val minC = min(nr, min(ng, nb))
                 if (maxC > 1) {
                     val diffC = maxC - minC
-                    // sat > 0.04 -> diffC * 25 > maxC
                     if (diffC * 25 > maxC) {
                         val oneMinusSatQ8 = ((diffC shl 8) / maxC).let { 256 - it }.coerceIn(0, 256)
                         val vibScaleQ8 = 256 + ((vibBoostQ8 * oneMinusSatQ8) shr 8)

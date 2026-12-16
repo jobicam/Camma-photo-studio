@@ -28,8 +28,8 @@ android {
     applicationId = "com.aistudio.photoeditor.pxretq"
     minSdk = 24
     targetSdk = 36
-    versionCode = 31
-    versionName = "3.0.0-rc.2"
+    versionCode = 32
+    versionName = "3.0.0-rc.3"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

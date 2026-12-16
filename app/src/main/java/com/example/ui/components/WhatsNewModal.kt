@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.Compare
 import androidx.compose.material.icons.filled.Crop
 import androidx.compose.material.icons.filled.Face
+import androidx.compose.material.icons.filled.FaceRetouchingNatural
 import androidx.compose.material.icons.filled.Filter
 import androidx.compose.material.icons.filled.GridOn
 import androidx.compose.material.icons.filled.History
@@ -45,6 +46,7 @@ import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LensBlur
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.MotionPhotosOn
+import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.SaveAlt
@@ -253,6 +255,8 @@ fun WhatsNewModal(
                 Text(
                     text = if (isKhmer) {
                         when {
+                            versionName.contains("rc.3", ignoreCase = true) ->
+                                "កំណែថ្មី v$versionName (Build $versionCode) — កំណែត្រៀមចេញផ្សាយ RC3"
                             versionName.contains("rc.2", ignoreCase = true) ->
                                 "កំណែថ្មី v$versionName (Build $versionCode) — កំណែត្រៀមចេញផ្សាយ RC2"
                             versionName.contains("rc.", ignoreCase = true) ->
@@ -267,6 +271,8 @@ fun WhatsNewModal(
                         }
                     } else {
                         when {
+                            versionName.contains("rc.3", ignoreCase = true) ->
+                                "What's New in v$versionName — Release Candidate 3"
                             versionName.contains("rc.2", ignoreCase = true) ->
                                 "What's New in v$versionName — Release Candidate 2"
                             versionName.contains("rc.", ignoreCase = true) ->
@@ -290,43 +296,33 @@ fun WhatsNewModal(
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 WhatsNewItem(
+                    icon = Icons.Default.FaceRetouchingNatural,
+                    iconTint = AccentPurple,
+                    title = if (isKhmer) "មុខងារ Beauty កាមេរ៉ា (Off / Subtle / Pro)" else "Camera Beauty Mode & Adjustable Glow Slider",
+                    description = if (isKhmer)
+                        "បន្ថែមការថតរូបស្បែកម៉ត់ ពន្លឺធម្មជាតិ ភ្លឺថ្លាស្វ័យប្រវត្តិ និងកាត់បន្ថយស្នាមជាមួយប៊ូតុង Off / Subtle / Pro និងគ្រាប់រំកិល 0–100% លើ HUD និង Pro Drawer។"
+                    else
+                        "Smooth skin, natural pearlescent glow, auto tone brightening, and blemish softening on capture—controlled via Off / Subtle / Pro pills and a 0–100% slider in the HUD and Pro drawer."
+                )
+
+                WhatsNewItem(
+                    icon = Icons.Default.NightsStay,
+                    iconTint = AccentAmber,
+                    title = if (isKhmer) "ជួសជុល Night Mode កាមេរ៉ា & បង្ហាញការកាន់ឱ្យនឹង" else "Upgraded Night Mode & Low-Light Noise Fix",
+                    description = if (isKhmer)
+                        "បន្ថែមប៊ូតុង Night Mode ផ្ទាល់ កាត់បន្ថយ Noise ពណ៌ និងពណ៌បៃតង/លឿងក្នុងស្រមោលងងឹត កែលម្អពន្លឺអេក្រង់កាមេរ៉ា ការពារ Highlight និងបង្ហាញសូចនាករកាន់ឱ្យនឹង។"
+                    else
+                        "Dedicated Night toggle, deeper YCbCr shadow chroma denoising, automatic shadow color-cast neutralization, dark viewfinder EV balance, highlight protection, and steady-hold HUD indicator."
+                )
+
+                WhatsNewItem(
                     icon = Icons.Default.Verified,
                     iconTint = AccentCyan,
-                    title = if (isKhmer) "អក្សរ Shot-On វែងក្នុងស៊ុមបត់ ២ បន្ទាត់ស្វ័យប្រវត្តិ" else "Auto-Scaling 2-Line Shot-On Frame Stamps",
+                    title = if (isKhmer) "អក្សរ Shot-On ២ បន្ទាត់ & សុវត្ថិភាព Biometric/EXIF" else "2-Line Frame Stamps, EXIF Privacy & App Lock",
                     description = if (isKhmer)
-                        "អក្សរ Shot-On និងកាលបរិច្ឆេទវែងៗ (ដល់ ៤៨ តួ) ឥឡូវនេះបត់ដល់ ២ បន្ទាត់ និងពង្រីកស៊ុមដោយស្វ័យប្រវត្តិ ដើម្បីកុំឱ្យកាត់ដាច់អក្សរ។"
+                        "រក្សាទុកអក្សរ Shot-On វែង ២ បន្ទាត់ក្នុងស៊ុម លុបទិន្នន័យ EXIF/GPS ពេលនាំចេញ និងការពារជាមួយ Biometric ឬ Studio PIN។"
                     else
-                        "Long custom Shot-On labels (up to 48 chars) and dates now wrap intelligently onto 2 lines with adaptive Classic/Obsidian bottom margins so stamps never clip."
-                )
-
-                WhatsNewItem(
-                    icon = Icons.Default.Security,
-                    iconTint = AccentCyan,
-                    title = if (isKhmer) "ចាក់សោ Biometric & Studio PIN ផ្ទាល់លើឧបករណ៍" else "Optional Biometric & Studio PIN App Lock",
-                    description = if (isKhmer)
-                        "ការពារ Darkroom និងគម្រោងរបស់អ្នកដោយ BiometricPrompt ឬ Studio PIN ៤–៦ ខ្ទង់ (PBKDF2-HMAC-SHA256) ជាមួយការចាក់សោពេលប្ដូរកម្មវិធី។"
-                    else
-                        "Protect your Darkroom workspace with on-device Biometrics or a salted PBKDF2 4–6 digit Studio PIN, auto-lock on backgrounding, and brute-force cooldowns."
-                )
-
-                WhatsNewItem(
-                    icon = Icons.Default.Shield,
-                    iconTint = AccentPurple,
-                    title = if (isKhmer) "លុប EXIF ឯកជន & សុវត្ថិភាព HTTPS តឹងរ៉ឹង" else "EXIF Privacy Stripping, Hardened Backups & HTTPS-Only",
-                    description = if (isKhmer)
-                        "សម្អាតទិន្នន័យ APP1 EXIF/GPS ពេលនាំចេញ ការពារឯកសារសម្ងាត់ពី Cloud Backup និងអនុញ្ញាតតែតំណ HTTPS សាធារណៈប៉ុណ្ណោះ។"
-                    else
-                        "Automatically scrubs JPEG APP1 EXIF/XMP metadata on export, excludes sensitive prefs from OS backups, and blocks cleartext or private-network update URLs."
-                )
-
-                WhatsNewItem(
-                    icon = Icons.Default.Tune,
-                    iconTint = AccentAmber,
-                    title = if (isKhmer) "កែលម្អ UI/UX កាមេរ៉ា កម្មវិធីកែរូប និង Settings" else "Camera, Editor & Settings UI/UX Polish",
-                    description = if (isKhmer)
-                        "បង្ហាញ ២ បន្ទាត់ក្នុង Camera Shot-On, តួអក្សររាប់ 48, ស្លាក EXIF Clean ពេលរក្សាទុក, និងផ្ទាំង Security & Privacy ក្នុង Settings។"
-                    else
-                        "2-line live Shot-On previews with character counters, 48dp touch targets, EXIF Privacy badges on export, and a unified Security & Privacy hub in Settings."
+                        "Includes RC2 auto-scaling 2-line Shot-On frame stamps, automatic JPEG APP1 EXIF/GPS scrubbing, strict HTTPS feeds, and Biometric/PIN App Lock."
                 )
             }
 
@@ -411,6 +407,13 @@ fun WhatsNewModal(
                 Column {
                     Spacer(modifier = Modifier.height(10.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        WhatsNewItem(
+                            icon = Icons.Default.Security,
+                            iconTint = AccentCyan,
+                            title = "v3.0.0-rc.2: 2-Line Frame Stamps, UI/UX Polish & Security Hardening",
+                            description = "Auto-scaling 2-line Shot-On stamps in Classic/Obsidian frames, Biometric & Studio PIN App Lock, JPEG EXIF/GPS privacy scrubbing, hardened backups, and strict HTTPS update validation."
+                        )
+
                         WhatsNewItem(
                             icon = Icons.Default.CenterFocusStrong,
                             iconTint = AccentCyan,
