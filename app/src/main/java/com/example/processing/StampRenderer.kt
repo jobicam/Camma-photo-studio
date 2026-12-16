@@ -56,15 +56,226 @@ object StampRenderer {
         return overlay
     }
 
+    internal data class FrameMarginStampLayout(
+        val lines: List<String>,
+        val textSize: Float,
+        val maxLineWidth: Float,
+        val lineSpacingPx: Float,
+        val fontMetrics: Paint.FontMetrics,
+        val sideInset: Float,
+        val padX: Float,
+        val padY: Float,
+        val pillDotR: Float,
+        val emblemOffset: Float,
+        val totalContentW: Float,
+        val requiredMarginHeight: Float
+    )
+
+    internal fun baseFrameBottomMargin(sourceW: Int, sourceH: Int, frameStyle: FrameStyle): Float {
+        val minDim = min(sourceW, sourceH).toFloat()
+        return when (frameStyle) {
+            FrameStyle.POLAROID -> (minDim * 0.19f).roundToInt().coerceAtLeast(28).toFloat()
+            FrameStyle.CLASSIC_WHITE -> (minDim * 0.048f).roundToInt().coerceAtLeast(8).toFloat()
+            FrameStyle.CINEMA -> (sourceH * 0.105f).roundToInt().coerceAtLeast(12).coerceAtMost(sourceH / 3).toFloat()
+            FrameStyle.OBSIDIAN -> (minDim * 0.048f).roundToInt().coerceAtLeast(8).toFloat()
+            FrameStyle.NONE -> 0f
+        }
+    }
+
+    internal fun wrapStampLines(
+        label: String,
+        paint: Paint,
+        maxWidth: Float,
+        maxLines: Int = 2
+    ): List<String> {
+        val clean = label.trim().replace(Regex("\\s+"), " ")
+        if (clean.isEmpty()) return listOf(StudioStampState.DEFAULT_STAMP_LABEL)
+        if (maxLines <= 1 || maxWidth <= 1f || paint.measureText(clean) <= maxWidth) {
+            return listOf(clean)
+        }
+
+        // Priority 1: Semantic split at date separator " · "
+        val middotIndex = clean.lastIndexOf(" · ")
+        if (middotIndex > 0) {
+            val left = clean.substring(0, middotIndex).trim()
+            val right = clean.substring(middotIndex + 1).trim() // keeps "· yyyy.MM.dd"
+            if (left.isNotEmpty() && right.isNotEmpty()) {
+                return listOf(left, right)
+            }
+        }
+
+        // Priority 2: Balanced word-boundary split minimizing wider line width
+        val spaceIndices = clean.mapIndexedNotNull { idx, ch -> if (ch == ' ') idx else null }
+        if (spaceIndices.isNotEmpty()) {
+            var bestSplit = -1
+            var bestMaxWidth = Float.MAX_VALUE
+            for (idx in spaceIndices) {
+                val l1 = clean.substring(0, idx).trim()
+                val l2 = clean.substring(idx + 1).trim()
+                if (l1.isEmpty() || l2.isEmpty()) continue
+                val wMax = maxOf(paint.measureText(l1), paint.measureText(l2))
+                if (wMax < bestMaxWidth) {
+                    bestMaxWidth = wMax
+                    bestSplit = idx
+                }
+            }
+            if (bestSplit > 0) {
+                return listOf(
+                    clean.substring(0, bestSplit).trim(),
+                    clean.substring(bestSplit + 1).trim()
+                )
+            }
+        }
+
+        // Priority 3: Hard balanced split for single unbroken token
+        if (clean.length >= 2) {
+            val mid = clean.length / 2
+            return listOf(clean.substring(0, mid), clean.substring(mid))
+        }
+        return listOf(clean)
+    }
+
+    internal fun resolveFrameMarginLayout(
+        framedWidth: Int,
+        framedHeight: Int,
+        frameStyle: FrameStyle,
+        stamp: StudioStampState,
+        dateOverride: String? = null,
+        actualMarginHeightOverride: Float? = null
+    ): FrameMarginStampLayout {
+        val minDim = min(framedWidth, framedHeight).toFloat()
+        val rawBaseMargin = when (frameStyle) {
+            FrameStyle.POLAROID -> (minDim * 0.16f).roundToInt().coerceAtLeast(24).toFloat()
+            FrameStyle.CLASSIC_WHITE -> (minDim * 0.048f).roundToInt().coerceAtLeast(10).toFloat()
+            FrameStyle.CINEMA -> (framedHeight * 0.105f).roundToInt().coerceAtLeast(12).coerceAtMost(framedHeight / 3).toFloat()
+            FrameStyle.OBSIDIAN -> (minDim * 0.048f).roundToInt().coerceAtLeast(10).toFloat()
+            FrameStyle.NONE -> 0f
+        }
+        val baseMargin = (actualMarginHeightOverride ?: rawBaseMargin).coerceAtLeast(8f)
+        val sideInset = (minDim * 0.055f).coerceAtLeast(12f)
+        val availableRowWidth = (framedWidth - sideInset * 2f).coerceAtLeast(24f)
+
+        val userScale = stamp.sizeScale.coerceIn(0.6f, 1.4f)
+        val baseTextSize = when (frameStyle) {
+            FrameStyle.POLAROID -> (rawBaseMargin * 0.24f * userScale).coerceIn(minOf(6f, rawBaseMargin * 0.42f), rawBaseMargin * 0.44f)
+            FrameStyle.CINEMA -> (rawBaseMargin * 0.34f * userScale).coerceIn(minOf(6f, rawBaseMargin * 0.46f), rawBaseMargin * 0.48f)
+            FrameStyle.CLASSIC_WHITE, FrameStyle.OBSIDIAN -> (rawBaseMargin * 0.42f * userScale).coerceIn(minOf(5.5f, rawBaseMargin * 0.56f), rawBaseMargin * 0.56f)
+            FrameStyle.NONE -> 10f
+        }
+
+        val label = stamp.resolvedStampLabel(dateOverride)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = baseTextSize
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            letterSpacing = 0.09f
+        }
+
+        fun overheadFor(ts: Float): Float {
+            return if (stamp.style == StudioStampStyle.EDITION_BLOCK) {
+                ts * 0.90f
+            } else {
+                val r = (ts * 0.22f).coerceAtLeast(2f)
+                r * 3f + 4f
+            }
+        }
+
+        // Step 1: Check 1-line fit at baseTextSize, or gently scaled down to 0.86x
+        val singleWAtBase = paint.measureText(label)
+        val maxSingleTextW = (availableRowWidth - overheadFor(baseTextSize)).coerceAtLeast(16f)
+
+        val finalLines: List<String>
+        var finalTextSize = baseTextSize
+
+        if (singleWAtBase <= maxSingleTextW) {
+            finalLines = listOf(label)
+        } else {
+            val gentleScaleSize = (baseTextSize * (maxSingleTextW / singleWAtBase)).coerceAtLeast(minOf(4f, baseTextSize * 0.5f))
+            if (gentleScaleSize >= baseTextSize * 0.86f &&
+                paint.apply { textSize = gentleScaleSize }.measureText(label) <= (availableRowWidth - overheadFor(gentleScaleSize)).coerceAtLeast(16f)
+            ) {
+                finalLines = listOf(label)
+                finalTextSize = gentleScaleSize
+            } else {
+                // Step 2: Wrap up to 2 lines and auto-scale evenly so longest line never overflows
+                paint.textSize = baseTextSize
+                finalLines = wrapStampLines(
+                    label = label,
+                    paint = paint,
+                    maxWidth = maxSingleTextW,
+                    maxLines = 2
+                )
+                val targetTwoLineBase = if (finalLines.size > 1) {
+                    (baseTextSize * 0.88f).coerceAtLeast(minOf(5f, baseTextSize))
+                } else {
+                    baseTextSize
+                }
+                paint.textSize = targetTwoLineBase
+                val longestLine = finalLines.maxOf { paint.measureText(it) }.coerceAtLeast(1f)
+                val maxTwoLineTextW = (availableRowWidth - overheadFor(targetTwoLineBase)).coerceAtLeast(16f)
+                finalTextSize = if (longestLine > maxTwoLineTextW) {
+                    (targetTwoLineBase * (maxTwoLineTextW / longestLine) * 0.96f)
+                        .coerceAtLeast(minOf(3.5f, targetTwoLineBase))
+                } else {
+                    targetTwoLineBase
+                }
+            }
+        }
+
+        paint.textSize = finalTextSize
+        val fm = paint.fontMetrics
+        val singleLineH = (fm.descent - fm.ascent).coerceAtLeast(finalTextSize)
+        val lineSpacingPx = if (finalLines.size > 1) (finalTextSize * 0.22f).coerceAtLeast(2f) else 0f
+        val maxLineW = finalLines.maxOf { paint.measureText(it) }
+            .coerceAtMost((availableRowWidth - overheadFor(finalTextSize)).coerceAtLeast(8f))
+        val padX = finalTextSize * 0.45f
+        val padY = finalTextSize * 0.30f
+        val pillDotR = (finalTextSize * 0.22f).coerceAtLeast(2f)
+        val emblemOffset = pillDotR * 3f + 4f
+        val totalContentW = if (stamp.style == StudioStampStyle.EDITION_BLOCK) {
+            maxLineW + padX * 2f
+        } else {
+            emblemOffset + maxLineW
+        }.coerceAtMost(availableRowWidth)
+
+        val totalTextBlockH = singleLineH * finalLines.size + lineSpacingPx * (finalLines.size - 1)
+        val neededVertical = if (stamp.style == StudioStampStyle.EDITION_BLOCK) {
+            totalTextBlockH + padY * 2f + finalTextSize * 0.65f
+        } else {
+            totalTextBlockH + finalTextSize * 0.70f
+        }
+        val requiredMargin = if (finalLines.size > 1) {
+            maxOf(baseMargin, neededVertical.coerceAtLeast(baseMargin))
+        } else {
+            baseMargin
+        }
+
+        return FrameMarginStampLayout(
+            lines = finalLines,
+            textSize = finalTextSize,
+            maxLineWidth = maxLineW,
+            lineSpacingPx = lineSpacingPx,
+            fontMetrics = fm,
+            sideInset = sideInset,
+            padX = padX,
+            padY = padY,
+            pillDotR = pillDotR,
+            emblemOffset = emblemOffset,
+            totalContentW = totalContentW,
+            requiredMarginHeight = requiredMargin
+        )
+    }
+
     /**
      * Renders the active Studio Stamp neatly inside the bottom margin of an active [FrameStyle]
-     * with frame-aware auto-contrast ink and horizontal alignment derived from [StudioStampState.position].
+     * with frame-aware auto-contrast ink, horizontal alignment, and 2-line auto-scaling so long
+     * labels never clip or overflow.
      */
     fun applyFrameMarginStamp(
         framedSource: Bitmap,
         frameStyle: FrameStyle,
         stamp: StudioStampState,
-        dateOverride: String? = null
+        dateOverride: String? = null,
+        actualBottomMarginPx: Int? = null
     ): Bitmap {
         if (frameStyle == FrameStyle.NONE || !stamp.hasVisibleEffect) return framedSource
         val w = framedSource.width
@@ -73,20 +284,25 @@ object StampRenderer {
 
         val output = framedSource.copy(Bitmap.Config.ARGB_8888, true)
         val canvas = Canvas(output)
-        val minDim = min(w, h).toFloat()
 
-        // Match exact margin geometry defined in BitmapProcessor.applyStudioFrame
-        val marginHeight = when (frameStyle) {
-            FrameStyle.POLAROID -> (minDim * 0.16f).roundToInt().coerceAtLeast(24)
-            FrameStyle.CLASSIC_WHITE -> (minDim * 0.046f).roundToInt().coerceAtLeast(10)
-            FrameStyle.CINEMA -> (h * 0.105f).roundToInt().coerceAtLeast(12).coerceAtMost(h / 3)
-            FrameStyle.OBSIDIAN -> (minDim * 0.056f).roundToInt().coerceAtLeast(12)
-            FrameStyle.NONE -> 0
-        }.toFloat()
+        val layout = resolveFrameMarginLayout(
+            framedWidth = w,
+            framedHeight = h,
+            frameStyle = frameStyle,
+            stamp = stamp,
+            dateOverride = dateOverride,
+            actualMarginHeightOverride = actualBottomMarginPx?.toFloat()
+        )
+        val marginHeight = actualBottomMarginPx?.toFloat() ?: when (frameStyle) {
+            FrameStyle.POLAROID -> (min(w, h) * 0.16f).roundToInt().coerceAtLeast(24).toFloat()
+            FrameStyle.CLASSIC_WHITE -> layout.requiredMarginHeight
+            FrameStyle.CINEMA -> (h * 0.105f).roundToInt().coerceAtLeast(12).coerceAtMost(h / 3).toFloat()
+            FrameStyle.OBSIDIAN -> layout.requiredMarginHeight
+            FrameStyle.NONE -> 0f
+        }
         if (marginHeight <= 6f) return output
 
         val isLightMatte = frameStyle == FrameStyle.POLAROID || frameStyle == FrameStyle.CLASSIC_WHITE
-        val sideInset = (minDim * 0.055f).coerceAtLeast(12f)
         val centerY = h - marginHeight * 0.5f
 
         val autoInk = when {
@@ -97,52 +313,49 @@ object StampRenderer {
 
         val stampAlpha = (stamp.opacity.coerceIn(0.15f, 1.0f) * 255f).roundToInt().coerceIn(30, 255)
         val stampInk = withAlpha(autoInk, stampAlpha)
-        val label = stamp.resolvedStampLabel(dateOverride)
-        val maxStampSize = (marginHeight * 0.54f).coerceAtLeast(5f)
-        val stampTextSize = (marginHeight * 0.36f * stamp.sizeScale.coerceIn(0.6f, 1.4f))
-            .coerceIn(minOf(6f, maxStampSize), maxStampSize)
 
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = stampInk
-            textSize = stampTextSize
+            textSize = layout.textSize
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
             letterSpacing = 0.09f
         }
-        val fm = paint.fontMetrics
-        val baselineY = centerY - (fm.ascent + fm.descent) / 2f
 
-        val pillDotR = (stampTextSize * 0.22f).coerceAtLeast(2f)
         val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = stampInk
             style = Paint.Style.STROKE
-            strokeWidth = (stampTextSize * 0.11f).coerceAtLeast(1f)
-        }
-        val textW = paint.measureText(label)
-        val padX = stampTextSize * 0.45f
-        val padY = stampTextSize * 0.30f
-        val emblemOffset = pillDotR * 3f + 4f
-        val totalContentW = if (stamp.style == StudioStampStyle.EDITION_BLOCK) {
-            textW + padX * 2f
-        } else {
-            emblemOffset + textW
+            strokeWidth = (layout.textSize * 0.11f).coerceAtLeast(1f)
         }
 
         val startX = when (stamp.position) {
-            StampPosition.TOP_LEFT, StampPosition.BOTTOM_LEFT -> sideInset
+            StampPosition.TOP_LEFT, StampPosition.BOTTOM_LEFT -> layout.sideInset
             StampPosition.TOP_CENTER, StampPosition.CENTER, StampPosition.BOTTOM_CENTER ->
-                ((w - totalContentW) / 2f).coerceAtLeast(sideInset)
+                ((w - layout.totalContentW) / 2f).coerceAtLeast(layout.sideInset)
             StampPosition.TOP_RIGHT, StampPosition.BOTTOM_RIGHT ->
-                (w - sideInset - totalContentW).coerceAtLeast(sideInset)
+                (w - layout.sideInset - layout.totalContentW).coerceAtLeast(layout.sideInset)
         }
 
+        val fm = layout.fontMetrics
+        val lineH = (fm.descent - fm.ascent).coerceAtLeast(layout.textSize)
+        val blockH = lineH * layout.lines.size + layout.lineSpacingPx * (layout.lines.size - 1)
+        val blockTopY = centerY - blockH * 0.5f
+
         if (stamp.style == StudioStampStyle.EDITION_BLOCK) {
-            val topY = centerY - stampTextSize * 0.5f - padY
-            val botY = centerY + stampTextSize * 0.5f + padY
-            canvas.drawRect(startX, topY, startX + textW + padX * 2f, botY, badgePaint)
-            canvas.drawText(label, startX + padX, baselineY, paint)
+            val boxTop = blockTopY - layout.padY
+            val boxBot = blockTopY + blockH + layout.padY
+            canvas.drawRect(startX, boxTop, startX + layout.totalContentW, boxBot, badgePaint)
+            layout.lines.forEachIndexed { idx, line ->
+                val lineCenterY = blockTopY + idx * (lineH + layout.lineSpacingPx) + lineH * 0.5f
+                val baselineY = lineCenterY - (fm.ascent + fm.descent) / 2f
+                canvas.drawText(line, startX + layout.padX, baselineY, paint)
+            }
         } else {
-            canvas.drawCircle(startX + pillDotR, centerY, pillDotR, badgePaint)
-            canvas.drawText(label, startX + emblemOffset, baselineY, paint)
+            canvas.drawCircle(startX + layout.pillDotR, centerY, layout.pillDotR, badgePaint)
+            layout.lines.forEachIndexed { idx, line ->
+                val lineCenterY = blockTopY + idx * (lineH + layout.lineSpacingPx) + lineH * 0.5f
+                val baselineY = lineCenterY - (fm.ascent + fm.descent) / 2f
+                canvas.drawText(line, startX + layout.emblemOffset, baselineY, paint)
+            }
         }
 
         return output

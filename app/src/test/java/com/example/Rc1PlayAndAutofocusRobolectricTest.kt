@@ -83,8 +83,8 @@ class Rc1PlayAndAutofocusRobolectricTest {
         val appTitle = app.getString(R.string.app_name)
         assertEquals("Camma", appTitle)
         assertTrue(appTitle.length <= 30)
-        assertEquals("3.0.0-rc.1", BuildConfig.VERSION_NAME)
-        assertEquals(30, BuildConfig.VERSION_CODE)
+        assertEquals("3.0.0-rc.2", BuildConfig.VERSION_NAME)
+        assertEquals(31, BuildConfig.VERSION_CODE)
     }
 
     @Test
@@ -298,7 +298,7 @@ class Rc1PlayAndAutofocusRobolectricTest {
                         currentVersionName = BuildConfig.VERSION_NAME,
                         currentVersionCode = BuildConfig.VERSION_CODE.toLong(),
                         latestVersionName = "3.0.0",
-                        latestVersionCode = 31L,
+                        latestVersionCode = 32L,
                         releaseNotes = "Final 3.0.0 release available on GitHub.",
                         downloadUrl = "https://github.com/jobicam/Camma-photo-studio/releases/tag/v3.0.0",
                         isMandatory = false,

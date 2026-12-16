@@ -1,10 +1,14 @@
 package com.example
 
+import android.app.Activity
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.CancellationSignal
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -64,17 +68,20 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.security.AppLockManager
 import com.example.ui.HomeScreen
 import com.example.ui.PhotoEditorScreen
 import com.example.ui.SettingsScreen
 import com.example.ui.components.CameraCaptureView
 import com.example.ui.components.IntroLoadingScreen
+import com.example.ui.components.StudioLockScreen
 import com.example.ui.components.StudioMotion
 import com.example.ui.theme.AccentCyan
 import com.example.ui.theme.StudioBorder
 import com.example.ui.theme.StudioSurface
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.CammaTheme
+import com.example.util.AppStrings
 import com.example.viewmodel.AppScreen
 import com.example.viewmodel.PhotoEditorViewModel
 import kotlinx.coroutines.delay
@@ -82,6 +89,22 @@ import kotlinx.coroutines.delay
 class MainActivity : ComponentActivity() {
     private val viewModel: PhotoEditorViewModel by viewModels()
     private var volumeShutterNonce by mutableIntStateOf(0)
+    private var wentToBackground = false
+
+    override fun onStart() {
+        super.onStart()
+        if (wentToBackground) {
+            wentToBackground = false
+            viewModel.lockStudioIfEnabled()
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) {
+            wentToBackground = true
+        }
+    }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (viewModel.uiState.value.isCameraOpen &&
@@ -105,12 +128,70 @@ class MainActivity : ComponentActivity() {
             CammaTheme {
                 val uiState by viewModel.uiState.collectAsStateWithLifecycle()
                 var visibleStatus by remember { mutableStateOf<String?>(null) }
+                var activeBiometricCancel by remember { mutableStateOf<CancellationSignal?>(null) }
+                var lockPromptAttempted by remember(uiState.isAppLocked) { mutableStateOf(false) }
 
                 val cameraGalleryLauncher = rememberLauncherForActivityResult(
                     contract = ActivityResultContracts.PickVisualMedia()
                 ) { uri: Uri? ->
                     if (uri != null) {
                         viewModel.loadFromUri(uri)
+                    }
+                }
+
+                val legacyCredentialLauncher = rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.StartActivityForResult()
+                ) { result ->
+                    if (result.resultCode == Activity.RESULT_OK) {
+                        viewModel.unlockStudio()
+                    }
+                }
+
+                val launchSystemUnlock = remember(uiState.settings.appLanguage, uiState.hasStudioPin) {
+                    {
+                        val lang = uiState.settings.appLanguage
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                            activeBiometricCancel?.cancel()
+                            activeBiometricCancel = AppLockManager.launchBiometricPrompt(
+                                activity = this@MainActivity,
+                                title = AppStrings.lockScreenBioPromptTitle(lang),
+                                subtitle = AppStrings.lockScreenBioPromptSub(lang),
+                                fallbackLabel = AppStrings.lockScreenUsePin(lang),
+                                hasCustomPin = uiState.hasStudioPin,
+                                onSuccess = {
+                                    activeBiometricCancel = null
+                                    viewModel.unlockStudio()
+                                },
+                                onFallbackPin = {
+                                    activeBiometricCancel = null
+                                },
+                                onError = { _ ->
+                                    activeBiometricCancel = null
+                                }
+                            )
+                        } else {
+                            val credentialIntent = AppLockManager.createLegacyCredentialConfirmIntent(
+                                context = this@MainActivity,
+                                title = AppStrings.lockScreenBioPromptTitle(lang),
+                                subtitle = AppStrings.lockScreenBioPromptSub(lang)
+                            )
+                            if (credentialIntent != null) {
+                                viewModel.suppressNextBackgroundLock()
+                                legacyCredentialLauncher.launch(credentialIntent)
+                            }
+                        }
+                    }
+                }
+
+                LaunchedEffect(uiState.isAppLocked, uiState.settings.biometricUnlockEnabled) {
+                    if (uiState.isAppLocked &&
+                        !lockPromptAttempted &&
+                        uiState.settings.biometricUnlockEnabled &&
+                        AppLockManager.isBiometricHardwareEnrolled(this@MainActivity)
+                    ) {
+                        lockPromptAttempted = true
+                        delay(120L)
+                        launchSystemUnlock()
                     }
                 }
 
@@ -173,7 +254,7 @@ class MainActivity : ComponentActivity() {
 
                     // Full-bleed Camera Studio hosted above screen navigation so rotations never pop back to Home
                     AnimatedVisibility(
-                        visible = uiState.isCameraOpen,
+                        visible = uiState.isCameraOpen && !uiState.isAppLocked,
                         enter = fadeIn(tween(180)),
                         exit = fadeOut(tween(150))
                     ) {
@@ -230,12 +311,33 @@ class MainActivity : ComponentActivity() {
                                 if (uiState.currentScreen == AppScreen.EDITOR) {
                                     viewModel.openEditorPhotoPicker()
                                 } else {
+                                    viewModel.suppressNextBackgroundLock()
                                     cameraGalleryLauncher.launch(
                                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                                     )
                                 }
                             },
                             lang = uiState.settings.appLanguage,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+
+                    AnimatedVisibility(
+                        visible = uiState.isAppLocked,
+                        enter = fadeIn(tween(150)),
+                        exit = fadeOut(tween(180))
+                    ) {
+                        BackHandler(enabled = uiState.isAppLocked) {
+                            moveTaskToBack(true)
+                        }
+                        StudioLockScreen(
+                            hasCustomPin = uiState.hasStudioPin,
+                            biometricAvailable = AppLockManager.canUseSystemUnlock(this@MainActivity),
+                            biometricEnabled = uiState.settings.biometricUnlockEnabled,
+                            hapticFeedback = uiState.settings.hapticFeedback,
+                            lang = uiState.settings.appLanguage,
+                            onRequestBiometricUnlock = { launchSystemUnlock() },
+                            onUnlocked = { viewModel.unlockStudio() },
                             modifier = Modifier.fillMaxSize()
                         )
                     }

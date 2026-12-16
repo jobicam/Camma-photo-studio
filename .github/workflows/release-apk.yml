@@ -16,9 +16,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (e.g. v3.0.0-rc.1)'
+        description: 'Release tag (e.g. v3.0.0-rc.2)'
         required: true
-        default: 'v3.0.0-rc.1'
+        default: 'v3.0.0-rc.2'
       apk_name:
         description: 'APK file name (e.g. Camma.apk)'
         required: false
@@ -83,6 +83,7 @@ jobs:
           BETA4_NOTES="Camma Beta 4 (v3.0.0-beta.4): Instant hardware-accelerated camera viewfinder without live filter frame overhead, front/rear lens switching and orientation fixes, calibrated analog film stocks & 3D LUTs, optical Film Halation & Anamorphic Streak, faster 4K quality engine, and unified Camma branding."
           BETA5_NOTES="Camma Beta 5 (v3.0.0-beta.5): Redesigned Settings About & Licensing hub, interactive Open-Source Licenses & Legal Notices sheet, biometric & camera consent disclosures, proprietary All Rights Reserved protection, and trademark-clean presets."
           RC1_NOTES="Camma RC1 (v3.0.0-rc.1): Dual-region AF-C/AF-S camera autofocus engine with Camera2Interop, AE Spot fallback, haptic focus lock, Play-compliant external update links, and Google Play Release Readiness audit."
+          RC2_NOTES="Camma RC2 (v3.0.0-rc.2): Auto-scaling 2-line Shot-On frame stamps for long labels, polished Camera & Editor UI/UX, strict HTTPS update feeds, JPEG EXIF/GPS privacy stripping, hardened backups, and optional Biometric/PIN App Lock."
 
           if [ "${{ github.event_name }}" = "schedule" ]; then
             if [ "$TODAY_UTC" = "2026-12-11" ]; then
@@ -127,6 +128,8 @@ jobs:
               emit_scheduled_beta "3.0.0-beta.5" "29" "$BETA5_NOTES"
             elif [ "$DISPATCH_TAG" = "v3.0.0-rc.1" ]; then
               emit_scheduled_beta "3.0.0-rc.1" "30" "$RC1_NOTES"
+            elif [ "$DISPATCH_TAG" = "v3.0.0-rc.2" ]; then
+              emit_scheduled_beta "3.0.0-rc.2" "31" "$RC2_NOTES"
             else
               echo "should_release=true" >> "$GITHUB_OUTPUT"
             fi

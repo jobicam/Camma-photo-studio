@@ -230,15 +230,27 @@ object BitmapProcessor {
 
         // 7. Studio Frame Overlay + optional Frame-Margin Stamp
         if (frameStyle != FrameStyle.NONE) {
-            val framed = applyStudioFrame(processedBase, frameStyle)
+            val marginStamp = if (useFrameMargin && stamp.hasVisibleEffect) stamp else null
+            val bottomPadOverride = computeExpandedFrameBottomPad(
+                sourceW = processedBase.width,
+                sourceH = processedBase.height,
+                frameStyle = frameStyle,
+                stamp = marginStamp
+            )
+            val framed = applyStudioFrame(
+                source = processedBase,
+                frameStyle = frameStyle,
+                bottomMarginOverridePx = bottomPadOverride
+            )
             if (framed !== processedBase) {
                 processedBase.recycle()
             }
-            if (useFrameMargin && stamp.hasVisibleEffect) {
+            if (marginStamp != null) {
                 val marginAnnotated = StampRenderer.applyFrameMarginStamp(
                     framedSource = framed,
                     frameStyle = frameStyle,
-                    stamp = stamp
+                    stamp = marginStamp,
+                    actualBottomMarginPx = bottomPadOverride
                 )
                 if (marginAnnotated !== framed) {
                     framed.recycle()
@@ -872,10 +884,37 @@ object BitmapProcessor {
         return (top + (bottom - top) * fy).coerceIn(0f, 1f)
     }
 
+    internal fun computeExpandedFrameBottomPad(
+        sourceW: Int,
+        sourceH: Int,
+        frameStyle: FrameStyle,
+        stamp: StudioStampState?
+    ): Int? {
+        if (stamp == null || !stamp.hasVisibleEffect) return null
+        if (frameStyle != FrameStyle.CLASSIC_WHITE && frameStyle != FrameStyle.OBSIDIAN) return null
+        val minDim = min(sourceW, sourceH)
+        val basePad = (minDim * 0.048f).roundToInt().coerceAtLeast(8)
+        val layout = StampRenderer.resolveFrameMarginLayout(
+            framedWidth = sourceW + basePad * 2,
+            framedHeight = sourceH + basePad * 2,
+            frameStyle = frameStyle,
+            stamp = stamp
+        )
+        return if (layout.lines.size > 1) {
+            max(basePad, layout.requiredMarginHeight.roundToInt())
+        } else {
+            null
+        }
+    }
+
     /**
      * Applies a proportional gallery, Polaroid, cinema letterbox, or obsidian hairline frame.
      */
-    fun applyStudioFrame(source: Bitmap, frameStyle: FrameStyle): Bitmap {
+    fun applyStudioFrame(
+        source: Bitmap,
+        frameStyle: FrameStyle,
+        bottomMarginOverridePx: Int? = null
+    ): Bitmap {
         if (frameStyle == FrameStyle.NONE) return source
 
         val w = source.width
@@ -886,7 +925,8 @@ object BitmapProcessor {
             FrameStyle.NONE -> source
             FrameStyle.CLASSIC_WHITE -> {
                 val pad = (minDim * 0.048f).roundToInt().coerceAtLeast(8)
-                val out = Bitmap.createBitmap(w + pad * 2, h + pad * 2, Bitmap.Config.ARGB_8888)
+                val bottomPad = max(pad, bottomMarginOverridePx ?: pad)
+                val out = Bitmap.createBitmap(w + pad * 2, h + pad + bottomPad, Bitmap.Config.ARGB_8888)
                 out.eraseColor(Color.rgb(248, 248, 246))
                 val srcPixels = IntArray(w * h)
                 source.getPixels(srcPixels, 0, w, 0, 0, w, h)
@@ -928,7 +968,8 @@ object BitmapProcessor {
             }
             FrameStyle.OBSIDIAN -> {
                 val pad = (minDim * 0.048f).roundToInt().coerceAtLeast(8)
-                val out = Bitmap.createBitmap(w + pad * 2, h + pad * 2, Bitmap.Config.ARGB_8888)
+                val bottomPad = max(pad, bottomMarginOverridePx ?: pad)
+                val out = Bitmap.createBitmap(w + pad * 2, h + pad + bottomPad, Bitmap.Config.ARGB_8888)
                 out.eraseColor(Color.rgb(16, 17, 22))
                 val srcPixels = IntArray(w * h)
                 source.getPixels(srcPixels, 0, w, 0, 0, w, h)

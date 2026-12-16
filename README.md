@@ -2,7 +2,7 @@
 
 **Camma** is a 100% on-device Android photo editor, pro camera studio, and portrait retouching suite built with Kotlin and Jetpack Compose (Material 3). Every edit, skin analysis, 3D LUT color grade, and optical lens effect runs locally on your phone—no images or facial metrics are ever uploaded to external servers.
 
-**Current Version:** `v3.0.0-rc.1` (Build `30`)  
+**Current Version:** `v3.0.0-rc.2` (Build `31`)  
 **Min SDK:** Android 7.0 (API 24) · **Target / Compile SDK:** Android 16 (API 36)
 
 ---
@@ -11,17 +11,17 @@
 
 ### Camera Studio & Quick Review
 - **Hardware-Accelerated Viewfinder & Dual-Region Autofocus:** Smooth low-latency CameraX `PreviewView` with `Camera2Interop` `AF-C` / `AF-S` focus modes, dual-region weighted AF + AE/AWB tap-to-focus, fixed-focus `AE Spot` fallback, haptic focus-lock confirmation, pinch & preset zoom pills scoped per lens, live EV exposure slider, horizon level indicator, and aspect framing (`Full`, `4:3`, `16:9`, `1:1`).
-- **Front & Rear Capture Accuracy:** Decoupled physical sensor orientation capture, per-lens state isolation, automatic fallback when a lens is unavailable, and bounded high-MP JPEG decoding with on-device Shot-On Studio Stamps.
+- **Front & Rear Capture Accuracy & 2-Line Frame Stamps:** Decoupled physical sensor orientation capture, per-lens state isolation, automatic fallback when a lens is unavailable, and adaptive 2-line auto-scaling Shot-On Studio Stamps inside photo frames.
 
 ### Creative Film Looks, 3D LUTs & Optical Lens Effects
 - **Analog Film Looks & 3D LUTs:** Curated presets including Tungsten 800T, Vivid Chrome 50, Archival 400, and Golden 200 alongside calibrated 3D `.cube` LUTs (`CinePrint 2383`, `Nordic Mist`, `Sunlit Gold`) synced across Camera, Editor, and Batch Export.
 - **Optical Film Halation & Anamorphic Streak:** On-device 35mm red-amber Film Halation, horizontal Anamorphic Lens Streak flares, and 1-tap Lens Mood quick chips inside **Adjust → Effects**.
 
-### Portrait Retouching & Darkroom Editor
+### Portrait Retouching, Privacy & Security
 - **Gaussian Mask Skin Smoothing & Sculpt:** Localized skin smoothing with detail preservation, Teeth Whiten, Eye Pop, directional **Sculpt & Warp**, Detail Sharpen, Highlighter Glow, and an interactive **Restore** brush.
 - **Background Blur & Motion Blur:** Two-pass optical bokeh and directional Motion Blur with subject focus protection.
 - **Smart Enhance, Tone Curves & HSL:** Faster 4K quality engine, intensity-adjustable on-device Smart Enhance scenes, cubic spline RGB Curves with live histogram, 3-way Color Grading wheels, and 8-channel selective HSL.
-- **Projects Library, Batch Export & Bilingual UI:** Room-persisted edit recipes, batch export with custom watermarks via the Android Photo Picker to `Pictures/Camma`, and full **English** + **Khmer (`ភាសាខ្មែរ`)** localization.
+- **App Lock, EXIF Privacy & HTTPS-Only Updates:** Optional on-device Biometric / salted PBKDF2 Studio PIN App Lock, automatic JPEG APP1 EXIF/GPS metadata scrubbing on export, hardened backup exclusions, and strict HTTPS-only release checks alongside Room Projects, Batch Export, and **English** + **Khmer (`ភាសាខ្មែរ`)** UI.
 
 ---
 

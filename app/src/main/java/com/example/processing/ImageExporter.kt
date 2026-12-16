@@ -14,6 +14,7 @@ import com.example.model.SavedImageInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.BufferedOutputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.OutputStream
@@ -31,7 +32,8 @@ object ImageExporter {
         customFilename: String? = null,
         format: Bitmap.CompressFormat = Bitmap.CompressFormat.JPEG,
         quality: Int = 95,
-        targetMaxDimension: Int? = null
+        targetMaxDimension: Int? = null,
+        stripSensitiveExif: Boolean = true
     ): Result<SavedImageInfo> = withContext(Dispatchers.IO) {
         val finalBitmap = scaleBitmapIfNeeded(bitmap, targetMaxDimension)
         try {
@@ -57,8 +59,10 @@ object ImageExporter {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, filename)
                 put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
                 put(MediaStore.MediaColumns.DATE_ADDED, System.currentTimeMillis() / 1000)
-                put(MediaStore.MediaColumns.DATE_TAKEN, System.currentTimeMillis())
-                put(MediaStore.Images.Media.DESCRIPTION, "Edited with Camma Photo Studio")
+                if (!stripSensitiveExif) {
+                    put(MediaStore.MediaColumns.DATE_TAKEN, System.currentTimeMillis())
+                    put(MediaStore.Images.Media.DESCRIPTION, "Edited with Camma Photo Studio")
+                }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Camma")
                     put(MediaStore.MediaColumns.IS_PENDING, 1)
@@ -80,7 +84,13 @@ object ImageExporter {
             openedStream.use { rawStream: OutputStream ->
                 val bufferedStream = BufferedOutputStream(rawStream, 32 * 1024)
                 val countingStream = CountingOutputStream(bufferedStream)
-                val success = finalBitmap.compress(format, quality, countingStream)
+                val success = writeEncodedBitmap(
+                    bitmap = finalBitmap,
+                    format = format,
+                    quality = quality,
+                    stripSensitiveExif = stripSensitiveExif,
+                    output = countingStream
+                )
                 countingStream.flush()
                 bytesWritten = countingStream.bytesWritten
 
@@ -152,7 +162,11 @@ object ImageExporter {
         }
     }
 
-    suspend fun shareBitmap(context: Context, bitmap: Bitmap): Result<Intent> = withContext(Dispatchers.IO) {
+    suspend fun shareBitmap(
+        context: Context,
+        bitmap: Bitmap,
+        stripSensitiveExif: Boolean = true
+    ): Result<Intent> = withContext(Dispatchers.IO) {
         try {
             val cachePath = File(context.cacheDir, "images")
             cachePath.mkdirs()
@@ -167,7 +181,13 @@ object ImageExporter {
 
             val file = File(cachePath, "camma_share_${System.currentTimeMillis()}.jpg")
             val compressed = BufferedOutputStream(FileOutputStream(file), 32 * 1024).use { out ->
-                val ok = bitmap.compress(Bitmap.CompressFormat.JPEG, 95, out)
+                val ok = writeEncodedBitmap(
+                    bitmap = bitmap,
+                    format = Bitmap.CompressFormat.JPEG,
+                    quality = 95,
+                    stripSensitiveExif = stripSensitiveExif,
+                    output = out
+                )
                 out.flush()
                 ok
             }
@@ -187,6 +207,76 @@ object ImageExporter {
         } catch (e: Exception) {
             Result.failure(e)
         }
+    }
+
+    internal fun writeEncodedBitmap(
+        bitmap: Bitmap,
+        format: Bitmap.CompressFormat,
+        quality: Int,
+        stripSensitiveExif: Boolean,
+        output: OutputStream
+    ): Boolean {
+        if (!stripSensitiveExif || format != Bitmap.CompressFormat.JPEG) {
+            return bitmap.compress(format, quality, output)
+        }
+        val buffer = ByteArrayOutputStream(64 * 1024)
+        val ok = bitmap.compress(Bitmap.CompressFormat.JPEG, quality, buffer)
+        if (!ok) return false
+        val cleaned = stripJpegApp1AndCommentMarkers(buffer.toByteArray())
+        output.write(cleaned)
+        return true
+    }
+
+    /**
+     * Removes any APP1 (Exif/XMP, 0xFFE1) and COM (comment, 0xFFFE) segments from an encoded JPEG
+     * while preserving SOI, APP0 (JFIF), ICC profile, quantization/Huffman tables, and entropy data.
+     */
+    internal fun stripJpegApp1AndCommentMarkers(jpegBytes: ByteArray): ByteArray {
+        if (jpegBytes.size < 4 || jpegBytes[0] != 0xFF.toByte() || jpegBytes[1] != 0xD8.toByte()) {
+            return jpegBytes
+        }
+        val out = ByteArrayOutputStream(jpegBytes.size)
+        out.write(0xFF)
+        out.write(0xD8)
+
+        var pos = 2
+        while (pos + 1 < jpegBytes.size) {
+            while (pos < jpegBytes.size && jpegBytes[pos] != 0xFF.toByte()) {
+                pos++
+            }
+            while (pos + 1 < jpegBytes.size && jpegBytes[pos + 1] == 0xFF.toByte()) {
+                pos++
+            }
+            if (pos + 1 >= jpegBytes.size) break
+
+            val marker = jpegBytes[pos + 1].toInt() and 0xFF
+            // Start of Scan (0xDA) or End of Image (0xD9): copy remainder verbatim
+            if (marker == 0xDA || marker == 0xD9) {
+                out.write(jpegBytes, pos, jpegBytes.size - pos)
+                break
+            }
+            // Standalone markers without length field
+            if (marker == 0x00 || marker == 0x01 || marker in 0xD0..0xD8) {
+                out.write(jpegBytes, pos, 2)
+                pos += 2
+                continue
+            }
+            if (pos + 3 >= jpegBytes.size) {
+                out.write(jpegBytes, pos, jpegBytes.size - pos)
+                break
+            }
+            val segLen = ((jpegBytes[pos + 2].toInt() and 0xFF) shl 8) or (jpegBytes[pos + 3].toInt() and 0xFF)
+            if (segLen < 2 || pos + 2 + segLen > jpegBytes.size) {
+                out.write(jpegBytes, pos, jpegBytes.size - pos)
+                break
+            }
+            // Strip APP1 (0xE1: EXIF/GPS/XMP) and COM (0xFE: comments)
+            if (marker != 0xE1 && marker != 0xFE) {
+                out.write(jpegBytes, pos, 2 + segLen)
+            }
+            pos += 2 + segLen
+        }
+        return out.toByteArray()
     }
 
     private fun scaleBitmapIfNeeded(bitmap: Bitmap, maxDimension: Int?): Bitmap {

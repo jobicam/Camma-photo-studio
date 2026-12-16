@@ -1,7 +1,7 @@
 {
-  "versionCode": 30,
-  "versionName": "3.0.0-rc.1",
-  "releaseNotes": "Camma RC1 (v3.0.0-rc.1): Dual-region AF-C/AF-S camera autofocus engine with Camera2Interop, AE Spot fallback, haptic focus lock, Play-compliant external update links (removed REQUEST_INSTALL_PACKAGES), and 5-point Google Play Release Readiness audit.",
-  "downloadUrl": "https://github.com/jobicam/Camma-photo-studio/releases/tag/v3.0.0-rc.1",
+  "versionCode": 31,
+  "versionName": "3.0.0-rc.2",
+  "releaseNotes": "Camma RC2 (v3.0.0-rc.2): Auto-scaling 2-line Shot-On frame stamps for long labels, polished Camera & Editor UI/UX with EXIF-clean export badges, strict HTTPS update feeds, JPEG EXIF/GPS privacy stripping, hardened backups, and optional Biometric/PIN App Lock.",
+  "downloadUrl": "https://github.com/jobicam/Camma-photo-studio/releases/tag/v3.0.0-rc.2",
   "mandatory": false
 }

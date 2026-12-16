@@ -346,6 +346,13 @@ fun StudioProfileHeroCard(
                 label = AppStrings.onDevicePrivacyBadge(lang),
                 accentColor = AccentAmber
             )
+            if (settings.appLockEnabled) {
+                HeroSummaryPill(
+                    icon = Icons.Default.Security,
+                    label = AppStrings.securityShieldBadge(lang),
+                    accentColor = AccentCyan
+                )
+            }
         }
 
         if (updateStatus is UpdateStatus.UpdateAvailable) {

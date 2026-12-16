@@ -1515,6 +1515,7 @@ fun PhotoEditorScreen(
                 initialQuality = uiState.settings.jpegQuality,
                 hasStamp = uiState.stamp.hasVisibleEffect,
                 activeFrame = uiState.activeFrame,
+                stripSensitiveExif = uiState.settings.stripSensitiveExif,
                 lang = lang,
                 onSave = { filename, format, quality, resolution ->
                     viewModel.saveToGallery(

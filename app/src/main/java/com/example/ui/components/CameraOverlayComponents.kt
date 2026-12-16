@@ -1561,6 +1561,14 @@ fun CameraShotOnStampDrawer(
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold
                     )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "${stamp.label.length}/${StudioStampState.MAX_CUSTOM_STAMP_LABEL_CHARS}",
+                        color = if (stamp.label.length >= StudioStampState.MAX_CUSTOM_STAMP_LABEL_CHARS) AccentAmber else TextSecondary,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.testTag("camera_stamp_char_count")
+                    )
                 }
 
                 Row(
@@ -1652,7 +1660,8 @@ fun CameraShotOnStampDrawer(
                         color = if (enabled) AccentCyan else TextSecondary,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        maxLines = 1,
+                        lineHeight = 14.sp,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.testTag("camera_stamp_preview_text")
                     )
@@ -1693,7 +1702,7 @@ fun CameraShotOnStampDrawer(
                 OutlinedTextField(
                     value = stamp.label,
                     onValueChange = { raw ->
-                        val clipped = raw.take(32)
+                        val clipped = raw.take(StudioStampState.MAX_CUSTOM_STAMP_LABEL_CHARS)
                         onStampChange(
                             stamp.copy(
                                 style = if (clipped.isNotBlank()) StudioStampStyle.EXIF_BADGE else stamp.style,
@@ -1717,13 +1726,13 @@ fun CameraShotOnStampDrawer(
                                 onClick = {
                                     onStampChange(stamp.copy(label = ""))
                                 },
-                                modifier = Modifier.size(32.dp)
+                                modifier = Modifier.size(48.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Close,
                                     contentDescription = AppStrings.clear(lang),
                                     tint = TextSecondary,
-                                    modifier = Modifier.size(14.dp)
+                                    modifier = Modifier.size(16.dp)
                                 )
                             }
                         }

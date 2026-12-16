@@ -49,6 +49,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Camera
 import androidx.compose.material.icons.filled.CameraFront
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Flip
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Gavel
@@ -58,6 +59,7 @@ import androidx.compose.material.icons.filled.Hd
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PhotoSizeSelectLarge
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.SaveAlt
@@ -115,6 +117,7 @@ import com.example.model.StudioStampStyle
 import com.example.model.UpdateStatus
 import com.example.model.UserSettings
 import com.example.processing.AppUpdateChecker
+import com.example.security.AppLockManager
 import com.example.ui.components.EditorTabOrderList
 import com.example.ui.components.LicensesSheetTab
 import com.example.ui.components.OpenSourceAndLegalSheet
@@ -125,6 +128,7 @@ import com.example.ui.components.SettingsHairlineDivider
 import com.example.ui.components.SettingsIconBadge
 import com.example.ui.components.SettingsSectionHeader
 import com.example.ui.components.SettingsSwitchRow
+import com.example.ui.components.StudioPinSetupDialog
 import com.example.ui.components.StudioProfileHeroCard
 import com.example.ui.components.UpdateCheckerModal
 import com.example.ui.components.WhatsNewModal
@@ -162,6 +166,7 @@ fun SettingsScreen(
     var showWhatsNew by remember { mutableStateOf(false) }
     var showResetConfirm by remember { mutableStateOf(false) }
     var showLicensesSheet by remember { mutableStateOf(false) }
+    var showPinSetupDialog by remember { mutableStateOf(false) }
     var licensesInitialTab by remember { mutableStateOf(LicensesSheetTab.OPEN_SOURCE) }
     var isTabOrderExpanded by remember { mutableStateOf(true) }
 
@@ -1289,6 +1294,174 @@ fun SettingsScreen(
                         Spacer(modifier = Modifier.height(20.dp))
 
                         SettingsSectionHeader(
+                            title = AppStrings.securityAndPrivacyHeader(lang),
+                            accentColor = AccentCyan,
+                            trailingBadge = if (settings.appLockEnabled) {
+                                AppStrings.securityShieldBadge(lang)
+                            } else if (settings.stripSensitiveExif) {
+                                AppStrings.exifPrivacyCleanBadge(lang)
+                            } else null
+                        )
+
+                        SettingsGroupCard(modifier = Modifier.testTag("settings_security_card")) {
+                            SettingsSwitchRow(
+                                icon = Icons.Default.Lock,
+                                iconTint = AccentCyan,
+                                title = AppStrings.appLockTitle(lang),
+                                subtitle = AppStrings.appLockSubtitle(lang),
+                                checked = settings.appLockEnabled,
+                                onCheckedChange = { enabled ->
+                                    if (!viewModel.setAppLockEnabled(enabled) && enabled) {
+                                        showPinSetupDialog = true
+                                    }
+                                },
+                                testTag = "settings_app_lock_switch"
+                            )
+
+                            SettingsHairlineDivider()
+
+                            // Studio PIN Configure / Change Row
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 60.dp)
+                                    .bounceClickable(pressedScale = 0.98f) {
+                                        showPinSetupDialog = true
+                                    }
+                                    .padding(14.dp)
+                                    .testTag("settings_set_pin_row"),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    SettingsIconBadge(
+                                        icon = Icons.Default.Security,
+                                        tint = if (uiState.hasStudioPin) SuccessGreen else AccentAmber
+                                    )
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Column {
+                                        Text(
+                                            text = AppStrings.studioPinActionTitle(lang),
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = TextPrimary
+                                        )
+                                        Text(
+                                            text = if (uiState.hasStudioPin) {
+                                                AppStrings.studioPinConfiguredSub(lang)
+                                            } else {
+                                                AppStrings.studioPinNotSetSub(lang)
+                                            },
+                                            fontSize = 11.sp,
+                                            color = TextSecondary,
+                                            lineHeight = 15.sp
+                                        )
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.width(8.dp))
+
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(AccentCyan.copy(alpha = 0.14f))
+                                        .border(1.dp, AccentCyan.copy(alpha = 0.42f), RoundedCornerShape(8.dp))
+                                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                                ) {
+                                    Text(
+                                        text = if (uiState.hasStudioPin) {
+                                            AppStrings.studioPinButtonChange(lang)
+                                        } else {
+                                            AppStrings.studioPinButtonSet(lang)
+                                        },
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = AccentCyan,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
+
+                            SettingsHairlineDivider()
+
+                            SettingsSwitchRow(
+                                icon = Icons.Default.Fingerprint,
+                                iconTint = AccentPurple,
+                                title = AppStrings.biometricUnlockTitle(lang),
+                                subtitle = AppStrings.biometricUnlockSubtitle(lang),
+                                checked = settings.biometricUnlockEnabled,
+                                onCheckedChange = { checked ->
+                                    viewModel.updateSettings { it.copy(biometricUnlockEnabled = checked) }
+                                    if (!checked && settings.appLockEnabled && !AppLockManager.hasStudioPin(context)) {
+                                        viewModel.setAppLockEnabled(false)
+                                    }
+                                },
+                                testTag = "settings_biometric_unlock_switch"
+                            )
+
+                            AnimatedVisibility(
+                                visible = settings.appLockEnabled,
+                                enter = fadeIn(tween(180)) + expandVertically(tween(200)),
+                                exit = fadeOut(tween(140)) + shrinkVertically(tween(160))
+                            ) {
+                                Column {
+                                    SettingsHairlineDivider()
+                                    SettingsSwitchRow(
+                                        icon = Icons.Default.Shield,
+                                        iconTint = AccentAmber,
+                                        title = AppStrings.lockOnBackgroundTitle(lang),
+                                        subtitle = AppStrings.lockOnBackgroundSubtitle(lang),
+                                        checked = settings.lockOnBackground,
+                                        onCheckedChange = { checked ->
+                                            viewModel.updateSettings { it.copy(lockOnBackground = checked) }
+                                        },
+                                        testTag = "settings_lock_background_switch"
+                                    )
+                                }
+                            }
+
+                            SettingsHairlineDivider()
+
+                            SettingsSwitchRow(
+                                icon = Icons.Default.Verified,
+                                iconTint = SuccessGreen,
+                                title = AppStrings.stripSensitiveExifTitle(lang),
+                                subtitle = AppStrings.stripSensitiveExifSubtitle(lang),
+                                checked = settings.stripSensitiveExif,
+                                onCheckedChange = { checked ->
+                                    viewModel.updateSettings { it.copy(stripSensitiveExif = checked) }
+                                },
+                                testTag = "settings_strip_exif_switch"
+                            )
+
+                            SettingsHairlineDivider()
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp)
+                                    .testTag("settings_update_security_note"),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                SettingsIconBadge(icon = Icons.Default.Shield, tint = SuccessGreen)
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Text(
+                                    text = AppStrings.updateHttpsVerifiedNote(lang),
+                                    fontSize = 11.sp,
+                                    color = TextSecondary,
+                                    lineHeight = 15.sp,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(20.dp))
+
+                        SettingsSectionHeader(
                             title = AppStrings.aboutAndPrivacy(lang),
                             accentColor = SuccessGreen
                         )
@@ -1522,24 +1695,29 @@ fun SettingsScreen(
                                 BuildConfig.VERSION_NAME.contains("beta.5", ignoreCase = true) ||
                                 BuildConfig.VERSION_NAME.contains("beta.4", ignoreCase = true)
                             ) {
-                                val isRc1 = BuildConfig.VERSION_NAME.contains("rc.", ignoreCase = true)
+                                val isRc2 = BuildConfig.VERSION_NAME.contains("rc.2", ignoreCase = true)
+                                val isRc1 = !isRc2 && BuildConfig.VERSION_NAME.contains("rc.", ignoreCase = true)
                                 val isBeta5 = BuildConfig.VERSION_NAME.contains("beta.5", ignoreCase = true)
                                 val activeRowTag = when {
+                                    isRc2 -> "settings_rc2_active_row"
                                     isRc1 -> "settings_rc1_active_row"
                                     isBeta5 -> "settings_beta5_active_row"
                                     else -> "settings_beta4_active_row"
                                 }
                                 val activeRowTitle = when {
+                                    isRc2 -> AppStrings.rc2ActiveTitle(lang)
                                     isRc1 -> AppStrings.rc1ActiveTitle(lang)
                                     isBeta5 -> AppStrings.beta5ActiveTitle(lang)
                                     else -> AppStrings.beta4ActiveTitle(lang)
                                 }
                                 val activeRowDate = when {
+                                    isRc2 -> AppStrings.rc2ReleaseDateLabel(lang)
                                     isRc1 -> AppStrings.rc1ReleaseDateLabel(lang)
                                     isBeta5 -> AppStrings.beta5ReleaseDateLabel(lang)
                                     else -> AppStrings.beta4ReleaseDateLabel(lang)
                                 }
                                 val activeRowBadge = when {
+                                    isRc2 -> AppStrings.rc2ActiveBadge(lang)
                                     isRc1 -> AppStrings.rc1ActiveBadge(lang)
                                     isBeta5 -> AppStrings.beta5ActiveBadge(lang)
                                     else -> AppStrings.beta4ActiveBadge(lang)
@@ -1799,6 +1977,23 @@ fun SettingsScreen(
                 lang = lang,
                 initialTab = licensesInitialTab,
                 onDismiss = { showLicensesSheet = false }
+            )
+        }
+
+        // Studio PIN Setup Dialog
+        if (showPinSetupDialog) {
+            StudioPinSetupDialog(
+                hasExistingPin = uiState.hasStudioPin,
+                lang = lang,
+                onSavePin = { newPin ->
+                    viewModel.setStudioPin(newPin)
+                    showPinSetupDialog = false
+                },
+                onClearPin = {
+                    viewModel.clearStudioPin()
+                    showPinSetupDialog = false
+                },
+                onDismiss = { showPinSetupDialog = false }
             )
         }
 

@@ -61,6 +61,7 @@ data class StudioStampState(
 
     companion object {
         const val DEFAULT_STAMP_LABEL = "SHOT ON CAMMA"
+        const val MAX_CUSTOM_STAMP_LABEL_CHARS = 48
         private const val MAX_DEVICE_NAME_CHARS = 20
 
         val QUICK_LABELS = listOf(

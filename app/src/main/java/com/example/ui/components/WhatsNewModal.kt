@@ -49,6 +49,7 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Timer
@@ -252,6 +253,8 @@ fun WhatsNewModal(
                 Text(
                     text = if (isKhmer) {
                         when {
+                            versionName.contains("rc.2", ignoreCase = true) ->
+                                "កំណែថ្មី v$versionName (Build $versionCode) — កំណែត្រៀមចេញផ្សាយ RC2"
                             versionName.contains("rc.", ignoreCase = true) ->
                                 "កំណែថ្មី v$versionName (Build $versionCode) — កំណែត្រៀមចេញផ្សាយ RC1"
                             versionName.contains("beta.5", ignoreCase = true) ->
@@ -264,6 +267,8 @@ fun WhatsNewModal(
                         }
                     } else {
                         when {
+                            versionName.contains("rc.2", ignoreCase = true) ->
+                                "What's New in v$versionName — Release Candidate 2"
                             versionName.contains("rc.", ignoreCase = true) ->
                                 "What's New in v$versionName — Release Candidate 1"
                             versionName.contains("beta.5", ignoreCase = true) ->
@@ -285,43 +290,43 @@ fun WhatsNewModal(
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 WhatsNewItem(
-                    icon = Icons.Default.CenterFocusStrong,
-                    iconTint = AccentCyan,
-                    title = if (isKhmer) "ប្រព័ន្ធ Autofocus AF-C / AF-S ពីរតំបន់ & AE Spot" else "Dual-Region AF-C / AF-S & Fixed-Focus AE Spot",
-                    description = if (isKhmer)
-                        "ម៉ាស៊ីនផ្តោត Camera2Interop ថ្មីជាមួយតំបន់ផ្តោត AF 0.12f និង AE/AWB 0.22f, ប្តូរ AF-C/AF-S, ញ័រពេលចាប់ចំណុចច្បាស់, និងប៊ូតុង Center AF។"
-                    else
-                        "Upgraded Camera2Interop focus engine with 0.12f AF + 0.22f AE/AWB metering zones, AF-C/AF-S modes, haptic focus-lock confirmation, AE Spot fallback, and 1-tap Center AF reset."
-                )
-
-                WhatsNewItem(
                     icon = Icons.Default.Verified,
                     iconTint = AccentCyan,
-                    title = if (isKhmer) "កំណែអាប់ដេតស្របតាមគោលការណ៍ Google Play" else "Play-Compliant External Release Flow",
+                    title = if (isKhmer) "អក្សរ Shot-On វែងក្នុងស៊ុមបត់ ២ បន្ទាត់ស្វ័យប្រវត្តិ" else "Auto-Scaling 2-Line Shot-On Frame Stamps",
                     description = if (isKhmer)
-                        "ដកចេញសិទ្ធិដំឡើង APK ក្នុងកម្មវិធីទាំងស្រុង ហើយជំនួសដោយការបើកទំព័រចេញផ្សាយផ្លូវការក្នុងកម្មវិធីរុករក និងចម្លងតំណ។"
+                        "អក្សរ Shot-On និងកាលបរិច្ឆេទវែងៗ (ដល់ ៤៨ តួ) ឥឡូវនេះបត់ដល់ ២ បន្ទាត់ និងពង្រីកស៊ុមដោយស្វ័យប្រវត្តិ ដើម្បីកុំឱ្យកាត់ដាច់អក្សរ។"
                     else
-                        "Removed REQUEST_INSTALL_PACKAGES and in-app APK sideloading cleanly, routing verified release notes to the system browser with 1-tap Copy Link."
+                        "Long custom Shot-On labels (up to 48 chars) and dates now wrap intelligently onto 2 lines with adaptive Classic/Obsidian bottom margins so stamps never clip."
                 )
 
                 WhatsNewItem(
                     icon = Icons.Default.Security,
-                    iconTint = AccentPurple,
-                    title = if (isKhmer) "ផ្ទាំងត្រួតពិនិត្យ Release Readiness & Play" else "Google Play & Release Readiness Audit",
+                    iconTint = AccentCyan,
+                    title = if (isKhmer) "ចាក់សោ Biometric & Studio PIN ផ្ទាល់លើឧបករណ៍" else "Optional Biometric & Studio PIN App Lock",
                     description = if (isKhmer)
-                        "បន្ថែមបញ្ជីផ្ទៀងផ្ទាត់ Release Readiness ចំនួន ៥ ចំណុចក្នុង Settings → អំពីកម្មវិធី និងផ្ទាំងផ្លូវច្បាប់ សម្រាប់ពិនិត្យភាពរួចរាល់មុនចេញផ្សាយ។"
+                        "ការពារ Darkroom និងគម្រោងរបស់អ្នកដោយ BiometricPrompt ឬ Studio PIN ៤–៦ ខ្ទង់ (PBKDF2-HMAC-SHA256) ជាមួយការចាក់សោពេលប្ដូរកម្មវិធី។"
                     else
-                        "Added a 5-point Play & Release Readiness verification checklist inside Settings About and Legal Notices confirming permission, privacy, and trademark hygiene."
+                        "Protect your Darkroom workspace with on-device Biometrics or a salted PBKDF2 4–6 digit Studio PIN, auto-lock on backgrounding, and brute-force cooldowns."
                 )
 
                 WhatsNewItem(
-                    icon = Icons.Default.PhotoCamera,
-                    iconTint = AccentAmber,
-                    title = if (isKhmer) "សញ្ញាផ្តោតមានចលនា & Status Pill ក្នុងកាមេរ៉ា" else "Animated Focus Reticle & Camera Status HUD",
+                    icon = Icons.Default.Shield,
+                    iconTint = AccentPurple,
+                    title = if (isKhmer) "លុប EXIF ឯកជន & សុវត្ថិភាព HTTPS តឹងរ៉ឹង" else "EXIF Privacy Stripping, Hardened Backups & HTTPS-Only",
                     description = if (isKhmer)
-                        "បង្ហាញស្ថានភាព Focusing, AF Locked, AE Spot និង Low-Contrast ដោយផ្ទាល់លើអេក្រង់កាមេរ៉ា ដើម្បីងាយស្រួលតាមដានពេលថត។"
+                        "សម្អាតទិន្នន័យ APP1 EXIF/GPS ពេលនាំចេញ ការពារឯកសារសម្ងាត់ពី Cloud Backup និងអនុញ្ញាតតែតំណ HTTPS សាធារណៈប៉ុណ្ណោះ។"
                     else
-                        "Live animated AF/AE reticle states (Focusing, AF Locked, Low-Contrast retry, and AE Spot) paired with an interactive AF mode pill in the Camera HUD."
+                        "Automatically scrubs JPEG APP1 EXIF/XMP metadata on export, excludes sensitive prefs from OS backups, and blocks cleartext or private-network update URLs."
+                )
+
+                WhatsNewItem(
+                    icon = Icons.Default.Tune,
+                    iconTint = AccentAmber,
+                    title = if (isKhmer) "កែលម្អ UI/UX កាមេរ៉ា កម្មវិធីកែរូប និង Settings" else "Camera, Editor & Settings UI/UX Polish",
+                    description = if (isKhmer)
+                        "បង្ហាញ ២ បន្ទាត់ក្នុង Camera Shot-On, តួអក្សររាប់ 48, ស្លាក EXIF Clean ពេលរក្សាទុក, និងផ្ទាំង Security & Privacy ក្នុង Settings។"
+                    else
+                        "2-line live Shot-On previews with character counters, 48dp touch targets, EXIF Privacy badges on export, and a unified Security & Privacy hub in Settings."
                 )
             }
 
@@ -406,6 +411,13 @@ fun WhatsNewModal(
                 Column {
                     Spacer(modifier = Modifier.height(10.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        WhatsNewItem(
+                            icon = Icons.Default.CenterFocusStrong,
+                            iconTint = AccentCyan,
+                            title = "v3.0.0-rc.1: Dual-Region AF-C/AF-S Autofocus & Play Compliance",
+                            description = "Camera2Interop 0.12f AF + 0.22f AE/AWB metering zones, AE Spot fallback, haptic focus lock, removed REQUEST_INSTALL_PACKAGES for Play compliance, and 5-point Release Readiness audit."
+                        )
+
                         WhatsNewItem(
                             icon = Icons.Default.Verified,
                             iconTint = AccentCyan,

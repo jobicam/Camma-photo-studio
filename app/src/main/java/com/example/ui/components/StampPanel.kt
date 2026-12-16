@@ -42,6 +42,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -228,7 +229,8 @@ fun StampPanel(
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = AccentCyan,
-                            maxLines = 1,
+                            lineHeight = 13.sp,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.testTag("stamp_live_preview_pill")
                         )
@@ -351,7 +353,9 @@ fun StampPanel(
         ) {
             OutlinedTextField(
                 value = stamp.label,
-                onValueChange = onLabelChanged,
+                onValueChange = { raw ->
+                    onLabelChanged(raw.take(StudioStampState.MAX_CUSTOM_STAMP_LABEL_CHARS))
+                },
                 singleLine = true,
                 placeholder = {
                     Text(
@@ -361,17 +365,32 @@ fun StampPanel(
                     )
                 },
                 trailingIcon = {
-                    if (stamp.label.isNotEmpty()) {
-                        IconButton(
-                            onClick = { onLabelChanged("") },
-                            modifier = Modifier.size(36.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Close,
-                                contentDescription = AppStrings.clear(lang),
-                                tint = TextSecondary,
-                                modifier = Modifier.size(16.dp)
-                            )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "${stamp.label.length}/${StudioStampState.MAX_CUSTOM_STAMP_LABEL_CHARS}",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (stamp.label.length >= StudioStampState.MAX_CUSTOM_STAMP_LABEL_CHARS) {
+                                AccentAmber
+                            } else {
+                                TextSecondary
+                            },
+                            modifier = Modifier
+                                .padding(end = if (stamp.label.isNotEmpty()) 0.dp else 10.dp)
+                                .testTag("stamp_char_count")
+                        )
+                        if (stamp.label.isNotEmpty()) {
+                            IconButton(
+                                onClick = { onLabelChanged("") },
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = AppStrings.clear(lang),
+                                    tint = TextSecondary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
                         }
                     }
                 },
@@ -480,6 +499,7 @@ fun StampPanel(
                     val isColorSelected = stamp.color == colorOption
                     Box(
                         modifier = Modifier
+                            .minimumInteractiveComponentSize()
                             .size(22.dp)
                             .clip(CircleShape)
                             .background(Color(colorOption.argb))
@@ -506,7 +526,8 @@ fun StampPanel(
                 // Expand/Collapse fine-tune sliders
                 Box(
                     modifier = Modifier
-                        .size(32.dp)
+                        .minimumInteractiveComponentSize()
+                        .size(34.dp)
                         .clip(RoundedCornerShape(9.dp))
                         .background(if (showFineTune) AccentPurple.copy(alpha = 0.20f) else StudioCard)
                         .border(
@@ -704,6 +725,39 @@ fun StampPanel(
                         )
                     }
                 }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = enabled && activeFrame != FrameStyle.NONE && stamp.placeInFrameMargin,
+            enter = fadeIn(tween(150)) + expandVertically(tween(160)),
+            exit = fadeOut(tween(120)) + shrinkVertically(tween(140))
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(AccentAmber.copy(alpha = 0.12f))
+                    .border(1.dp, AccentAmber.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                    .testTag("stamp_frame_margin_hint")
+            ) {
+                Icon(
+                    imageVector = Icons.Default.FilterFrames,
+                    contentDescription = null,
+                    tint = AccentAmber,
+                    modifier = Modifier.size(13.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = AppStrings.stampFrameMarginHint(lang),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = AccentAmber,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
         }

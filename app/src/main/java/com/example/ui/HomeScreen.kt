@@ -71,6 +71,7 @@ import androidx.compose.material.icons.filled.Landscape
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Verified
@@ -330,6 +331,40 @@ fun HomeScreen(
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (uiState.settings.appLockEnabled) {
+                        Box(
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(AccentCyan.copy(alpha = 0.14f))
+                                .border(1.dp, AccentCyan.copy(alpha = 0.42f), RoundedCornerShape(12.dp))
+                                .bounceClickable(pressedScale = 0.94f) {
+                                    viewModel.openSettings(SettingsCategory.SYSTEM)
+                                }
+                                .padding(horizontal = 8.dp, vertical = 6.dp)
+                                .testTag("home_security_badge")
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Default.Shield,
+                                    contentDescription = AppStrings.securityShieldBadge(lang),
+                                    tint = AccentCyan,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = AppStrings.securityShieldBadge(lang),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = AccentCyan,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                    }
+
                     // Version & What's New pill (48dp touch target via minimumInteractiveComponentSize)
                     Box(
                         modifier = Modifier
@@ -479,6 +514,7 @@ fun HomeScreen(
                     icon = Icons.Default.AddPhotoAlternate,
                     accentColor = AccentAmber,
                     onClick = {
+                        viewModel.suppressNextBackgroundLock()
                         photoPickerLauncher.launch(
                             PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                         )
@@ -1017,6 +1053,7 @@ fun HomeScreen(
                 initialQuality = uiState.settings.jpegQuality,
                 hasStamp = uiState.stamp.hasVisibleEffect,
                 activeFrame = uiState.activeFrame,
+                stripSensitiveExif = uiState.settings.stripSensitiveExif,
                 lang = lang,
                 onSave = { filename, format, quality, resolution ->
                     viewModel.saveToGallery(

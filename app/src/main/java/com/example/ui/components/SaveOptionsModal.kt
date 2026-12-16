@@ -15,6 +15,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,6 +37,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Filter
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -84,6 +87,7 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SaveOptionsModal(
     displayBitmap: Bitmap,
@@ -91,6 +95,7 @@ fun SaveOptionsModal(
     initialQuality: Int = 95,
     hasStamp: Boolean = false,
     activeFrame: FrameStyle = FrameStyle.NONE,
+    stripSensitiveExif: Boolean = true,
     lang: AppLanguage = AppLanguage.SYSTEM,
     onSave: (filename: String, format: ExportFormat, quality: Int, targetMaxDimension: Int?) -> Unit,
     onDismiss: () -> Unit
@@ -250,9 +255,37 @@ fun SaveOptionsModal(
                             fontSize = 11.sp,
                             color = TextSecondary
                         )
-                        if (hasStamp || activeFrame != FrameStyle.NONE) {
+                        if (hasStamp || activeFrame != FrameStyle.NONE || stripSensitiveExif) {
                             Spacer(modifier = Modifier.height(6.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                if (stripSensitiveExif) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(AccentCyan.copy(alpha = 0.14f))
+                                            .border(1.dp, AccentCyan.copy(alpha = 0.36f), RoundedCornerShape(6.dp))
+                                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                                            .testTag("save_modal_privacy_badge")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Shield,
+                                            contentDescription = null,
+                                            tint = AccentCyan,
+                                            modifier = Modifier.size(11.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = AppStrings.exifPrivacyCleanBadge(lang),
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = AccentCyan
+                                        )
+                                    }
+                                }
                                 if (hasStamp) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,

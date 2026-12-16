@@ -953,6 +953,7 @@ object AppStrings {
     }
 
     fun betaMilestoneTitle(milestone: com.example.model.BetaMilestone, lang: AppLanguage): String = when (milestone.id) {
+        "rc2" -> rc2ScheduleTitle(lang)
         "rc1" -> rc1ScheduleTitle(lang)
         "beta5" -> beta5ScheduleTitle(lang)
         "beta4" -> beta4ScheduleTitle(lang)
@@ -961,6 +962,7 @@ object AppStrings {
     }
 
     fun betaMilestoneDateLabel(milestone: com.example.model.BetaMilestone, lang: AppLanguage): String = when (milestone.id) {
+        "rc2" -> rc2ReleaseDateLabel(lang)
         "rc1" -> rc1ReleaseDateLabel(lang)
         "beta5" -> beta5ReleaseDateLabel(lang)
         "beta4" -> beta4ReleaseDateLabel(lang)
@@ -969,6 +971,7 @@ object AppStrings {
     }
 
     fun betaMilestoneSummary(milestone: com.example.model.BetaMilestone, lang: AppLanguage): String = when (milestone.id) {
+        "rc2" -> rc2ScheduleSummary(lang)
         "rc1" -> rc1ScheduleSummary(lang)
         "beta5" -> beta5ScheduleSummary(lang)
         "beta4" -> beta4ScheduleSummary(lang)
@@ -986,6 +989,18 @@ object AppStrings {
         "កំណែត្រៀមចេញផ្សាយ RC1 — ដកការដំឡើង APK ក្នុងកម្មវិធីដើម្បីអនុលោមតាម Google Play បន្ថែមតារាងពិនិត្យភាពរួចរាល់ និងកែលម្អម៉ាស៊ីនផ្ដោតកាមេរ៉ា។"
     } else {
         "Release Candidate 1 — removes in-app APK sideloading for Google Play compliance, adds Play Readiness checks, and upgrades Camera Studio autofocus."
+    }
+
+    fun rc2ScheduleTitle(lang: AppLanguage) =
+        if (isKhmer(lang)) "កំណែត្រៀមចេញផ្សាយ៖ v3.0.0-rc.2" else "Release Candidate: v3.0.0-rc.2"
+
+    fun rc2ReleaseDateLabel(lang: AppLanguage) =
+        if (isKhmer(lang)) "RC2 • ស៊ុមអក្សរវែង UI & សុវត្ថិភាព" else "RC2 · Frame Wrapping, UI/UX & Security"
+
+    fun rc2ScheduleSummary(lang: AppLanguage) = if (isKhmer(lang)) {
+        "កំណែត្រៀមចេញផ្សាយ RC2 — កែសម្រួលអក្សរ Shot-On វែងក្នុងស៊ុមដល់ ២ បន្ទាត់, UI កាមេរ៉ា និងកម្មវិធីកែរូបភាព, HTTPS-only, លុប EXIF ឯកជន និងចាក់សោ Biometric/PIN។"
+    } else {
+        "Release Candidate 2 — 2-line auto-scaling Shot-On frame stamps, Camera & Editor UX polish, strict HTTPS feeds, EXIF privacy stripping, and Biometric/PIN App Lock."
     }
 
     // --- Beta 3 Intro First Loading Screen ---
@@ -1042,6 +1057,168 @@ object AppStrings {
         "Official Release Candidate 1 — Google Play compliant update flow without in-app APK sideloading, Play Readiness checks, and upgraded dual-region AF-C/AF-S Camera Studio autofocus."
     }
 
+    fun rc2ActiveBadge(lang: AppLanguage) =
+        if (isKhmer(lang)) "កំណែ RC2 ផ្លូវការ" else "RC2 Active"
+
+    fun rc2ActiveTitle(lang: AppLanguage) = beta4ActiveTitle(lang)
+
+    fun rc2ActiveSummary(lang: AppLanguage) = if (isKhmer(lang)) {
+        "កំណែត្រៀមចេញផ្សាយ RC2 — កែអក្សរ Shot-On វែងក្នុងស៊ុមរូបដល់ ២ បន្ទាត់ដោយស្វ័យប្រវត្តិ, UI/UX កាមេរ៉ា និង Darkroom កាន់តែរលូន, HTTPS-only, លុបទិន្នន័យ EXIF និងចាក់សោ Biometric/PIN។"
+    } else {
+        "Official Release Candidate 2 — auto-scaling 2-line Shot-On frame stamps, polished Camera & Editor ergonomics, strict HTTPS update security, EXIF privacy stripping, and Biometric/PIN App Lock."
+    }
+
+    // --- Security, Privacy & Frame Wrapping (RC2) ---
+    fun securityAndPrivacyHeader(lang: AppLanguage) = if (isKhmer(lang)) {
+        "សុវត្ថិភាព និងឯកជនភាព"
+    } else {
+        "SECURITY & PRIVACY"
+    }
+
+    fun securityShieldBadge(lang: AppLanguage) = if (isKhmer(lang)) {
+        "ចាក់សោស្ទូឌីយោ"
+    } else {
+        "Studio Lock"
+    }
+
+    fun appLockTitle(lang: AppLanguage) = if (isKhmer(lang)) {
+        "ចាក់សោស្ទូឌីយោ (Biometric / PIN)"
+    } else {
+        "App Lock (Biometric / Studio PIN)"
+    }
+
+    fun appLockSubtitle(lang: AppLanguage) = if (isKhmer(lang)) {
+        "ទាមទារការផ្ទៀងផ្ទាត់ពេលបើកកម្មវិធីដើម្បីការពាររូបភាព និងគម្រោង"
+    } else {
+        "Require authentication to unlock your Darkroom workspace and projects"
+    }
+
+    fun biometricUnlockTitle(lang: AppLanguage) = if (isKhmer(lang)) {
+        "ដោះសោដោយស្នាមម្រាមដៃ / ផ្ទៃមុខ"
+    } else {
+        "Biometric & Device Unlock"
+    }
+
+    fun biometricUnlockSubtitle(lang: AppLanguage) = if (isKhmer(lang)) {
+        "ប្រើប្រព័ន្ធ Biometric ឬសោទូរសព្ទ ដោយរក្សាទុកទិន្នន័យក្នុងម៉ាស៊ីន"
+    } else {
+        "Use OS BiometricPrompt or device credential (on-device verification only)"
+    }
+
+    fun lockOnBackgroundTitle(lang: AppLanguage) = if (isKhmer(lang)) {
+        "ចាក់សោស្វ័យប្រវត្តិពេលចាកចេញ"
+    } else {
+        "Auto-Lock When Backgrounded"
+    }
+
+    fun lockOnBackgroundSubtitle(lang: AppLanguage) = if (isKhmer(lang)) {
+        "ចាក់សោស្ទូឌីយោភ្លាមៗពេលប្ដូរទៅកម្មវិធីផ្សេង ឬបិទអេក្រង់"
+    } else {
+        "Re-lock studio workspace immediately when switching apps or locking screen"
+    }
+
+    fun stripSensitiveExifTitle(lang: AppLanguage) = if (isKhmer(lang)) {
+        "លុបទិន្នន័យ EXIF & GPS ពេលនាំចេញ"
+    } else {
+        "Strip Sensitive EXIF & GPS on Export"
+    }
+
+    fun stripSensitiveExifSubtitle(lang: AppLanguage) = if (isKhmer(lang)) {
+        "សម្អាតទីតាំង GPS និងម៉ាកឧបករណ៍ពីឯកសារ JPEG/Gallery មុនពេលចែករំលែក"
+    } else {
+        "Scrub APP1 EXIF/XMP & comment markers so exports share zero GPS or device metadata"
+    }
+
+    fun studioPinActionTitle(lang: AppLanguage) = if (isKhmer(lang)) {
+        "លេខកូដ Studio PIN (៤–៦ ខ្ទង់)"
+    } else {
+        "Studio PIN Passcode (4–6 digits)"
+    }
+
+    fun studioPinConfiguredSub(lang: AppLanguage) = if (isKhmer(lang)) {
+        "បានកំណត់ Studio PIN (អ៊ិនគ្រីប PBKDF2-HMAC-SHA256)"
+    } else {
+        "Studio PIN active · Protected with salted PBKDF2-HMAC-SHA256"
+    }
+
+    fun studioPinNotSetSub(lang: AppLanguage) = if (isKhmer(lang)) {
+        "មិនទាន់មាន PIN ទេ — ចុចដើម្បីបង្កើត PIN ផ្ទាល់ខ្លួន"
+    } else {
+        "Not configured — tap to set a custom 4–6 digit Darkroom PIN"
+    }
+
+    fun studioPinButtonSet(lang: AppLanguage) = if (isKhmer(lang)) "កំណត់ PIN" else "Set PIN"
+    fun studioPinButtonChange(lang: AppLanguage) = if (isKhmer(lang)) "ប្ដូរ PIN" else "Change PIN"
+
+    fun pinSetupTitle(isChange: Boolean, lang: AppLanguage) = if (isKhmer(lang)) {
+        if (isChange) "ប្ដូរ Studio PIN" else "កំណត់ Studio PIN"
+    } else {
+        if (isChange) "Change Studio PIN" else "Set Studio PIN"
+    }
+
+    fun pinSetupSubtitle(lang: AppLanguage) = if (isKhmer(lang)) {
+        "បញ្ចូលលេខ ៤ ទៅ ៦ ខ្ទង់សម្រាប់ដោះសោ Camma Studio នៅលើឧបករណ៍របស់អ្នក។"
+    } else {
+        "Choose a 4 to 6 digit numeric PIN stored securely via salted PBKDF2 hash."
+    }
+
+    fun pinEntryLabel(lang: AppLanguage) = if (isKhmer(lang)) "លេខកូដ PIN ថ្មី (៤–៦ ខ្ទង់)" else "New PIN (4–6 digits)"
+    fun pinConfirmLabel(lang: AppLanguage) = if (isKhmer(lang)) "បញ្ជាក់លេខកូដ PIN" else "Confirm PIN"
+    fun pinSaveBtn(lang: AppLanguage) = if (isKhmer(lang)) "រក្សាទុក PIN" else "Save PIN"
+    fun pinClearBtn(lang: AppLanguage) = if (isKhmer(lang)) "លុប PIN" else "Clear PIN"
+    fun pinLengthError(lang: AppLanguage) = if (isKhmer(lang)) "សូមបញ្ចូលលេខពី ៤ ដល់ ៦ ខ្ទង់" else "Enter 4 to 6 numeric digits"
+    fun pinMismatchError(lang: AppLanguage) = if (isKhmer(lang)) "លេខកូដ PIN ទាំងពីរមិនត្រូវគ្នាទេ" else "PIN entries do not match"
+    fun pinSavedToast(lang: AppLanguage) = if (isKhmer(lang)) "បានរក្សាទុក Studio PIN និងបើកការចាក់សោ" else "Studio PIN saved & App Lock enabled"
+    fun pinClearedToast(lang: AppLanguage) = if (isKhmer(lang)) "បានលុប Studio PIN" else "Studio PIN cleared"
+    fun appLockNeedsMethodToast(lang: AppLanguage) = if (isKhmer(lang)) {
+        "សូមកំណត់ Studio PIN ឬបើក Biometric ជាមុនសិន"
+    } else {
+        "Set a Studio PIN or enable device biometrics first"
+    }
+
+    fun lockScreenTitle(lang: AppLanguage) = if (isKhmer(lang)) "Camma Studio ត្រូវបានចាក់សោ" else "Camma Studio Locked"
+    fun lockScreenSubtitle(lang: AppLanguage) = if (isKhmer(lang)) {
+        "ផ្ទៀងផ្ទាត់អត្តសញ្ញាណដើម្បីបន្តកែរូបភាព និងគម្រោង Darkroom"
+    } else {
+        "Verify to unlock your Darkroom workspace and private edits"
+    }
+    fun lockScreenUnlockWithBio(lang: AppLanguage) = if (isKhmer(lang)) "ដោះសោដោយ Biometric" else "Unlock with Biometrics"
+    fun lockScreenUsePin(lang: AppLanguage) = if (isKhmer(lang)) "ប្រើ Studio PIN" else "Use Studio PIN"
+    fun lockScreenWrongPin(remaining: Int, lang: AppLanguage) = if (isKhmer(lang)) {
+        "PIN មិនត្រឹមត្រូវ (នៅសល់ $remaining ដង)"
+    } else {
+        "Incorrect PIN · $remaining attempts left"
+    }
+    fun lockScreenLockedOut(seconds: Long, lang: AppLanguage) = if (isKhmer(lang)) {
+        "សាកល្បងខុសច្រើនដង — សូមរង់ចាំ ${seconds} វិនាទី"
+    } else {
+        "Too many attempts — try again in ${seconds}s"
+    }
+    fun lockScreenBioPromptTitle(lang: AppLanguage) = if (isKhmer(lang)) "ដោះសោ Camma Studio" else "Unlock Camma Studio"
+    fun lockScreenBioPromptSub(lang: AppLanguage) = if (isKhmer(lang)) {
+        "ផ្ទៀងផ្ទាត់ស្នាមម្រាមដៃ ឬផ្ទៃមុខរបស់អ្នក"
+    } else {
+        "Confirm biometrics or device credential to continue"
+    }
+
+    fun updateHttpsVerifiedNote(lang: AppLanguage) = if (isKhmer(lang)) {
+        "ផ្ទៀងផ្ទាត់ HTTPS តឹងរ៉ឹង • បិទតំណ HTTP មិនមានសុវត្ថិភាព និង Backup រសើប"
+    } else {
+        "HTTPS-Only Feed Verified · Cleartext & Private IP Feeds Blocked · Backup Hardened"
+    }
+
+    fun exifPrivacyCleanBadge(lang: AppLanguage) = if (isKhmer(lang)) {
+        "EXIF សម្អាត GPS"
+    } else {
+        "EXIF Privacy Clean"
+    }
+
+    fun stampFrameMarginHint(lang: AppLanguage) = if (isKhmer(lang)) {
+        "អក្សរវែងបត់ដល់ ២ បន្ទាត់ និងប្តូរទំហំស្វ័យប្រវត្តិក្នុងស៊ុម"
+    } else {
+        "Long labels auto-scale & wrap cleanly up to 2 lines in frame"
+    }
+
     fun playReadinessTitle(lang: AppLanguage) =
         if (isKhmer(lang)) "ភាពរួចរាល់សម្រាប់ Google Play" else "Play & Release Readiness"
 
@@ -1064,6 +1241,8 @@ object AppStrings {
         versionName: String = com.example.BuildConfig.VERSION_NAME,
         lang: AppLanguage
     ): String = when {
+        versionName.contains("rc.2", ignoreCase = true) ->
+            if (isKhmer(lang)) "កំណែ RC2 • Camma Studio" else "RC2 • Camma Studio"
         versionName.contains("rc.", ignoreCase = true) ->
             if (isKhmer(lang)) "កំណែ RC1 • Camma Studio" else "RC1 • Camma Studio"
         versionName.contains("beta.5", ignoreCase = true) ->

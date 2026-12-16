@@ -44,6 +44,7 @@ object BatchExportProcessor {
         currentRecipe: ProjectRecipe,
         allPresets: List<CustomPreset>,
         allLuts: List<Lut3D>,
+        stripSensitiveExif: Boolean = true,
         onProgress: (completed: Int, failed: Int, total: Int, currentLabel: String) -> Unit
     ): BatchExportResult = withContext(Dispatchers.IO) {
         val uris = batchState.selectedUris
@@ -108,7 +109,8 @@ object BatchExportProcessor {
                     customFilename = customName,
                     format = compressFormat,
                     quality = batchState.quality.coerceIn(70, 100),
-                    targetMaxDimension = batchState.maxDimension
+                    targetMaxDimension = batchState.maxDimension,
+                    stripSensitiveExif = stripSensitiveExif
                 )
                 if (saveRes.isSuccess) {
                     succeeded++

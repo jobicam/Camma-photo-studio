@@ -41,7 +41,11 @@ data class UserSettings(
     val cameraEnhanceLevel: CameraEnhanceLevel = CameraEnhanceLevel.NATURAL,
     val cameraWhiteBalance: CameraWhiteBalance = CameraWhiteBalance.AUTO,
     val cameraResolutionTier: CameraResolutionTier = CameraResolutionTier.ULTRA_4K,
-    val cameraQuickReview: Boolean = false
+    val cameraQuickReview: Boolean = false,
+    val appLockEnabled: Boolean = false,
+    val biometricUnlockEnabled: Boolean = true,
+    val lockOnBackground: Boolean = true,
+    val stripSensitiveExif: Boolean = true
 ) {
     companion object {
         val DEFAULT_EDITOR_TAB_ORDER: List<EditorTab> = listOf(

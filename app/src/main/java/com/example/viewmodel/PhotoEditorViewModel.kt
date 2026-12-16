@@ -73,6 +73,7 @@ import com.example.processing.ImageExporter
 import com.example.processing.PresetLutImportResult
 import com.example.processing.PresetLutRepository
 import com.example.processing.SmartSceneAnalyzer
+import com.example.security.AppLockManager
 import com.example.util.AppStrings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -211,7 +212,9 @@ data class EditorUiState(
     val hasCompletedIntro: Boolean = false,
     val isCameraOpen: Boolean = false,
     val showEditorPhotoPicker: Boolean = false,
-    val settingsCategory: SettingsCategory = SettingsCategory.ALL
+    val settingsCategory: SettingsCategory = SettingsCategory.ALL,
+    val isAppLocked: Boolean = false,
+    val hasStudioPin: Boolean = false
 )
 
 class PhotoEditorViewModel @JvmOverloads constructor(
@@ -230,6 +233,11 @@ class PhotoEditorViewModel @JvmOverloads constructor(
     private val prefs = application.getSharedPreferences("camma_settings_prefs", Context.MODE_PRIVATE)
     private val versionPrefs = application.getSharedPreferences("camma_version_prefs", Context.MODE_PRIVATE)
     private val initialSettings = loadSettings()
+    private val initialHasStudioPin = AppLockManager.hasStudioPin(application)
+    private val initialShouldLock = initialSettings.appLockEnabled && (
+        initialHasStudioPin ||
+            (initialSettings.biometricUnlockEnabled && AppLockManager.canUseSystemUnlock(application))
+        )
     private val initialStampLabel = prefs.getString("stamp_saved_label", StudioStampState.DEFAULT_STAMP_LABEL)
         ?.takeIf { it.isNotBlank() } ?: StudioStampState.DEFAULT_STAMP_LABEL
     private val restoredScreen = savedStateHandle.get<String>(KEY_CURRENT_SCREEN)
@@ -250,7 +258,9 @@ class PhotoEditorViewModel @JvmOverloads constructor(
             isCameraOpen = restoredCameraOpen,
             showEditorPhotoPicker = restoredEditorPicker,
             lastUpdateCheckMillis = prefs.getLong("last_update_check_ms", 0L),
-            upgradedFromVersion = migrateFromOlderVersionIfNeeded(application)
+            upgradedFromVersion = migrateFromOlderVersionIfNeeded(application),
+            isAppLocked = initialShouldLock,
+            hasStudioPin = initialHasStudioPin
         )
     )
     val uiState: StateFlow<EditorUiState> = _uiState.asStateFlow()
@@ -280,6 +290,7 @@ class PhotoEditorViewModel @JvmOverloads constructor(
     private val projectRepository = ProjectRepository(application)
     private val bitmapMutex = Mutex()
     private var continuousEditSnapshotted = false
+    private var suppressNextBackgroundLockFlag = false
     private val retouchToolSettings = mutableMapOf<RetouchType, RetouchToolSettings>()
 
     init {
@@ -420,7 +431,11 @@ class PhotoEditorViewModel @JvmOverloads constructor(
             cameraEnhanceLevel = camEnhanceLevel,
             cameraWhiteBalance = camWhiteBalance,
             cameraResolutionTier = camResolutionTier,
-            cameraQuickReview = camQuickReview
+            cameraQuickReview = camQuickReview,
+            appLockEnabled = prefs.getBoolean("app_lock_enabled", false),
+            biometricUnlockEnabled = prefs.getBoolean("biometric_unlock_enabled", true),
+            lockOnBackground = prefs.getBoolean("lock_on_background", true),
+            stripSensitiveExif = prefs.getBoolean("strip_sensitive_exif", true)
         )
     }
 
@@ -450,6 +465,10 @@ class PhotoEditorViewModel @JvmOverloads constructor(
             .putString("camera_white_balance", s.cameraWhiteBalance.name)
             .putString("camera_resolution_tier", s.cameraResolutionTier.name)
             .putBoolean("camera_quick_review", s.cameraQuickReview)
+            .putBoolean("app_lock_enabled", s.appLockEnabled)
+            .putBoolean("biometric_unlock_enabled", s.biometricUnlockEnabled)
+            .putBoolean("lock_on_background", s.lockOnBackground)
+            .putBoolean("strip_sensitive_exif", s.stripSensitiveExif)
             .apply()
     }
 
@@ -576,14 +595,92 @@ class PhotoEditorViewModel @JvmOverloads constructor(
                 context = getApplication()
             )
         )
+        AppLockManager.clearStudioPin(getApplication())
         persistSettings(defaults)
         _uiState.update {
             it.copy(
                 settings = defaults,
                 cropGridStyle = defaults.defaultCropGridStyle,
+                isAppLocked = false,
+                hasStudioPin = false,
                 statusMessage = AppStrings.statusSettingsReset(defaults.appLanguage)
             )
         }
+    }
+
+    fun suppressNextBackgroundLock() {
+        suppressNextBackgroundLockFlag = true
+    }
+
+    fun unlockStudio() {
+        _uiState.update { it.copy(isAppLocked = false) }
+    }
+
+    fun lockStudioIfEnabled() {
+        if (suppressNextBackgroundLockFlag) {
+            suppressNextBackgroundLockFlag = false
+            return
+        }
+        val state = _uiState.value
+        val s = state.settings
+        if (!s.appLockEnabled || !s.lockOnBackground) return
+        val app = getApplication<Application>()
+        val hasMethod = AppLockManager.hasStudioPin(app) ||
+            (s.biometricUnlockEnabled && AppLockManager.canUseSystemUnlock(app))
+        if (hasMethod) {
+            _uiState.update { it.copy(isAppLocked = true) }
+        }
+    }
+
+    fun setStudioPin(pin: String): Boolean {
+        val app = getApplication<Application>()
+        val lang = _uiState.value.settings.appLanguage
+        if (!AppLockManager.setStudioPin(app, pin)) return false
+        updateSettings { it.copy(appLockEnabled = true) }
+        _uiState.update {
+            it.copy(
+                hasStudioPin = true,
+                isAppLocked = false,
+                statusMessage = AppStrings.pinSavedToast(lang)
+            )
+        }
+        return true
+    }
+
+    fun clearStudioPin() {
+        val app = getApplication<Application>()
+        val lang = _uiState.value.settings.appLanguage
+        AppLockManager.clearStudioPin(app)
+        val canBio = _uiState.value.settings.biometricUnlockEnabled && AppLockManager.canUseSystemUnlock(app)
+        if (!canBio && _uiState.value.settings.appLockEnabled) {
+            updateSettings { it.copy(appLockEnabled = false) }
+        }
+        _uiState.update {
+            it.copy(
+                hasStudioPin = false,
+                isAppLocked = false,
+                statusMessage = AppStrings.pinClearedToast(lang)
+            )
+        }
+    }
+
+    fun setAppLockEnabled(enabled: Boolean): Boolean {
+        val app = getApplication<Application>()
+        val s = _uiState.value.settings
+        val lang = s.appLanguage
+        if (!enabled) {
+            updateSettings { it.copy(appLockEnabled = false) }
+            _uiState.update { it.copy(isAppLocked = false) }
+            return true
+        }
+        val hasPin = AppLockManager.hasStudioPin(app)
+        val canBio = s.biometricUnlockEnabled && AppLockManager.canUseSystemUnlock(app)
+        if (!hasPin && !canBio) {
+            _uiState.update { it.copy(statusMessage = AppStrings.appLockNeedsMethodToast(lang)) }
+            return false
+        }
+        updateSettings { it.copy(appLockEnabled = true) }
+        return true
     }
 
     fun checkForUpdates(openDialog: Boolean = true) {
@@ -838,7 +935,10 @@ class PhotoEditorViewModel @JvmOverloads constructor(
                     bitmap.recycle()
                 }
                 if (initialStamp.hasVisibleEffect && initialStamp.label.isNotBlank()) {
-                    prefs.edit().putString("stamp_saved_label", initialStamp.label.trim().take(28)).apply()
+                    prefs.edit().putString(
+                        "stamp_saved_label",
+                        initialStamp.label.trim().take(StudioStampState.MAX_CUSTOM_STAMP_LABEL_CHARS)
+                    ).apply()
                 }
                 try {
                     setNewInitialBitmap(
@@ -918,7 +1018,8 @@ class PhotoEditorViewModel @JvmOverloads constructor(
                 customFilename = null,
                 format = format,
                 quality = currentSettings.jpegQuality.coerceAtLeast(96),
-                targetMaxDimension = currentSettings.cameraResolutionTier.maxDimension
+                targetMaxDimension = currentSettings.cameraResolutionTier.maxDimension,
+                stripSensitiveExif = currentSettings.stripSensitiveExif
             )
             result.onSuccess {
                 _uiState.update { it.copy(statusMessage = AppStrings.cameraSavedDirectToast(lang)) }
@@ -2095,7 +2196,8 @@ class PhotoEditorViewModel @JvmOverloads constructor(
                     batchState = batch,
                     currentRecipe = currentRecipe,
                     allPresets = state.customPresets,
-                    allLuts = state.availableLuts
+                    allLuts = state.availableLuts,
+                    stripSensitiveExif = state.settings.stripSensitiveExif
                 ) { completed, failed, total, label ->
                     _uiState.update { cur ->
                         cur.copy(
@@ -2692,7 +2794,7 @@ class PhotoEditorViewModel @JvmOverloads constructor(
     }
 
     fun setStampLabel(label: String) {
-        val clipped = label.take(32)
+        val clipped = label.take(StudioStampState.MAX_CUSTOM_STAMP_LABEL_CHARS)
         beginContinuousEdit()
         if (clipped.isNotBlank()) {
             prefs.edit().putString("stamp_saved_label", clipped).apply()
@@ -3110,7 +3212,8 @@ class PhotoEditorViewModel @JvmOverloads constructor(
                 customFilename = customFilename,
                 format = compressFormat,
                 quality = targetQuality,
-                targetMaxDimension = targetMaxDimension
+                targetMaxDimension = targetMaxDimension,
+                stripSensitiveExif = currentSettings.stripSensitiveExif
             )
             _uiState.update { state ->
                 if (result.isSuccess) {
@@ -3137,7 +3240,8 @@ class PhotoEditorViewModel @JvmOverloads constructor(
 
     fun shareImage(onIntentReady: (android.content.Intent) -> Unit) {
         if (_uiState.value.displayBitmap == null) return
-        val lang = _uiState.value.settings.appLanguage
+        val currentSettings = _uiState.value.settings
+        val lang = currentSettings.appLanguage
         viewModelScope.launch {
             _uiState.update { it.copy(isProcessing = true, statusMessage = AppStrings.statusPreparingShare(lang)) }
             val display = ensureFullResolutionRendered()
@@ -3150,7 +3254,11 @@ class PhotoEditorViewModel @JvmOverloads constructor(
                 }
                 return@launch
             }
-            val result = ImageExporter.shareBitmap(getApplication(), display)
+            val result = ImageExporter.shareBitmap(
+                context = getApplication(),
+                bitmap = display,
+                stripSensitiveExif = currentSettings.stripSensitiveExif
+            )
             _uiState.update { it.copy(isProcessing = false) }
             result.onSuccess { intent ->
                 onIntentReady(intent)

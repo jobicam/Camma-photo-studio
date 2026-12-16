@@ -14,6 +14,7 @@ import com.squareup.moshi.Types
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.net.URI
 import java.util.concurrent.TimeUnit
 
 object AppUpdateChecker {
@@ -41,7 +42,59 @@ object AppUpdateChecker {
         if (!isCustomLinkEnabled(versionName)) {
             return DEFAULT_UPDATE_FEED_URL
         }
-        return requestedFeedUrl.trim().ifBlank { DEFAULT_UPDATE_FEED_URL }
+        val candidate = requestedFeedUrl.trim()
+        if (candidate.isBlank()) return DEFAULT_UPDATE_FEED_URL
+        val normalized = normalizeFeedUrl(candidate)
+        return if (isSafePublicHttpsUrl(normalized)) candidate else DEFAULT_UPDATE_FEED_URL
+    }
+
+    fun isSafePublicHttpsUrl(rawUrl: String): Boolean {
+        val trimmed = rawUrl.trim()
+        if (trimmed.isEmpty() || containsTemplatePlaceholder(trimmed)) return false
+        if (!trimmed.startsWith("https://", ignoreCase = true)) return false
+        val uri = runCatching { URI(trimmed) }.getOrNull() ?: return false
+        if (!uri.scheme.equals("https", ignoreCase = true)) return false
+        if (!uri.userInfo.isNullOrBlank()) return false
+        val host = uri.host?.trim()?.lowercase()?.trimEnd('.') ?: return false
+        if (host.isEmpty()) return false
+        if (host == "localhost" ||
+            host.endsWith(".localhost") ||
+            host.endsWith(".local") ||
+            host.endsWith(".internal")
+        ) {
+            return false
+        }
+        if (isPrivateOrLocalIpLiteral(host)) return false
+        return true
+    }
+
+    private fun isPrivateOrLocalIpLiteral(rawHost: String): Boolean {
+        val host = rawHost.removePrefix("[").removeSuffix("]")
+        val ipv4Match = Regex("^(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})$").matchEntire(host)
+        if (ipv4Match != null) {
+            val octets = (1..4).mapNotNull { ipv4Match.groupValues[it].toIntOrNull() }
+            if (octets.size != 4 || octets.any { it !in 0..255 }) return true
+            val (a, b, _, _) = octets
+            return when {
+                a == 0 || a == 10 || a == 127 -> true
+                a == 169 && b == 254 -> true
+                a == 172 && b in 16..31 -> true
+                a == 192 && b == 168 -> true
+                a == 100 && b in 64..127 -> true // Carrier-grade NAT
+                a >= 224 -> true
+                else -> false
+            }
+        }
+        if (host.contains(':')) {
+            val lower = host.lowercase()
+            return lower == "::1" ||
+                lower == "::" ||
+                lower.startsWith("fe80:") ||
+                lower.startsWith("fc") ||
+                lower.startsWith("fd") ||
+                lower.startsWith("::ffff:")
+        }
+        return false
     }
 
     private val moshi: Moshi by lazy {
@@ -65,6 +118,14 @@ object AppUpdateChecker {
         OkHttpClient.Builder()
             .connectTimeout(8, TimeUnit.SECONDS)
             .readTimeout(8, TimeUnit.SECONDS)
+            .followSslRedirects(false)
+            .addNetworkInterceptor { chain ->
+                val reqUrl = chain.request().url.toString()
+                if (!isSafePublicHttpsUrl(reqUrl)) {
+                    throw SecurityException("Blocked non-HTTPS or unsafe update endpoint")
+                }
+                chain.proceed(chain.request())
+            }
             .build()
     }
 
@@ -75,10 +136,13 @@ object AppUpdateChecker {
     fun normalizeFeedUrl(rawUrl: String): String {
         val trimmed = rawUrl.trim()
         if (trimmed.isEmpty()) return ""
+        if (!trimmed.startsWith("https://", ignoreCase = true)) {
+            return trimmed
+        }
 
         // Convert GitHub file viewer URL (.../blob/branch/path) to raw.githubusercontent.com
         val githubBlobRegex = Regex(
-            "^https?://(?:www\\.)?github\\.com/([^/]+)/([^/]+)/blob/([^/]+)/(.+)$",
+            "^https://(?:www\\.)?github\\.com/([A-Za-z0-9._-]+)/([A-Za-z0-9._-]+)/blob/([A-Za-z0-9._/-]+)/(.+)$",
             RegexOption.IGNORE_CASE
         )
         githubBlobRegex.matchEntire(trimmed)?.let { blobMatch ->
@@ -90,7 +154,7 @@ object AppUpdateChecker {
         }
 
         val githubRepoRegex = Regex(
-            "^https?://(?:www\\.)?github\\.com/([^/]+)/([^/]+?)(?:\\.git)?(?:/(?:releases(?:/latest|/tag/[^/]+)?|tags))?/?$",
+            "^https://(?:www\\.)?github\\.com/([A-Za-z0-9._-]+)/([A-Za-z0-9._-]+?)(?:\\.git)?(?:/(?:releases(?:/latest|/tag/[^/]+)?|tags))?/?$",
             RegexOption.IGNORE_CASE
         )
         val match = githubRepoRegex.matchEntire(trimmed)
@@ -353,11 +417,9 @@ object AppUpdateChecker {
             )
         }
 
-        if (!trimmedUrl.startsWith("https://", ignoreCase = true) &&
-            !trimmedUrl.startsWith("http://", ignoreCase = true)
-        ) {
+        if (!isSafePublicHttpsUrl(trimmedUrl)) {
             return UpdateStatus.Error(
-                message = "Update feed URL must start with https:// or http://",
+                message = "Update feed URL must use a valid public https:// address.",
                 checkedAtMillis = now
             )
         }
@@ -463,7 +525,7 @@ object AppUpdateChecker {
 
     private fun tryGitHub404Fallback(url: String, currentName: String): UpdateManifest? {
         val ghLatestRegex = Regex(
-            "^https?://api\\.github\\.com/repos/([^/]+)/([^/]+)/releases/latest/?$",
+            "^https://api\\.github\\.com/repos/([A-Za-z0-9._-]+)/([A-Za-z0-9._-]+)/releases/latest/?$",
             RegexOption.IGNORE_CASE
         )
         val match = ghLatestRegex.matchEntire(url) ?: return null
@@ -507,7 +569,7 @@ object AppUpdateChecker {
 
     private fun checkGitHubRepoAccessible(url: String, currentName: String): Boolean? {
         val ghRepoRegex = Regex(
-            "^https?://api\\.github\\.com/repos/([^/]+)/([^/]+)/.*$",
+            "^https://api\\.github\\.com/repos/([A-Za-z0-9._-]+)/([A-Za-z0-9._-]+)/.*$",
             RegexOption.IGNORE_CASE
         )
         val match = ghRepoRegex.matchEntire(url) ?: return null
@@ -520,7 +582,7 @@ object AppUpdateChecker {
 
     internal fun buildFriendly404Message(url: String, repoAccessible: Boolean? = null): String {
         val ghRepoRegex = Regex(
-            "^https?://(?:api\\.github\\.com/repos|raw\\.githubusercontent\\.com)/([^/]+)/([^/]+)/.*$",
+            "^https://(?:api\\.github\\.com/repos|raw\\.githubusercontent\\.com)/([A-Za-z0-9._-]+)/([A-Za-z0-9._-]+)/.*$",
             RegexOption.IGNORE_CASE
         )
         val match = ghRepoRegex.matchEntire(url)
@@ -539,9 +601,7 @@ object AppUpdateChecker {
 
     fun resolveExternalReleaseUrl(updateManifestUrl: String): String {
         val trimmed = updateManifestUrl.trim()
-        if (trimmed.startsWith("https://", ignoreCase = true) ||
-            trimmed.startsWith("http://", ignoreCase = true)
-        ) {
+        if (isSafePublicHttpsUrl(trimmed)) {
             return trimmed
         }
         return "$DEFAULT_UPDATE_FEED_URL/releases"
