@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
@@ -360,6 +361,7 @@ fun StudioProfileHeroCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(AccentAmber.copy(alpha = 0.16f))
                     .border(1.dp, AccentAmber.copy(alpha = 0.48f), RoundedCornerShape(12.dp))
@@ -384,7 +386,9 @@ fun StudioProfileHeroCard(
                         text = "${AppStrings.updateAvailableTitle(lang)} v${updateStatus.latestVersionName}",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        color = AccentAmber
+                        color = AccentAmber,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 Icon(

@@ -108,7 +108,9 @@ object AppStrings {
     fun undo(lang: AppLanguage) = if (isKhmer(lang)) "មិនធ្វើវិញ" else "Undo"
     fun redo(lang: AppLanguage) = if (isKhmer(lang)) "ធ្វើឡើងវិញ" else "Redo"
     fun splitView(lang: AppLanguage) = if (isKhmer(lang)) "ទិដ្ឋភាពប្រៀបធៀប" else "Split View"
-    fun holdOriginal(lang: AppLanguage) = if (isKhmer(lang)) "សង្កត់៖ រូបដើម" else "Hold: Original"
+    fun holdOriginal(lang: AppLanguage) = if (isKhmer(lang)) "ប្រៀបធៀបដើម" else "Compare"
+    fun comparingOriginalLabel(lang: AppLanguage) = if (isKhmer(lang)) "កំពុងមើលដើម" else "Original"
+    fun originalPhotoBadge(lang: AppLanguage) = if (isKhmer(lang)) "រូបដើម • ចុចដើម្បីបិទ" else "ORIGINAL • TAP TO EXIT"
     fun share(lang: AppLanguage) = if (isKhmer(lang)) "ចែករំលែក" else "Share"
     fun save(lang: AppLanguage) = if (isKhmer(lang)) "រក្សាទុក" else "Save"
     fun moreOptions(lang: AppLanguage) = if (isKhmer(lang)) "ជម្រើសបន្ថែម" else "More options"
@@ -973,6 +975,7 @@ object AppStrings {
     }
 
     fun betaMilestoneTitle(milestone: com.example.model.BetaMilestone, lang: AppLanguage): String = when (milestone.id) {
+        "rc4" -> rc4ScheduleTitle(lang)
         "rc3" -> rc3ScheduleTitle(lang)
         "rc2" -> rc2ScheduleTitle(lang)
         "rc1" -> rc1ScheduleTitle(lang)
@@ -983,6 +986,7 @@ object AppStrings {
     }
 
     fun betaMilestoneDateLabel(milestone: com.example.model.BetaMilestone, lang: AppLanguage): String = when (milestone.id) {
+        "rc4" -> rc4ReleaseDateLabel(lang)
         "rc3" -> rc3ReleaseDateLabel(lang)
         "rc2" -> rc2ReleaseDateLabel(lang)
         "rc1" -> rc1ReleaseDateLabel(lang)
@@ -993,6 +997,7 @@ object AppStrings {
     }
 
     fun betaMilestoneSummary(milestone: com.example.model.BetaMilestone, lang: AppLanguage): String = when (milestone.id) {
+        "rc4" -> rc4ScheduleSummary(lang)
         "rc3" -> rc3ScheduleSummary(lang)
         "rc2" -> rc2ScheduleSummary(lang)
         "rc1" -> rc1ScheduleSummary(lang)
@@ -1036,6 +1041,18 @@ object AppStrings {
         "កំណែត្រៀមចេញផ្សាយ RC3 — បន្ថែមទម្រង់ Beauty Mode (Off/Subtle/Pro & របារកម្រិត) កែបញ្ហាកាមេរ៉ាពេលយប់ សំឡេងរំខានពណ៌ ស្រមោលងងឹត និងការចាប់ពន្លឺតិច។"
     } else {
         "Release Candidate 3 — dedicated Camera Beauty Mode (Off/Subtle/Pro + intensity slider), Night Mode toggle, low-light chroma denoising, shadow color-cast fixes, and steady-hold HUD."
+    }
+
+    fun rc4ScheduleTitle(lang: AppLanguage) =
+        if (isKhmer(lang)) "កំណែត្រៀមចេញផ្សាយ៖ v3.0.0-rc.4" else "Release Candidate: v3.0.0-rc.4"
+
+    fun rc4ReleaseDateLabel(lang: AppLanguage) =
+        if (isKhmer(lang)) "RC4 • ជួសជុលកំហុស និងកែលម្អ UX/ល្បឿន" else "RC4 · Bug Fixes, Memory & UX Polish"
+
+    fun rc4ScheduleSummary(lang: AppLanguage) = if (isKhmer(lang)) {
+        "កំណែត្រៀមចេញផ្សាយ RC4 — កែលម្អ CameraX & Quick Review ការប្រៀបធៀបរូបដើម Dual Tap/Hold កាត់បន្ថយអង្គចងចាំនាំចេញ App Lock និងប៊ូតុង 48dp។"
+    } else {
+        "Release Candidate 4 — CameraX & Quick Review polish, dual tap/hold Original compare, bounded undo/redo, streaming EXIF scrubbing, App Lock intent guards, and 48dp touch targets."
     }
 
     // --- Beta 3 Intro First Loading Screen ---
@@ -1112,6 +1129,17 @@ object AppStrings {
         "កំណែត្រៀមចេញផ្សាយ RC3 — បន្ថែមទម្រង់ Beauty Mode កែបញ្ហាកាមេរ៉ាពេលយប់ កាត់បន្ថយសំឡេងរំខានពណ៌ តុល្យភាពស្រមោល និងការពារពន្លឺខ្លាំងពេក។"
     } else {
         "Official Release Candidate 3 — Beauty Mode (Off/Subtle/Pro + intensity slider), dedicated Night Mode toggle, low-light chroma/luma denoising, shadow color-cast fixes, and steady-hold HUD."
+    }
+
+    fun rc4ActiveBadge(lang: AppLanguage) =
+        if (isKhmer(lang)) "កំណែ RC4 ផ្លូវការ" else "RC4 Active"
+
+    fun rc4ActiveTitle(lang: AppLanguage) = beta4ActiveTitle(lang)
+
+    fun rc4ActiveSummary(lang: AppLanguage) = if (isKhmer(lang)) {
+        "កំណែត្រៀមចេញផ្សាយ RC4 — កែលម្អ CameraX & Quick Review, ប្រៀបធៀបដើម Tap/Hold, រំលឹក Undo/Redo, លុប EXIF ដោយស្ទ្រីម, App Lock និងទំហំប៉ះ 48dp។"
+    } else {
+        "Official Release Candidate 4 — CameraX & Quick Review polish, dual tap/hold Original compare, bounded undo/redo, streaming EXIF export, App Lock intent guards, and 48dp touch ergonomics."
     }
 
     // --- Security, Privacy & Frame Wrapping (RC2) ---
@@ -1287,6 +1315,8 @@ object AppStrings {
         versionName: String = com.example.BuildConfig.VERSION_NAME,
         lang: AppLanguage
     ): String = when {
+        versionName.contains("rc.4", ignoreCase = true) ->
+            if (isKhmer(lang)) "កំណែ RC4 • Camma Studio" else "RC4 • Camma Studio"
         versionName.contains("rc.3", ignoreCase = true) ->
             if (isKhmer(lang)) "កំណែ RC3 • Camma Studio" else "RC3 • Camma Studio"
         versionName.contains("rc.2", ignoreCase = true) ->

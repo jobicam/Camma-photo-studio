@@ -269,16 +269,22 @@ private fun SavedProjectCard(
             Box(modifier = Modifier.align(Alignment.TopEnd)) {
                 IconButton(
                     onClick = { showMenu = true },
-                    modifier = Modifier
-                        .size(34.dp)
-                        .testTag("project_menu_${project.id}")
+                    modifier = Modifier.testTag("project_menu_${project.id}")
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.MoreVert,
-                        contentDescription = AppStrings.moreOptions(lang),
-                        tint = Color.White,
-                        modifier = Modifier.size(16.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color.Black.copy(alpha = 0.55f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = AppStrings.moreOptions(lang),
+                            tint = Color.White,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
 
                 DropdownMenu(

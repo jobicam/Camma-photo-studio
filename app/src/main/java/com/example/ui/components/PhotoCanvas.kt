@@ -19,6 +19,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
@@ -214,6 +215,7 @@ fun PhotoCanvas(
             }
 
             val latestBlurFocusMode by rememberUpdatedState(isBlurFocusMode)
+            val latestIsComparing by rememberUpdatedState(isComparing)
             val latestOnBlurFocusChanged by rememberUpdatedState(onBlurFocusChanged)
             val latestOnUndo by rememberUpdatedState(onUndoGesture)
             val latestOnRedo by rememberUpdatedState(onRedoGesture)
@@ -294,6 +296,8 @@ fun PhotoCanvas(
                                         val normX = ((contentX - imgLeft) / renderW.coerceAtLeast(1f)).coerceIn(0f, 1f)
                                         val normY = ((contentY - imgTop) / renderH.coerceAtLeast(1f)).coerceIn(0f, 1f)
                                         latestOnBlurFocusChanged(normX, normY)
+                                    } else if (latestIsComparing) {
+                                        latestOnCompare(false)
                                     }
                                 },
                                 onDoubleTap = { tapPos ->
@@ -772,25 +776,31 @@ fun PhotoCanvas(
             }
         }
 
-        // Before indicator badge when holding compare
+        // Before indicator badge when holding or toggling compare
         AnimatedVisibility(
             visible = isComparing,
             enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.90f),
             exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.90f),
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .padding(top = 16.dp)
+                .padding(top = 12.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .background(AccentAmber, shape = RoundedCornerShape(20.dp))
+                    .minimumInteractiveComponentSize()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(AccentAmber)
+                    .clickable { onCompareChanged(false) }
                     .padding(horizontal = 14.dp, vertical = 6.dp)
+                    .testTag("original_photo_badge")
             ) {
                 Text(
-                    text = "ORIGINAL PHOTO",
+                    text = AppStrings.originalPhotoBadge(lang),
                     color = Color.Black,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
         }

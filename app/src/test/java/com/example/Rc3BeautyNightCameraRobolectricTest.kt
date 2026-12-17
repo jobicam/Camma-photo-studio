@@ -331,8 +331,8 @@ class Rc3BeautyNightCameraRobolectricTest {
 
     @Test
     fun settingsAndRc3Modals_renderBeautyDefaultAndRc3ReleaseMetadata() {
-        assertEquals("3.0.0-rc.3", BuildConfig.VERSION_NAME)
-        assertEquals(32, BuildConfig.VERSION_CODE)
+        assertEquals("3.0.0-rc.4", BuildConfig.VERSION_NAME)
+        assertEquals(33, BuildConfig.VERSION_CODE)
 
         val en = AppLanguage.ENGLISH
         val km = AppLanguage.KHMER

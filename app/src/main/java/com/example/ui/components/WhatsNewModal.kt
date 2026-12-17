@@ -255,6 +255,8 @@ fun WhatsNewModal(
                 Text(
                     text = if (isKhmer) {
                         when {
+                            versionName.contains("rc.4", ignoreCase = true) ->
+                                "កំណែថ្មី v$versionName (Build $versionCode) — កំណែត្រៀមចេញផ្សាយ RC4"
                             versionName.contains("rc.3", ignoreCase = true) ->
                                 "កំណែថ្មី v$versionName (Build $versionCode) — កំណែត្រៀមចេញផ្សាយ RC3"
                             versionName.contains("rc.2", ignoreCase = true) ->
@@ -271,6 +273,8 @@ fun WhatsNewModal(
                         }
                     } else {
                         when {
+                            versionName.contains("rc.4", ignoreCase = true) ->
+                                "What's New in v$versionName — Release Candidate 4"
                             versionName.contains("rc.3", ignoreCase = true) ->
                                 "What's New in v$versionName — Release Candidate 3"
                             versionName.contains("rc.2", ignoreCase = true) ->
@@ -296,33 +300,33 @@ fun WhatsNewModal(
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 WhatsNewItem(
-                    icon = Icons.Default.FaceRetouchingNatural,
-                    iconTint = AccentPurple,
-                    title = if (isKhmer) "មុខងារ Beauty កាមេរ៉ា (Off / Subtle / Pro)" else "Camera Beauty Mode & Adjustable Glow Slider",
-                    description = if (isKhmer)
-                        "បន្ថែមការថតរូបស្បែកម៉ត់ ពន្លឺធម្មជាតិ ភ្លឺថ្លាស្វ័យប្រវត្តិ និងកាត់បន្ថយស្នាមជាមួយប៊ូតុង Off / Subtle / Pro និងគ្រាប់រំកិល 0–100% លើ HUD និង Pro Drawer។"
-                    else
-                        "Smooth skin, natural pearlescent glow, auto tone brightening, and blemish softening on capture—controlled via Off / Subtle / Pro pills and a 0–100% slider in the HUD and Pro drawer."
-                )
-
-                WhatsNewItem(
-                    icon = Icons.Default.NightsStay,
-                    iconTint = AccentAmber,
-                    title = if (isKhmer) "ជួសជុល Night Mode កាមេរ៉ា & បង្ហាញការកាន់ឱ្យនឹង" else "Upgraded Night Mode & Low-Light Noise Fix",
-                    description = if (isKhmer)
-                        "បន្ថែមប៊ូតុង Night Mode ផ្ទាល់ កាត់បន្ថយ Noise ពណ៌ និងពណ៌បៃតង/លឿងក្នុងស្រមោលងងឹត កែលម្អពន្លឺអេក្រង់កាមេរ៉ា ការពារ Highlight និងបង្ហាញសូចនាករកាន់ឱ្យនឹង។"
-                    else
-                        "Dedicated Night toggle, deeper YCbCr shadow chroma denoising, automatic shadow color-cast neutralization, dark viewfinder EV balance, highlight protection, and steady-hold HUD indicator."
-                )
-
-                WhatsNewItem(
-                    icon = Icons.Default.Verified,
+                    icon = Icons.Default.PhotoCamera,
                     iconTint = AccentCyan,
-                    title = if (isKhmer) "អក្សរ Shot-On ២ បន្ទាត់ & សុវត្ថិភាព Biometric/EXIF" else "2-Line Frame Stamps, EXIF Privacy & App Lock",
+                    title = if (isKhmer) "ស្ថិរភាព CameraX & Quick Review រលូនជាងមុន" else "CameraX ResolutionSelector & Quick Review Stability",
                     description = if (isKhmer)
-                        "រក្សាទុកអក្សរ Shot-On វែង ២ បន្ទាត់ក្នុងស៊ុម លុបទិន្នន័យ EXIF/GPS ពេលនាំចេញ និងការពារជាមួយ Biometric ឬ Studio PIN។"
+                        "ធ្វើបច្ចុប្បន្នភាព CameraX ImageAnalysis ប្រើ ResolutionSelector កាត់បន្ថយការបង្កើតអង្គចងចាំឡើងវិញ បំបាត់ការកាត់អក្សរ Quick Review និងបើក Editor ភ្លាមៗ។"
                     else
-                        "Includes RC2 auto-scaling 2-line Shot-On frame stamps, automatic JPEG APP1 EXIF/GPS scrubbing, strict HTTPS feeds, and Biometric/PIN App Lock."
+                        "Migrated CameraX analysis to ResolutionSelector with reusable luminance buffers, fixed Quick Review badge wrapping, and eliminated post-capture Editor handoff delays."
+                )
+
+                WhatsNewItem(
+                    icon = Icons.Default.Compare,
+                    iconTint = AccentPurple,
+                    title = if (isKhmer) "ប្រៀបធៀបរូបដើម Tap/Hold និងកែលម្អ Undo/Proxy" else "Tap/Hold Original Compare, Undo Cap & Proxy Flush",
+                    description = if (isKhmer)
+                        "បន្ថែមមុខងារចុចដើម្បីជាប់ ឬសង្កត់ដើម្បីមើលរូបដើម កម្រិត Redo/Undo រហូតដល់ 5 ជំហាន ការផ្ទុករូបច្បាស់ភ្លាមពេលប្តូរ Tab និងដកការប្រៀបធៀបស្វ័យប្រវត្តិពេល Crop។"
+                    else
+                        "Instant dual Tap-to-Toggle + Hold-to-Peek Original compare, bounded 5-step Undo/Redo working bitmaps, automatic full-res proxy flush on tab change, and clean Crop/Retouch reset."
+                )
+
+                WhatsNewItem(
+                    icon = Icons.Default.Security,
+                    iconTint = AccentAmber,
+                    title = if (isKhmer) "ស្ទ្រីមលុប EXIF សន្សំអង្គចងចាំ App Lock & ប៊ូតុង 48dp" else "Streaming EXIF Scrubbing, App Lock & 48dp Ergonomics",
+                    description = if (isKhmer)
+                        "លុបសញ្ញា EXIF APP1 ដោយស្ទ្រីមពេលរក្សាទុកដើម្បីសន្សំ RAM, ការពារ App Lock ពេលបើក Gallery/Settings និងពង្រីកទំហំប៉ះគ្រប់ប៊ូតុងយ៉ាងតិច 48dp។"
+                    else
+                        "Zero-copy streaming JPEG EXIF/COM scrubbing during export, clean App Lock suppression on Photo Picker & share sheets, and 48dp minimum touch targets across Editor, Camera, Home & Settings."
                 )
             }
 
@@ -407,6 +411,13 @@ fun WhatsNewModal(
                 Column {
                     Spacer(modifier = Modifier.height(10.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        WhatsNewItem(
+                            icon = Icons.Default.FaceRetouchingNatural,
+                            iconTint = AccentPurple,
+                            title = "v3.0.0-rc.3: Camera Beauty Mode & Upgraded Night Mode",
+                            description = "Beauty Mode (Off/Subtle/Pro + 0–100% glow/blemish slider), dedicated Night Mode toggle, low-light YCbCr chroma denoising, shadow color-cast neutralization, highlight protection, and steady-hold HUD."
+                        )
+
                         WhatsNewItem(
                             icon = Icons.Default.Security,
                             iconTint = AccentCyan,

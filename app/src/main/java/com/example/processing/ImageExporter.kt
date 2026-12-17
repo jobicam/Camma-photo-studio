@@ -11,7 +11,9 @@ import android.os.Environment
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
 import com.example.model.SavedImageInfo
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import java.io.BufferedOutputStream
 import java.io.ByteArrayOutputStream
@@ -73,79 +75,86 @@ object ImageExporter {
             val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, contentValues)
                 ?: return@withContext Result.failure(Exception("Could not create MediaStore entry in Pictures/Camma"))
 
-            var bytesWritten = 0L
+            try {
+                var bytesWritten = 0L
 
-            val openedStream = resolver.openOutputStream(uri)
-            if (openedStream == null) {
-                runCatching { resolver.delete(uri, null, null) }
-                return@withContext Result.failure(Exception("Unable to open output stream for saved image"))
-            }
-
-            openedStream.use { rawStream: OutputStream ->
-                val bufferedStream = BufferedOutputStream(rawStream, 32 * 1024)
-                val countingStream = CountingOutputStream(bufferedStream)
-                val success = writeEncodedBitmap(
-                    bitmap = finalBitmap,
-                    format = format,
-                    quality = quality,
-                    stripSensitiveExif = stripSensitiveExif,
-                    output = countingStream
-                )
-                countingStream.flush()
-                bytesWritten = countingStream.bytesWritten
-
-                if (!success) {
+                val openedStream = resolver.openOutputStream(uri)
+                if (openedStream == null) {
                     runCatching { resolver.delete(uri, null, null) }
-                    return@withContext Result.failure(Exception("Failed to compress and save image to gallery"))
+                    return@withContext Result.failure(Exception("Unable to open output stream for saved image"))
                 }
-            }
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                contentValues.clear()
-                contentValues.put(MediaStore.MediaColumns.IS_PENDING, 0)
-                try {
+                openedStream.use { rawStream: OutputStream ->
+                    val bufferedStream = BufferedOutputStream(rawStream, 32 * 1024)
+                    val countingStream = CountingOutputStream(bufferedStream)
+                    val success = writeEncodedBitmap(
+                        bitmap = finalBitmap,
+                        format = format,
+                        quality = quality,
+                        stripSensitiveExif = stripSensitiveExif,
+                        output = countingStream
+                    )
+                    countingStream.flush()
+                    bytesWritten = countingStream.bytesWritten
+
+                    if (!success) {
+                        runCatching { resolver.delete(uri, null, null) }
+                        return@withContext Result.failure(Exception("Failed to compress and save image to gallery"))
+                    }
+                }
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    contentValues.clear()
+                    contentValues.put(MediaStore.MediaColumns.IS_PENDING, 0)
                     resolver.update(uri, contentValues, null, null)
-                } catch (e: Exception) {
-                    runCatching { resolver.delete(uri, null, null) }
-                    return@withContext Result.failure(e)
-                }
-            } else {
-                // Pre-Android 10: resolve real filesystem path if present and trigger MediaScanner
-                try {
-                    val filePath = resolver.query(
-                        uri,
-                        arrayOf(MediaStore.Images.Media.DATA),
-                        null,
-                        null,
-                        null
-                    )?.use { cursor ->
-                        if (cursor.moveToFirst()) cursor.getString(0) else null
-                    }
-                    if (!filePath.isNullOrBlank()) {
-                        MediaScannerConnection.scanFile(
-                            context,
-                            arrayOf(filePath),
-                            arrayOf(mimeType),
+                } else {
+                    // Pre-Android 10: resolve real filesystem path if present and trigger MediaScanner
+                    try {
+                        val filePath = resolver.query(
+                            uri,
+                            arrayOf(MediaStore.Images.Media.DATA),
+                            null,
+                            null,
                             null
-                        )
+                        )?.use { cursor ->
+                            if (cursor.moveToFirst()) cursor.getString(0) else null
+                        }
+                        if (!filePath.isNullOrBlank()) {
+                            MediaScannerConnection.scanFile(
+                                context,
+                                arrayOf(filePath),
+                                arrayOf(mimeType),
+                                null
+                            )
+                        }
+                    } catch (_: Exception) {
+                        // Non-fatal if legacy scan fails
                     }
-                } catch (_: Exception) {
-                    // Non-fatal if legacy scan fails
                 }
+
+                val info = SavedImageInfo(
+                    uri = uri,
+                    filename = filename,
+                    albumPath = ALBUM_DIRECTORY,
+                    mimeType = mimeType,
+                    width = finalBitmap.width,
+                    height = finalBitmap.height,
+                    fileSizeBytes = bytesWritten,
+                    savedTimestamp = System.currentTimeMillis()
+                )
+
+                Result.success(info)
+            } catch (c: CancellationException) {
+                withContext(NonCancellable) {
+                    runCatching { resolver.delete(uri, null, null) }
+                }
+                throw c
+            } catch (e: Exception) {
+                runCatching { resolver.delete(uri, null, null) }
+                Result.failure(e)
             }
-
-            val info = SavedImageInfo(
-                uri = uri,
-                filename = filename,
-                albumPath = ALBUM_DIRECTORY,
-                mimeType = mimeType,
-                width = finalBitmap.width,
-                height = finalBitmap.height,
-                fileSizeBytes = bytesWritten,
-                savedTimestamp = System.currentTimeMillis()
-            )
-
-            Result.success(info)
+        } catch (c: CancellationException) {
+            throw c
         } catch (e: Exception) {
             Result.failure(e)
         } finally {
@@ -219,12 +228,10 @@ object ImageExporter {
         if (!stripSensitiveExif || format != Bitmap.CompressFormat.JPEG) {
             return bitmap.compress(format, quality, output)
         }
-        val buffer = ByteArrayOutputStream(64 * 1024)
-        val ok = bitmap.compress(Bitmap.CompressFormat.JPEG, quality, buffer)
-        if (!ok) return false
-        val cleaned = stripJpegApp1AndCommentMarkers(buffer.toByteArray())
-        output.write(cleaned)
-        return true
+        val strippingStream = JpegApp1AndComStrippingOutputStream(output)
+        val ok = bitmap.compress(Bitmap.CompressFormat.JPEG, quality, strippingStream)
+        strippingStream.finishHeadersIfIncomplete()
+        return ok
     }
 
     /**
@@ -236,47 +243,165 @@ object ImageExporter {
             return jpegBytes
         }
         val out = ByteArrayOutputStream(jpegBytes.size)
-        out.write(0xFF)
-        out.write(0xD8)
-
-        var pos = 2
-        while (pos + 1 < jpegBytes.size) {
-            while (pos < jpegBytes.size && jpegBytes[pos] != 0xFF.toByte()) {
-                pos++
-            }
-            while (pos + 1 < jpegBytes.size && jpegBytes[pos + 1] == 0xFF.toByte()) {
-                pos++
-            }
-            if (pos + 1 >= jpegBytes.size) break
-
-            val marker = jpegBytes[pos + 1].toInt() and 0xFF
-            // Start of Scan (0xDA) or End of Image (0xD9): copy remainder verbatim
-            if (marker == 0xDA || marker == 0xD9) {
-                out.write(jpegBytes, pos, jpegBytes.size - pos)
-                break
-            }
-            // Standalone markers without length field
-            if (marker == 0x00 || marker == 0x01 || marker in 0xD0..0xD8) {
-                out.write(jpegBytes, pos, 2)
-                pos += 2
-                continue
-            }
-            if (pos + 3 >= jpegBytes.size) {
-                out.write(jpegBytes, pos, jpegBytes.size - pos)
-                break
-            }
-            val segLen = ((jpegBytes[pos + 2].toInt() and 0xFF) shl 8) or (jpegBytes[pos + 3].toInt() and 0xFF)
-            if (segLen < 2 || pos + 2 + segLen > jpegBytes.size) {
-                out.write(jpegBytes, pos, jpegBytes.size - pos)
-                break
-            }
-            // Strip APP1 (0xE1: EXIF/GPS/XMP) and COM (0xFE: comments)
-            if (marker != 0xE1 && marker != 0xFE) {
-                out.write(jpegBytes, pos, 2 + segLen)
-            }
-            pos += 2 + segLen
-        }
+        val stripper = JpegApp1AndComStrippingOutputStream(out)
+        stripper.write(jpegBytes, 0, jpegBytes.size)
+        stripper.finishHeadersIfIncomplete()
         return out.toByteArray()
+    }
+
+    /**
+     * Single-pass streaming OutputStream wrapper that removes JPEG APP1 (0xE1) and COM (0xFE)
+     * metadata segments on the fly during Bitmap.compress() with zero full-buffer duplication.
+     */
+    internal class JpegApp1AndComStrippingOutputStream(
+        private val target: OutputStream
+    ) : OutputStream() {
+        private var stage = STAGE_EXPECT_SOI_0
+        private var pendingMarker = 0
+        private var pendingLenHigh = 0
+        private var remainingPayload = 0
+        private var skipCurrentSegment = false
+
+        override fun write(b: Int) {
+            val single = byteArrayOf(b.toByte())
+            write(single, 0, 1)
+        }
+
+        override fun write(b: ByteArray, off: Int, len: Int) {
+            if (off < 0 || len < 0 || off + len > b.size) {
+                throw IndexOutOfBoundsException("offset=$off len=$len size=${b.size}")
+            }
+            if (len == 0) return
+
+            var i = off
+            val end = off + len
+            while (i < end) {
+                when (stage) {
+                    STAGE_PASSTHROUGH -> {
+                        target.write(b, i, end - i)
+                        return
+                    }
+                    STAGE_HANDLE_PAYLOAD -> {
+                        val take = minOf(remainingPayload, end - i)
+                        if (!skipCurrentSegment && take > 0) {
+                            target.write(b, i, take)
+                        }
+                        remainingPayload -= take
+                        i += take
+                        if (remainingPayload == 0) {
+                            stage = STAGE_SCAN_MARKER_FF
+                        }
+                    }
+                    else -> {
+                        val v = b[i].toInt() and 0xFF
+                        i++
+                        when (stage) {
+                            STAGE_EXPECT_SOI_0 -> {
+                                if (v == 0xFF) {
+                                    stage = STAGE_EXPECT_SOI_1
+                                } else {
+                                    target.write(v)
+                                    stage = STAGE_PASSTHROUGH
+                                }
+                            }
+                            STAGE_EXPECT_SOI_1 -> {
+                                if (v == 0xD8) {
+                                    target.write(0xFF)
+                                    target.write(0xD8)
+                                    stage = STAGE_SCAN_MARKER_FF
+                                } else {
+                                    target.write(0xFF)
+                                    target.write(v)
+                                    stage = STAGE_PASSTHROUGH
+                                }
+                            }
+                            STAGE_SCAN_MARKER_FF -> {
+                                if (v == 0xFF) {
+                                    stage = STAGE_SCAN_MARKER_CODE
+                                } else {
+                                    target.write(v)
+                                    stage = STAGE_PASSTHROUGH
+                                }
+                            }
+                            STAGE_SCAN_MARKER_CODE -> {
+                                when {
+                                    v == 0xFF -> {
+                                        // Consume repeated 0xFF pad bytes before marker code
+                                    }
+                                    v == 0xDA || v == 0xD9 -> {
+                                        target.write(0xFF)
+                                        target.write(v)
+                                        stage = STAGE_PASSTHROUGH
+                                    }
+                                    v == 0x00 || v == 0x01 || v in 0xD0..0xD8 -> {
+                                        target.write(0xFF)
+                                        target.write(v)
+                                        stage = STAGE_SCAN_MARKER_FF
+                                    }
+                                    else -> {
+                                        pendingMarker = v
+                                        stage = STAGE_READ_LEN_HIGH
+                                    }
+                                }
+                            }
+                            STAGE_READ_LEN_HIGH -> {
+                                pendingLenHigh = v
+                                stage = STAGE_READ_LEN_LOW
+                            }
+                            STAGE_READ_LEN_LOW -> {
+                                val segLen = (pendingLenHigh shl 8) or v
+                                if (segLen < 2) {
+                                    target.write(0xFF)
+                                    target.write(pendingMarker)
+                                    target.write(pendingLenHigh)
+                                    target.write(v)
+                                    stage = STAGE_PASSTHROUGH
+                                } else {
+                                    skipCurrentSegment = (pendingMarker == 0xE1 || pendingMarker == 0xFE)
+                                    if (!skipCurrentSegment) {
+                                        target.write(0xFF)
+                                        target.write(pendingMarker)
+                                        target.write(pendingLenHigh)
+                                        target.write(v)
+                                    }
+                                    remainingPayload = segLen - 2
+                                    stage = if (remainingPayload > 0) STAGE_HANDLE_PAYLOAD else STAGE_SCAN_MARKER_FF
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        fun finishHeadersIfIncomplete() {
+            when (stage) {
+                STAGE_EXPECT_SOI_1, STAGE_SCAN_MARKER_CODE -> target.write(0xFF)
+                STAGE_READ_LEN_HIGH -> {
+                    target.write(0xFF)
+                    target.write(pendingMarker)
+                }
+            }
+            stage = STAGE_PASSTHROUGH
+        }
+
+        override fun flush() = target.flush()
+
+        override fun close() {
+            finishHeadersIfIncomplete()
+            target.close()
+        }
+
+        private companion object {
+            const val STAGE_EXPECT_SOI_0 = 0
+            const val STAGE_EXPECT_SOI_1 = 1
+            const val STAGE_SCAN_MARKER_FF = 2
+            const val STAGE_SCAN_MARKER_CODE = 3
+            const val STAGE_READ_LEN_HIGH = 4
+            const val STAGE_READ_LEN_LOW = 5
+            const val STAGE_HANDLE_PAYLOAD = 6
+            const val STAGE_PASSTHROUGH = 7
+        }
     }
 
     private fun scaleBitmapIfNeeded(bitmap: Bitmap, maxDimension: Int?): Bitmap {

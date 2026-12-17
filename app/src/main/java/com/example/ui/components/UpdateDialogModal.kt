@@ -88,6 +88,7 @@ fun UpdateCheckerModal(
     lang: AppLanguage = AppLanguage.SYSTEM,
     onCheckAgain: () -> Unit,
     onOpenWhatsNew: () -> Unit,
+    onBeforeExternalLaunch: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -349,6 +350,7 @@ fun UpdateCheckerModal(
                     val openBrowserAction = {
                         if (customLinkEnabled) {
                             try {
+                                onBeforeExternalLaunch()
                                 context.startActivity(
                                     AppUpdateChecker.createOpenReleasePageIntent(resolvedReleaseUrl)
                                 )
@@ -680,11 +682,13 @@ fun ActiveBetaReleaseCard(
     onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    val isRc3 = BuildConfig.VERSION_NAME.contains("rc.3", ignoreCase = true)
-    val isRc2 = !isRc3 && BuildConfig.VERSION_NAME.contains("rc.2", ignoreCase = true)
-    val isRc1 = !isRc3 && !isRc2 && BuildConfig.VERSION_NAME.contains("rc.", ignoreCase = true)
+    val isRc4 = BuildConfig.VERSION_NAME.contains("rc.4", ignoreCase = true)
+    val isRc3 = !isRc4 && BuildConfig.VERSION_NAME.contains("rc.3", ignoreCase = true)
+    val isRc2 = !isRc4 && !isRc3 && BuildConfig.VERSION_NAME.contains("rc.2", ignoreCase = true)
+    val isRc1 = !isRc4 && !isRc3 && !isRc2 && BuildConfig.VERSION_NAME.contains("rc.", ignoreCase = true)
     val isBeta5 = BuildConfig.VERSION_NAME.contains("beta.5", ignoreCase = true)
     val cardTag = when {
+        isRc4 -> "rc4_active_release_card"
         isRc3 -> "rc3_active_release_card"
         isRc2 -> "rc2_active_release_card"
         isRc1 -> "rc1_active_release_card"
@@ -692,6 +696,7 @@ fun ActiveBetaReleaseCard(
         else -> "beta4_active_release_card"
     }
     val cardTitle = when {
+        isRc4 -> AppStrings.rc4ActiveTitle(lang)
         isRc3 -> AppStrings.rc3ActiveTitle(lang)
         isRc2 -> AppStrings.rc2ActiveTitle(lang)
         isRc1 -> AppStrings.rc1ActiveTitle(lang)
@@ -699,6 +704,7 @@ fun ActiveBetaReleaseCard(
         else -> AppStrings.beta4ActiveTitle(lang)
     }
     val cardBadge = when {
+        isRc4 -> AppStrings.rc4ActiveBadge(lang)
         isRc3 -> AppStrings.rc3ActiveBadge(lang)
         isRc2 -> AppStrings.rc2ActiveBadge(lang)
         isRc1 -> AppStrings.rc1ActiveBadge(lang)
@@ -706,6 +712,7 @@ fun ActiveBetaReleaseCard(
         else -> AppStrings.beta4ActiveBadge(lang)
     }
     val cardSummary = when {
+        isRc4 -> AppStrings.rc4ActiveSummary(lang)
         isRc3 -> AppStrings.rc3ActiveSummary(lang)
         isRc2 -> AppStrings.rc2ActiveSummary(lang)
         isRc1 -> AppStrings.rc1ActiveSummary(lang)

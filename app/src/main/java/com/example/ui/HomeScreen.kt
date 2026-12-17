@@ -1041,6 +1041,7 @@ fun HomeScreen(
                 lang = lang,
                 onCheckAgain = { viewModel.checkForUpdates(openDialog = true) },
                 onOpenWhatsNew = { showWhatsNew = true },
+                onBeforeExternalLaunch = { viewModel.suppressNextBackgroundLock() },
                 onDismiss = { viewModel.dismissUpdateDialog() }
             )
         }
@@ -1096,6 +1097,7 @@ fun HomeScreen(
                 onUpdateConfig = { viewModel.updateBatchConfig(it) },
                 onStartExport = { viewModel.startBatchExport() },
                 onCancelExport = { viewModel.cancelBatchExport() },
+                onBeforeOpenPicker = { viewModel.suppressNextBackgroundLock() },
                 onDismiss = { viewModel.closeBatchExportModal() }
             )
         }
@@ -1105,11 +1107,14 @@ fun HomeScreen(
             SaveSuccessModal(
                 savedInfo = uiState.savedImageInfo!!,
                 lang = lang,
+                onBeforeExternalLaunch = { viewModel.suppressNextBackgroundLock() },
                 onShare = {
                     viewModel.shareImage { shareIntent ->
                         try {
+                            viewModel.suppressNextBackgroundLock()
                             context.startActivity(shareIntent)
                         } catch (_: Exception) {
+                            viewModel.clearBackgroundLockSuppression()
                             Toast.makeText(
                                 context,
                                 com.example.util.AppStrings.statusShareFailed(lang, null),
@@ -1460,6 +1465,7 @@ private fun ActiveSessionCard(
                         horizontalArrangement = Arrangement.Center,
                         modifier = Modifier
                             .weight(1f)
+                            .minimumInteractiveComponentSize()
                             .heightIn(min = 40.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .background(AccentCyan)
@@ -1477,6 +1483,7 @@ private fun ActiveSessionCard(
                             fontWeight = FontWeight.Bold,
                             color = Color.Black,
                             maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             softWrap = false
                         )
                         Spacer(modifier = Modifier.width(5.dp))
@@ -1802,7 +1809,8 @@ private fun StudioActionCard(
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
             color = TextPrimary,
-            maxLines = 1
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
 
         Spacer(modifier = Modifier.height(2.dp))
@@ -1811,7 +1819,8 @@ private fun StudioActionCard(
             text = subtitle,
             fontSize = 11.sp,
             color = TextSecondary,
-            maxLines = 1
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

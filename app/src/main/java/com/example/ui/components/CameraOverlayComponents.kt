@@ -651,6 +651,7 @@ fun FocusReticleOverlay(
                     val canIncrease = exposureIndex < exposureMax
                     Box(
                         modifier = Modifier
+                            .minimumInteractiveComponentSize()
                             .size(28.dp)
                             .clip(CircleShape)
                             .clickable(enabled = canDecrease) {
@@ -677,6 +678,7 @@ fun FocusReticleOverlay(
                     )
                     Box(
                         modifier = Modifier
+                            .minimumInteractiveComponentSize()
                             .size(28.dp)
                             .clip(CircleShape)
                             .clickable(enabled = canIncrease) {
@@ -802,6 +804,7 @@ fun CameraZoomPillBar(
             val isSelected = !showLiveCustomPill && closestPreset == preset
             Box(
                 modifier = Modifier
+                    .minimumInteractiveComponentSize()
                     .heightIn(min = 34.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .background(if (isSelected) AccentCyan else Color.Transparent)
@@ -1400,6 +1403,7 @@ fun CameraProControlDrawer(
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier
+                                        .minimumInteractiveComponentSize()
                                         .clip(RoundedCornerShape(8.dp))
                                         .clickable { onExposureChange(0) }
                                         .padding(horizontal = 6.dp, vertical = 2.dp)
@@ -1467,6 +1471,7 @@ private fun ProOptionChip(
 ) {
     Box(
         modifier = modifier
+            .minimumInteractiveComponentSize()
             .heightIn(min = 32.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(if (selected) accent else Color.White.copy(alpha = 0.08f))
@@ -1502,6 +1507,7 @@ private fun ProToggleChip(
 ) {
     Row(
         modifier = modifier
+            .minimumInteractiveComponentSize()
             .heightIn(min = 40.dp)
             .clip(RoundedCornerShape(11.dp))
             .background(if (checked) accent.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.06f))
@@ -1689,6 +1695,7 @@ fun CameraShotOnStampDrawer(
                     // Date toggle chip
                     Row(
                         modifier = Modifier
+                            .minimumInteractiveComponentSize()
                             .heightIn(min = 32.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .background(
@@ -1870,6 +1877,7 @@ fun CameraShotOnStampDrawer(
                 val isDeviceSelected = stamp.label.equals(deviceLabel, ignoreCase = true)
                 Row(
                     modifier = Modifier
+                        .minimumInteractiveComponentSize()
                         .heightIn(min = 44.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(
@@ -2261,6 +2269,7 @@ fun CameraQuickReviewOverlay(
             ) {
                 Box(
                     modifier = Modifier
+                        .weight(1f, fill = false)
                         .clip(RoundedCornerShape(14.dp))
                         .background(Color(0xCC12151E))
                         .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(14.dp))
@@ -2277,6 +2286,7 @@ fun CameraQuickReviewOverlay(
                 }
 
                 if (reviewZoom > 1.05f) {
+                    Spacer(modifier = Modifier.width(8.dp))
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(12.dp))

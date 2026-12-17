@@ -615,6 +615,10 @@ class PhotoEditorViewModel @JvmOverloads constructor(
         suppressNextBackgroundLockFlag = true
     }
 
+    fun clearBackgroundLockSuppression() {
+        suppressNextBackgroundLockFlag = false
+    }
+
     fun unlockStudio() {
         _uiState.update { it.copy(isAppLocked = false) }
     }
@@ -1228,6 +1232,17 @@ class PhotoEditorViewModel @JvmOverloads constructor(
         if (redoStack.size > 10) {
             redoStack.removeAt(0)
         }
+        while (redoStack.size > 1) {
+            val distinctRedoWorkingCount = redoStack.asSequence()
+                .map { System.identityHashCode(it.workingBitmap) }
+                .distinct()
+                .count()
+            if (distinctRedoWorkingCount > 5) {
+                redoStack.removeAt(0)
+            } else {
+                break
+            }
+        }
 
         val previous = undoStack.removeAt(undoStack.lastIndex)
         previewWorkingBitmap = null
@@ -1298,6 +1313,17 @@ class PhotoEditorViewModel @JvmOverloads constructor(
         if (undoStack.size > 10) {
             undoStack.removeAt(0)
         }
+        while (undoStack.size > 1) {
+            val distinctUndoWorkingCount = undoStack.asSequence()
+                .map { System.identityHashCode(it.workingBitmap) }
+                .distinct()
+                .count()
+            if (distinctUndoWorkingCount > 5) {
+                undoStack.removeAt(0)
+            } else {
+                break
+            }
+        }
 
         val next = redoStack.removeAt(redoStack.lastIndex)
         previewWorkingBitmap = null
@@ -1335,12 +1361,18 @@ class PhotoEditorViewModel @JvmOverloads constructor(
     }
 
     fun selectTab(tab: EditorTab) {
+        val currentState = _uiState.value
+        val needsProxyFlush = continuousEditSnapshotted || currentState.isDisplayProxy
         continuousEditSnapshotted = false
         _uiState.update {
             it.copy(
                 activeTab = tab,
-                isSplitView = if (tab == EditorTab.RETOUCH || tab == EditorTab.CROP) false else it.isSplitView
+                isSplitView = if (tab == EditorTab.RETOUCH || tab == EditorTab.CROP) false else it.isSplitView,
+                isComparing = if (tab == EditorTab.RETOUCH || tab == EditorTab.CROP) false else it.isComparing
             )
+        }
+        if (needsProxyFlush) {
+            triggerRender(coalesce = false, forceFullRes = true)
         }
         if (tab == EditorTab.CURVES) {
             refreshCurvesHistogramIfNeeded()
@@ -3031,6 +3063,10 @@ class PhotoEditorViewModel @JvmOverloads constructor(
     // --- BEFORE / AFTER COMPARE ---
     fun setComparing(isComparing: Boolean) {
         _uiState.update { it.copy(isComparing = isComparing) }
+    }
+
+    fun toggleComparing() {
+        _uiState.update { it.copy(isComparing = !it.isComparing) }
     }
 
     fun toggleSplitView() {

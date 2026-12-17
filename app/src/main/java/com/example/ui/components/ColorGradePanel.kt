@@ -32,6 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -103,17 +104,19 @@ fun ColorGradePanel(
             .fillMaxWidth()
             .testTag("color_grade_panel")
     ) {
+        val isCompactHeight = constraints.hasBoundedHeight && maxHeight < 270.dp
         val wheelSize = if (constraints.hasBoundedHeight) {
-            (maxHeight - 130.dp).coerceIn(112.dp, 154.dp)
+            (maxHeight - 135.dp).coerceIn(104.dp, 154.dp)
         } else {
             154.dp
         }
+        val sectionGap = if (isCompactHeight) 4.dp else 6.dp
 
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 14.dp, vertical = 4.dp)
+                .padding(horizontal = 14.dp, vertical = if (isCompactHeight) 2.dp else 4.dp)
         ) {
         // Tone selector chips + Reset controls
         Row(
@@ -260,7 +263,7 @@ fun ColorGradePanel(
             }
         }
 
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(sectionGap))
 
         // Interactive Color Wheel + Luma/Balance/Mix Sliders
         Row(
@@ -280,7 +283,7 @@ fun ColorGradePanel(
 
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                verticalArrangement = Arrangement.spacedBy(0.dp)
             ) {
                 GradeSliderRow(
                     label = AppStrings.sliderLuminance(lang),
@@ -356,7 +359,7 @@ fun ColorGradePanel(
             }
         }
 
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(sectionGap))
 
         // Quick 1-Tap Cinematic Grade Presets Strip
         Row(
@@ -436,9 +439,11 @@ private fun GradeSliderRow(
     onEditFinished: () -> Unit,
     sliderTag: String
 ) {
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Box(modifier = Modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.TopCenter),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -477,7 +482,8 @@ private fun GradeSliderRow(
             ),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(30.dp)
+                .padding(top = 4.dp)
+                .minimumInteractiveComponentSize()
                 .testTag(sliderTag)
         )
     }

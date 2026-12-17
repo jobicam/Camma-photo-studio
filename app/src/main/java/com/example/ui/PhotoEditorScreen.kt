@@ -105,10 +105,12 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -119,6 +121,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -352,61 +355,64 @@ fun PhotoEditorScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .then(
-                                if (isLandscapeSideBySide) Modifier.horizontalScroll(rememberScrollState())
-                                else Modifier
-                            ),
-                        horizontalArrangement = if (isLandscapeSideBySide) {
-                            Arrangement.spacedBy(6.dp)
-                        } else {
-                            Arrangement.SpaceBetween
-                        },
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         // Smart Scene / Subject Enhance pill
                         val smartActive = uiState.smartEnhance.hasVisibleEffect || uiState.isMagicEnhanced
-                        Row(
+                        Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(DarkroomGlass)
-                                .border(
-                                    1.dp,
-                                    if (smartActive) AccentCyan.copy(alpha = 0.65f) else DarkroomPillBorder,
-                                    RoundedCornerShape(18.dp)
-                                )
+                                .minimumInteractiveComponentSize()
                                 .bounceClickable(pressedScale = 0.94f) { showSmartEnhanceSheet = true }
-                                .padding(horizontal = 10.dp, vertical = 5.dp)
                                 .testTag("smart_enhance_pill"),
-                            verticalAlignment = Alignment.CenterVertically
+                            contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.AutoAwesome,
-                                contentDescription = AppStrings.smartEnhanceTitle(lang),
-                                tint = if (smartActive) AccentCyan else AccentAmber,
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Spacer(modifier = Modifier.width(5.dp))
-                            val pillText = if (uiState.smartEnhance.mode != com.example.model.SmartEnhanceMode.OFF) {
-                                "${AppStrings.smartSceneLabel(uiState.smartEnhance.detectedScene, lang)} • ${(uiState.smartEnhance.intensity * 100).toInt()}%"
-                            } else {
-                                AppStrings.smartSceneLabel(uiState.smartEnhance.detectedScene, lang)
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(DarkroomGlass)
+                                    .border(
+                                        1.dp,
+                                        if (smartActive) AccentCyan.copy(alpha = 0.65f) else DarkroomPillBorder,
+                                        RoundedCornerShape(18.dp)
+                                    )
+                                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.AutoAwesome,
+                                    contentDescription = AppStrings.smartEnhanceTitle(lang),
+                                    tint = if (smartActive) AccentCyan else AccentAmber,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Spacer(modifier = Modifier.width(5.dp))
+                                val pillText = if (uiState.smartEnhance.mode != com.example.model.SmartEnhanceMode.OFF) {
+                                    "${AppStrings.smartSceneLabel(uiState.smartEnhance.detectedScene, lang)} • ${(uiState.smartEnhance.intensity * 100).toInt()}%"
+                                } else {
+                                    AppStrings.smartSceneLabel(uiState.smartEnhance.detectedScene, lang)
+                                }
+                                Text(
+                                    text = pillText,
+                                    color = if (smartActive) AccentCyan else TextPrimary,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    softWrap = false
+                                )
                             }
-                            Text(
-                                text = pillText,
-                                color = if (smartActive) AccentCyan else TextPrimary,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                softWrap = false
-                            )
                         }
 
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        // Save Editable Project Pill
+                        Box(
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .bounceClickable(pressedScale = 0.94f) { showSaveProjectDialog = true }
+                                .testTag("save_project_pill"),
+                            contentAlignment = Alignment.Center
                         ) {
-                            // Save Editable Project Pill
-                            Box(
+                            Row(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(18.dp))
                                     .background(DarkroomGlass)
@@ -415,80 +421,79 @@ fun PhotoEditorScreen(
                                         if (uiState.currentProjectId != null) AccentCyan.copy(alpha = 0.45f) else DarkroomPillBorder,
                                         RoundedCornerShape(18.dp)
                                     )
-                                    .bounceClickable(pressedScale = 0.94f) { showSaveProjectDialog = true }
-                                    .padding(horizontal = 9.dp, vertical = 5.dp)
-                                    .testTag("save_project_pill"),
-                                contentAlignment = Alignment.Center
+                                    .padding(horizontal = 9.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = Icons.Default.BookmarkAdd,
-                                        contentDescription = AppStrings.saveProjectBtn(lang),
-                                        tint = AccentCyan,
-                                        modifier = Modifier.size(12.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = AppStrings.saveProjectBtn(lang),
-                                        color = TextPrimary,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
+                                Icon(
+                                    imageVector = Icons.Default.BookmarkAdd,
+                                    contentDescription = AppStrings.saveProjectBtn(lang),
+                                    tint = AccentCyan,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = AppStrings.saveProjectBtn(lang),
+                                    color = TextPrimary,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    softWrap = false
+                                )
+                            }
+                        }
+
+                        // Compact Canvas Metadata & Active Look Pill
+                        activeBmp?.let { bmp ->
+                            val lookName = uiState.activeLut?.name
+                                ?: if (uiState.activePreset != com.example.model.FilterPresets.NONE) uiState.activePreset.name else null
+                            val infoLabel = buildString {
+                                append("${bmp.width}×${bmp.height}")
+                                if (lookName != null) {
+                                    append(" • ")
+                                    append(lookName)
+                                } else if (activeEditsCount > 0) {
+                                    append(" • ")
+                                    append(AppStrings.activeEditsCount(activeEditsCount, lang))
                                 }
                             }
-
-                            // Compact Canvas Metadata & Active Look Pill
-                            activeBmp?.let { bmp ->
-                                val lookName = uiState.activeLut?.name
-                                    ?: if (uiState.activePreset != com.example.model.FilterPresets.NONE) uiState.activePreset.name else null
-                                val infoLabel = buildString {
-                                    append("${bmp.width}×${bmp.height}")
-                                    if (lookName != null) {
-                                        append(" • ")
-                                        append(lookName)
-                                    } else if (activeEditsCount > 0) {
-                                        append(" • ")
-                                        append(AppStrings.activeEditsCount(activeEditsCount, lang))
-                                    }
-                                }
-                                Row(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(18.dp))
-                                        .background(DarkroomGlass)
-                                        .border(
-                                            1.dp,
-                                            if (activeEditsCount > 0) AccentCyan.copy(alpha = 0.45f) else DarkroomPillBorder,
-                                            RoundedCornerShape(18.dp)
-                                        )
-                                        .padding(horizontal = 10.dp, vertical = 5.dp)
-                                        .testTag("canvas_info_badge"),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    if (activeEditsCount > 0) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(6.dp)
-                                                .background(AccentCyan, CircleShape)
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                    }
-                                    Text(
-                                        text = infoLabel,
-                                        color = TextPrimary,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        softWrap = false
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(DarkroomGlass)
+                                    .border(
+                                        1.dp,
+                                        if (activeEditsCount > 0) AccentCyan.copy(alpha = 0.45f) else DarkroomPillBorder,
+                                        RoundedCornerShape(18.dp)
                                     )
+                                    .padding(horizontal = 10.dp, vertical = 5.dp)
+                                    .testTag("canvas_info_badge"),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (activeEditsCount > 0) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(6.dp)
+                                            .background(AccentCyan, CircleShape)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
                                 }
+                                Text(
+                                    text = infoLabel,
+                                    color = TextPrimary,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    softWrap = false
+                                )
                             }
                         }
                     }
                 }
 
-                // Hold to Compare floating pill
+                // Dual-mode Compare pill: Tap to toggle Original OR Hold-to-Peek
+                val latestIsComparing by rememberUpdatedState(uiState.isComparing)
                 val compareScale by animateFloatAsState(
                     targetValue = if (uiState.isComparing) 0.93f else 1f,
                     animationSpec = StudioMotion.PressSpring,
@@ -509,36 +514,62 @@ fun PhotoEditorScreen(
                 ) {
                     Box(
                         modifier = Modifier
+                            .minimumInteractiveComponentSize()
                             .graphicsLayer {
                                 scaleX = compareScale
                                 scaleY = compareScale
                             }
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(DarkroomGlass)
-                            .border(1.dp, compareBorder, RoundedCornerShape(24.dp))
                             .pointerInput(Unit) {
                                 detectTapGestures(
                                     onPress = {
-                                        viewModel.setComparing(true)
-                                        tryAwaitRelease()
-                                        viewModel.setComparing(false)
+                                        val wasComparing = latestIsComparing
+                                        if (wasComparing) {
+                                            tryAwaitRelease()
+                                            viewModel.setComparing(false)
+                                        } else {
+                                            viewModel.setComparing(true)
+                                            val releasedQuickly = kotlinx.coroutines.withTimeoutOrNull(240L) {
+                                                tryAwaitRelease()
+                                            } != null
+                                            if (!releasedQuickly) {
+                                                try {
+                                                    tryAwaitRelease()
+                                                } finally {
+                                                    viewModel.setComparing(false)
+                                                }
+                                            }
+                                        }
                                     }
                                 )
                             }
-                            .padding(horizontal = 14.dp, vertical = 8.dp)
                             .testTag("hold_to_compare_button"),
                         contentAlignment = Alignment.Center
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(DarkroomGlass)
+                                .border(1.dp, compareBorder, RoundedCornerShape(24.dp))
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Icon(
                                 imageVector = Icons.Default.Compare,
-                                contentDescription = AppStrings.holdOriginal(lang),
+                                contentDescription = if (uiState.isComparing) {
+                                    AppStrings.comparingOriginalLabel(lang)
+                                } else {
+                                    AppStrings.holdOriginal(lang)
+                                },
                                 tint = if (uiState.isComparing) AccentAmber else AccentCyan,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = AppStrings.holdOriginal(lang),
+                                text = if (uiState.isComparing) {
+                                    AppStrings.comparingOriginalLabel(lang)
+                                } else {
+                                    AppStrings.holdOriginal(lang)
+                                },
                                 color = if (uiState.isComparing) AccentAmber else TextPrimary,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -610,19 +641,25 @@ fun PhotoEditorScreen(
                         onApplyCustomPreset = { viewModel.applyCustomPreset(it) },
                         onShareCustomPreset = { preset ->
                             viewModel.shareCustomPreset(preset) { intent ->
+                                viewModel.suppressNextBackgroundLock()
                                 runCatching { context.startActivity(intent) }
+                                    .onFailure { viewModel.clearBackgroundLockSuppression() }
                             }
                         },
                         onDeleteCustomPreset = { viewModel.deleteCustomPreset(it) },
                         onShareLut = { lut ->
                             viewModel.shareLut(lut) { intent ->
+                                viewModel.suppressNextBackgroundLock()
                                 runCatching { context.startActivity(intent) }
+                                    .onFailure { viewModel.clearBackgroundLockSuppression() }
                             }
                         },
                         onDeleteLut = { viewModel.deleteCustomLut(it) },
                         onSavePresetClick = { showSavePresetDialog = true },
                         onImportPresetOrLutClick = {
-                            importPresetLutLauncher.launch(arrayOf("*/*"))
+                            viewModel.suppressNextBackgroundLock()
+                            runCatching { importPresetLutLauncher.launch(arrayOf("*/*")) }
+                                .onFailure { viewModel.clearBackgroundLockSuppression() }
                         }
                     )
                     EditorTab.RETOUCH -> RetouchPanel(
@@ -817,6 +854,7 @@ fun PhotoEditorScreen(
                             ) {
                                 Box(
                                     modifier = Modifier
+                                        .minimumInteractiveComponentSize()
                                         .fillMaxWidth()
                                         .height(34.dp)
                                         .bounceClickable(pressedScale = 0.94f) {
@@ -838,6 +876,7 @@ fun PhotoEditorScreen(
                                     verticalArrangement = Arrangement.Center,
                                     modifier = Modifier
                                         .padding(horizontal = 6.dp, vertical = 4.dp)
+                                        .minimumInteractiveComponentSize()
                                         .fillMaxWidth()
                                         .height(42.dp)
                                         .clip(RoundedCornerShape(12.dp))
@@ -884,6 +923,7 @@ fun PhotoEditorScreen(
                                         )
                                         Box(
                                             modifier = Modifier
+                                                .minimumInteractiveComponentSize()
                                                 .size(44.dp)
                                                 .clip(RoundedCornerShape(12.dp))
                                                 .background(if (isSelected) AccentCyan.copy(alpha = 0.16f) else Color.Transparent)
@@ -917,7 +957,8 @@ fun PhotoEditorScreen(
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .width(30.dp)
+                                            .minimumInteractiveComponentSize()
+                                            .width(34.dp)
                                             .height(44.dp)
                                             .clip(RoundedCornerShape(12.dp))
                                             .pointerInput(Unit) {
@@ -980,7 +1021,7 @@ fun PhotoEditorScreen(
                                                 onClick = { viewModel.selectTab(tab) },
                                                 interactionSource = tabInteraction,
                                                 modifier = Modifier
-                                                    .height(44.dp)
+                                                    .heightIn(min = 48.dp)
                                                     .pressBounce(tabInteraction, pressedScale = 0.92f)
                                                     .testTag("tab_${tab.name.lowercase()}")
                                             ) {
@@ -1015,38 +1056,44 @@ fun PhotoEditorScreen(
                                         }
                                     }
 
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.Center,
+                                    Box(
                                         modifier = Modifier
+                                            .minimumInteractiveComponentSize()
                                             .padding(start = 4.dp, end = 4.dp)
-                                            .height(34.dp)
-                                            .clip(RoundedCornerShape(11.dp))
-                                            .background(magicBg)
-                                            .border(1.dp, magicBorder, RoundedCornerShape(11.dp))
                                             .bounceClickable(
                                                 enabled = !uiState.isProcessing && uiState.workingBitmap != null,
                                                 pressedScale = 0.92f,
                                                 onClick = { viewModel.magicEnhance() }
                                             )
-                                            .padding(horizontal = 8.dp)
-                                            .testTag("magic_enhance_button")
+                                            .testTag("magic_enhance_button"),
+                                        contentAlignment = Alignment.Center
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Default.AutoFixHigh,
-                                            contentDescription = AppStrings.magicEnhance(lang),
-                                            tint = if (uiState.isMagicEnhanced) Color.Black else AccentCyan,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(
-                                            text = AppStrings.magicEnhanceShort(lang),
-                                            color = if (uiState.isMagicEnhanced) Color.Black else AccentCyan,
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.Center,
+                                            modifier = Modifier
+                                                .height(34.dp)
+                                                .clip(RoundedCornerShape(11.dp))
+                                                .background(magicBg)
+                                                .border(1.dp, magicBorder, RoundedCornerShape(11.dp))
+                                                .padding(horizontal = 8.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.AutoFixHigh,
+                                                contentDescription = AppStrings.magicEnhance(lang),
+                                                tint = if (uiState.isMagicEnhanced) Color.Black else AccentCyan,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                text = AppStrings.magicEnhanceShort(lang),
+                                                color = if (uiState.isMagicEnhanced) Color.Black else AccentCyan,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                        }
                                     }
                                 }
 
@@ -1119,9 +1166,11 @@ fun PhotoEditorScreen(
                 onToggleSplit = { viewModel.toggleSplitView() },
                 onShare = {
                     viewModel.shareImage { shareIntent ->
+                        viewModel.suppressNextBackgroundLock()
                         try {
                             context.startActivity(shareIntent)
                         } catch (_: Exception) {
+                            viewModel.clearBackgroundLockSuppression()
                             Toast.makeText(context, AppStrings.statusShareFailed(lang, null), Toast.LENGTH_SHORT).show()
                         }
                     }
@@ -1141,29 +1190,35 @@ fun PhotoEditorScreen(
                 .align(Alignment.TopStart)
                 .padding(14.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+            Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(DarkroomGlass)
-                    .border(1.dp, AccentCyan.copy(alpha = 0.55f), RoundedCornerShape(22.dp))
+                    .minimumInteractiveComponentSize()
                     .bounceClickable(pressedScale = 0.94f) { viewModel.setZenFocusMode(false) }
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
-                    .testTag("zen_exit_button")
+                    .testTag("zen_exit_button"),
+                contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = Icons.Default.Visibility,
-                    contentDescription = AppStrings.zenFocusExit(lang),
-                    tint = AccentCyan,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = AppStrings.zenFocusExit(lang),
-                    color = TextPrimary,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(DarkroomGlass)
+                        .border(1.dp, AccentCyan.copy(alpha = 0.55f), RoundedCornerShape(22.dp))
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Visibility,
+                        contentDescription = AppStrings.zenFocusExit(lang),
+                        tint = AccentCyan,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = AppStrings.zenFocusExit(lang),
+                        color = TextPrimary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
         }
 
@@ -1220,6 +1275,7 @@ fun PhotoEditorScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 48.dp)
                             .pointerInput(Unit) {
                                 var dragDelta = 0f
                                 detectVerticalDragGestures(
@@ -1478,6 +1534,7 @@ fun PhotoEditorScreen(
                 onOpenCamera = { viewModel.openCamera() },
                 onSelectSamplePortrait = { viewModel.loadSamplePhoto(isPortrait = true) },
                 onSelectSampleLandscape = { viewModel.loadSamplePhoto(isPortrait = false) },
+                onBeforeOpenPicker = { viewModel.suppressNextBackgroundLock() },
                 onImagePicked = { uri -> viewModel.loadFromUri(uri) }
             )
         }
@@ -1503,6 +1560,7 @@ fun PhotoEditorScreen(
                 lang = lang,
                 onCheckAgain = { viewModel.checkForUpdates(openDialog = true) },
                 onOpenWhatsNew = { showWhatsNew = true },
+                onBeforeExternalLaunch = { viewModel.suppressNextBackgroundLock() },
                 onDismiss = { viewModel.dismissUpdateDialog() }
             )
         }
@@ -1572,6 +1630,7 @@ fun PhotoEditorScreen(
                 customPresets = uiState.customPresets,
                 availableLuts = uiState.availableLuts,
                 lang = lang,
+                onBeforeOpenPicker = { viewModel.suppressNextBackgroundLock() },
                 onPickPhotos = { viewModel.setBatchUris(it) },
                 onUpdateConfig = { viewModel.updateBatchConfig(it) },
                 onStartExport = { viewModel.startBatchExport() },
@@ -1585,11 +1644,14 @@ fun PhotoEditorScreen(
             SaveSuccessModal(
                 savedInfo = uiState.savedImageInfo!!,
                 lang = lang,
+                onBeforeExternalLaunch = { viewModel.suppressNextBackgroundLock() },
                 onShare = {
                     viewModel.shareImage { shareIntent ->
+                        viewModel.suppressNextBackgroundLock()
                         try {
                             context.startActivity(shareIntent)
                         } catch (_: Exception) {
+                            viewModel.clearBackgroundLockSuppression()
                             Toast.makeText(context, AppStrings.statusShareFailed(lang, null), Toast.LENGTH_SHORT).show()
                         }
                     }
@@ -1628,7 +1690,7 @@ private fun TopEditorBar(
 ) {
     var showMenu by remember { mutableStateOf(false) }
 
-    BoxWithConstraints(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 52.dp)
@@ -1637,41 +1699,36 @@ private fun TopEditorBar(
             .border(1.dp, DarkroomPillBorder, RoundedCornerShape(26.dp))
             .padding(horizontal = 4.dp)
     ) {
-        val actionWidth = when {
-            maxWidth >= 460.dp -> 44.dp
-            maxWidth >= 370.dp -> 40.dp
-            else -> 36.dp
-        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+                .heightIn(min = 52.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Left Actions: Navigation, Edit History & Split View
+            val backInteraction = remember { MutableInteractionSource() }
+            IconButton(
+                onClick = onNavigateHome,
+                interactionSource = backInteraction,
+                modifier = Modifier
+                    .pressBounce(backInteraction, pressedScale = 0.88f)
+                    .testTag("editor_back_to_home")
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = AppStrings.backToHome(lang),
+                    tint = TextPrimary,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            // Scrollable Edit History & Preview Actions (keeps all touch targets >= 48dp on narrow widths)
             Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .horizontalScroll(rememberScrollState()),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(0.dp)
             ) {
-                val backInteraction = remember { MutableInteractionSource() }
-                IconButton(
-                    onClick = onNavigateHome,
-                    interactionSource = backInteraction,
-                    modifier = Modifier
-                        .width(actionWidth)
-                        .height(48.dp)
-                        .pressBounce(backInteraction, pressedScale = 0.88f)
-                        .testTag("editor_back_to_home")
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = AppStrings.backToHome(lang),
-                        tint = TextPrimary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-
                 val undoInteraction = remember { MutableInteractionSource() }
                 val undoTint by animateColorAsState(
                     targetValue = if (canUndo) TextPrimary else TextDisabled,
@@ -1683,8 +1740,6 @@ private fun TopEditorBar(
                     enabled = canUndo,
                     interactionSource = undoInteraction,
                     modifier = Modifier
-                        .width(actionWidth)
-                        .height(48.dp)
                         .pressBounce(undoInteraction, pressedScale = 0.88f, enabled = canUndo)
                         .testTag("undo_button")
                 ) {
@@ -1707,8 +1762,6 @@ private fun TopEditorBar(
                     enabled = canRedo,
                     interactionSource = redoInteraction,
                     modifier = Modifier
-                        .width(actionWidth)
-                        .height(48.dp)
                         .pressBounce(redoInteraction, pressedScale = 0.88f, enabled = canRedo)
                         .testTag("redo_button")
                 ) {
@@ -1735,8 +1788,6 @@ private fun TopEditorBar(
                     onClick = onToggleSplit,
                     interactionSource = splitInteraction,
                     modifier = Modifier
-                        .width(actionWidth)
-                        .height(48.dp)
                         .pressBounce(splitInteraction, pressedScale = 0.88f)
                         .testTag("toggle_split_view_button")
                 ) {
@@ -1761,8 +1812,6 @@ private fun TopEditorBar(
                     onClick = onToggleFocusMode,
                     interactionSource = focusInteraction,
                     modifier = Modifier
-                        .width(actionWidth)
-                        .height(48.dp)
                         .pressBounce(focusInteraction, pressedScale = 0.88f)
                         .testTag("zen_focus_toggle_button")
                 ) {
@@ -1778,15 +1827,13 @@ private fun TopEditorBar(
             // Right Actions: Share, More Overflow Menu, and HERO SAVE BUTTON
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                horizontalArrangement = Arrangement.spacedBy(0.dp)
             ) {
                 val shareInteraction = remember { MutableInteractionSource() }
                 IconButton(
                     onClick = onShare,
                     interactionSource = shareInteraction,
                     modifier = Modifier
-                        .width(actionWidth)
-                        .height(48.dp)
                         .pressBounce(shareInteraction, pressedScale = 0.88f)
                         .testTag("share_button")
                 ) {
@@ -1805,8 +1852,6 @@ private fun TopEditorBar(
                         onClick = { showMenu = true },
                         interactionSource = moreInteraction,
                         modifier = Modifier
-                            .width(actionWidth)
-                            .height(48.dp)
                             .pressBounce(moreInteraction, pressedScale = 0.88f)
                             .testTag("editor_more_options_button")
                     ) {
@@ -2003,6 +2048,7 @@ private fun TopEditorBar(
                 shape = RoundedCornerShape(20.dp),
                 contentPadding = PaddingValues(horizontal = 11.dp, vertical = 6.dp),
                 modifier = Modifier
+                    .minimumInteractiveComponentSize()
                     .height(36.dp)
                     .padding(end = 4.dp)
                     .pressBounce(saveInteraction, pressedScale = 0.93f)

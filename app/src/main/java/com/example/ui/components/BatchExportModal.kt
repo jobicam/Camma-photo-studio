@@ -78,6 +78,7 @@ fun BatchExportModal(
     onUpdateConfig: ((BatchExportState) -> BatchExportState) -> Unit,
     onStartExport: () -> Unit,
     onCancelExport: () -> Unit,
+    onBeforeOpenPicker: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -185,6 +186,7 @@ fun BatchExportModal(
                 Spacer(modifier = Modifier.width(10.dp))
                 OutlinedButton(
                     onClick = {
+                        onBeforeOpenPicker()
                         multiPickerLauncher.launch(
                             PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                         )
@@ -192,7 +194,7 @@ fun BatchExportModal(
                     enabled = !batchState.isRunning,
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier
-                        .heightIn(min = 40.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("batch_pick_photos_button")
                 ) {
                     Icon(

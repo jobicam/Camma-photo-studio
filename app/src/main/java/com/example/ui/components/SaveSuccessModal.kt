@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -60,6 +61,7 @@ import com.example.ui.theme.TextSecondary
 fun SaveSuccessModal(
     savedInfo: SavedImageInfo,
     lang: com.example.model.AppLanguage = com.example.model.AppLanguage.SYSTEM,
+    onBeforeExternalLaunch: () -> Unit = {},
     onShare: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -166,7 +168,8 @@ fun SaveSuccessModal(
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary,
-                            maxLines = 1
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -199,6 +202,7 @@ fun SaveSuccessModal(
                     onClick = {
                         try {
                             val intent = ImageExporter.createViewInGalleryIntent(savedInfo.uri, savedInfo.mimeType)
+                            onBeforeExternalLaunch()
                             context.startActivity(intent)
                         } catch (e: Exception) {
                             Toast.makeText(context, "Could not open gallery app: ${e.message}", Toast.LENGTH_SHORT).show()
@@ -238,7 +242,7 @@ fun SaveSuccessModal(
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .weight(1f)
-                            .height(44.dp)
+                            .height(48.dp)
                             .testTag("success_share_button")
                     ) {
                         Icon(
@@ -257,7 +261,7 @@ fun SaveSuccessModal(
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .weight(1f)
-                            .height(44.dp)
+                            .height(48.dp)
                             .testTag("success_done_button")
                     ) {
                         Text(com.example.util.AppStrings.done(lang), color = TextPrimary, fontSize = 13.sp)

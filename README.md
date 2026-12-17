@@ -2,7 +2,7 @@
 
 **Camma** is a 100% on-device Android photo editor, pro camera studio, and portrait retouching suite built with Kotlin and Jetpack Compose (Material 3). Every edit, skin analysis, 3D LUT color grade, and optical lens effect runs locally on your phone—no images or facial metrics are ever uploaded to external servers.
 
-**Current Version:** `v3.0.0-rc.3` (Build `32`)  
+**Current Version:** `v3.0.0-rc.4` (Build `33`)  
 **Min SDK:** Android 7.0 (API 24) · **Target / Compile SDK:** Android 16 (API 36)
 
 ---
@@ -10,9 +10,9 @@
 ## Features
 
 ### Camera Studio & Quick Review
-- **Hardware-Accelerated Viewfinder & Dual-Region Autofocus:** Smooth low-latency CameraX `PreviewView` with `Camera2Interop` `AF-C` / `AF-S` focus modes, dual-region weighted AF + AE/AWB tap-to-focus, fixed-focus `AE Spot` fallback, haptic focus-lock confirmation, pinch & preset zoom pills scoped per lens, live EV exposure slider, horizon level indicator, and aspect framing (`Full`, `4:3`, `16:9`, `1:1`).
+- **Hardware-Accelerated Viewfinder & Dual-Region Autofocus:** Smooth low-latency CameraX `PreviewView` with `ResolutionSelector` luminance analysis, `Camera2Interop` `AF-C` / `AF-S` focus modes, dual-region weighted AF + AE/AWB tap-to-focus, fixed-focus `AE Spot` fallback, haptic focus-lock confirmation, pinch & preset zoom pills scoped per lens, live EV exposure slider, horizon level indicator, and aspect framing (`Full`, `4:3`, `16:9`, `1:1`).
 - **Camera Beauty Mode & Upgraded Night Mode:** Skin-aware Beauty Mode (`Off / Subtle / Pro` + `0–100%` slider) for natural skin smoothing, pearlescent glow, tone brightening, and blemish softening; plus a dedicated Night Mode toggle with shadow color-cast neutralization, deep YCbCr chroma denoising, highlight-clipping shoulder protection, dark viewfinder EV balance, and steady-hold HUD feedback.
-- **Front & Rear Capture Accuracy & 2-Line Frame Stamps:** Decoupled physical sensor orientation capture, per-lens state isolation, automatic fallback when a lens is unavailable, and adaptive 2-line auto-scaling Shot-On Studio Stamps inside photo frames.
+- **Front & Rear Capture Accuracy & 2-Line Frame Stamps:** Decoupled physical sensor orientation capture, per-lens state isolation, automatic fallback when a lens is unavailable, smooth Quick Review to Darkroom handoff, and adaptive 2-line auto-scaling Shot-On Studio Stamps inside photo frames.
 
 ### Creative Film Looks, 3D LUTs & Optical Lens Effects
 - **Analog Film Looks & 3D LUTs:** Curated presets including Tungsten 800T, Vivid Chrome 50, Archival 400, and Golden 200 alongside calibrated 3D `.cube` LUTs (`CinePrint 2383`, `Nordic Mist`, `Sunlit Gold`) synced across Camera, Editor, and Batch Export.

@@ -252,8 +252,8 @@ class LandscapeCameraAndBeta3RobolectricTest {
 
         val app = ApplicationProvider.getApplicationContext<Application>()
         org.junit.Assert.assertEquals("Camma", app.getString(R.string.app_name))
-        org.junit.Assert.assertEquals("3.0.0-rc.3", BuildConfig.VERSION_NAME)
-        org.junit.Assert.assertEquals(32, BuildConfig.VERSION_CODE)
+        org.junit.Assert.assertEquals("3.0.0-rc.4", BuildConfig.VERSION_NAME)
+        org.junit.Assert.assertEquals(33, BuildConfig.VERSION_CODE)
 
         composeTestRule.onNodeWithTag("intro_loading_screen").assertIsDisplayed()
         composeTestRule.onNodeWithTag("intro_beta3_badge").assertIsDisplayed()

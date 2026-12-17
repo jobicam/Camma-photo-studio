@@ -99,6 +99,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        // If an external dialog/share sheet only triggered onPause() without onStop(),
+        // clear the one-shot flag so future real background transitions still lock.
+        viewModel.clearBackgroundLockSuppression()
+    }
+
     override fun onStop() {
         super.onStop()
         if (!isChangingConfigurations) {
@@ -316,11 +323,17 @@ class MainActivity : ComponentActivity() {
                                     viewModel.openEditorPhotoPicker()
                                 } else {
                                     viewModel.suppressNextBackgroundLock()
-                                    cameraGalleryLauncher.launch(
-                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                                    )
+                                    try {
+                                        cameraGalleryLauncher.launch(
+                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                        )
+                                    } catch (e: Exception) {
+                                        viewModel.clearBackgroundLockSuppression()
+                                        throw e
+                                    }
                                 }
                             },
+                            onSuppressNextBackgroundLock = { viewModel.suppressNextBackgroundLock() },
                             lang = uiState.settings.appLanguage,
                             modifier = Modifier.fillMaxSize()
                         )

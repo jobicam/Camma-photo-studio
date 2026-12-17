@@ -413,6 +413,7 @@ fun CameraCaptureView(
     onBeautyIntensityChanged: ((Float) -> Unit)? = null,
     onSavePhotoDirectly: (suspend (Bitmap, FilterPreset, Float, StudioStampState) -> Result<*>)? = null,
     onOpenGallery: (() -> Unit)? = null,
+    onSuppressNextBackgroundLock: (() -> Unit)? = null,
     lang: AppLanguage = AppLanguage.SYSTEM
 ) {
     val context = LocalContext.current
@@ -525,6 +526,7 @@ fun CameraCaptureView(
 
                 OutlinedButton(
                     onClick = {
+                        onSuppressNextBackgroundLock?.invoke()
                         runCatching {
                             val intent = Intent(
                                 Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
@@ -1156,9 +1158,18 @@ fun CameraCaptureView(
                     allowExtendedCamera2 = true
                 )
                 var lastLumaSampleMs = 0L
+                var reusableYBytes = ByteArray(0)
+                val analysisResolutionSelector = ResolutionSelector.Builder()
+                    .setResolutionStrategy(
+                        ResolutionStrategy(
+                            android.util.Size(320, 240),
+                            ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER
+                        )
+                    )
+                    .build()
                 val boundAnalysis = ImageAnalysis.Builder()
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                    .setTargetResolution(android.util.Size(320, 240))
+                    .setResolutionSelector(analysisResolutionSelector)
                     .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_YUV_420_888)
                     .build().apply {
                         setAnalyzer(analysisExecutor) { image ->
@@ -1168,17 +1179,22 @@ fun CameraCaptureView(
                                     lastLumaSampleMs = now
                                     val yPlane = image.planes[0]
                                     val yBuffer = yPlane.buffer
-                                    val yBytes = ByteArray(yBuffer.remaining())
-                                    yBuffer.get(yBytes)
-                                    val sceneLuma = CameraStudioUtils.computeLowLightSceneLuma(
-                                        yBytes = yBytes,
-                                        width = image.width,
-                                        height = image.height,
-                                        rowStride = yPlane.rowStride
-                                    )
-                                    mainExecutor.execute {
-                                        if (isViewActive && !disposed) {
-                                            ambientLuma = sceneLuma
+                                    val remaining = yBuffer.remaining()
+                                    if (remaining > 0) {
+                                        if (reusableYBytes.size != remaining) {
+                                            reusableYBytes = ByteArray(remaining)
+                                        }
+                                        yBuffer.get(reusableYBytes, 0, remaining)
+                                        val sceneLuma = CameraStudioUtils.computeLowLightSceneLuma(
+                                            yBytes = reusableYBytes,
+                                            width = image.width,
+                                            height = image.height,
+                                            rowStride = yPlane.rowStride
+                                        )
+                                        mainExecutor.execute {
+                                            if (isViewActive && !disposed) {
+                                                ambientLuma = sceneLuma
+                                            }
                                         }
                                     }
                                 }
@@ -1505,7 +1521,7 @@ fun CameraCaptureView(
                                                 if (old != null && old !== outputBitmap && !old.isRecycled && !isSavingReviewPhoto) {
                                                     old.recycle()
                                                 }
-                                            } else if (shotSequence == latestShotSequence && !isCapturing) {
+                                            } else if (shotSequence == latestShotSequence) {
                                                 onPhotoCaptured(outputBitmap, appliedPreset, appliedIntensity, appliedStamp)
                                             } else {
                                                 if (!outputBitmap.isRecycled) outputBitmap.recycle()
@@ -2978,6 +2994,7 @@ private fun CameraStatusPillsRow(
     ) {
         Box(
             modifier = Modifier
+                .minimumInteractiveComponentSize()
                 .clip(RoundedCornerShape(20.dp))
                 .background(
                     if (selectedPreset != FilterPresets.NONE) AccentCyan.copy(alpha = 0.92f)
@@ -3020,6 +3037,7 @@ private fun CameraStatusPillsRow(
         }
         Row(
             modifier = Modifier
+                .minimumInteractiveComponentSize()
                 .clip(RoundedCornerShape(16.dp))
                 .background(Color.Black.copy(alpha = 0.62f))
                 .border(1.dp, modeAccent.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
@@ -3057,6 +3075,7 @@ private fun CameraStatusPillsRow(
         }
         Row(
             modifier = Modifier
+                .minimumInteractiveComponentSize()
                 .clip(RoundedCornerShape(16.dp))
                 .background(Color.Black.copy(alpha = 0.62f))
                 .border(1.dp, afAccent.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
@@ -3079,6 +3098,7 @@ private fun CameraStatusPillsRow(
         if (exposureIndex != 0) {
             Row(
                 modifier = Modifier
+                    .minimumInteractiveComponentSize()
                     .clip(RoundedCornerShape(16.dp))
                     .background(AccentAmber.copy(alpha = 0.90f))
                     .clickable(onClick = onToggleProDrawer)
@@ -3100,6 +3120,7 @@ private fun CameraStatusPillsRow(
         if (isAfAeLocked) {
             Row(
                 modifier = Modifier
+                    .minimumInteractiveComponentSize()
                     .clip(RoundedCornerShape(16.dp))
                     .background(AccentAmber.copy(alpha = 0.90f))
                     .clickable(onClick = onUnlockAfAe)
@@ -3128,6 +3149,7 @@ private fun CameraStatusPillsRow(
         if (timerMode != CameraTimerMode.OFF || aspectRatio != CameraAspectRatio.FULL) {
             Row(
                 modifier = Modifier
+                    .minimumInteractiveComponentSize()
                     .clip(RoundedCornerShape(16.dp))
                     .background(Color.Black.copy(alpha = 0.62f))
                     .border(1.dp, AccentAmber.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
@@ -3225,6 +3247,7 @@ private fun CameraLiveFilterStrip(
                         ),
                         modifier = Modifier
                             .weight(1f)
+                            .minimumInteractiveComponentSize()
                             .height(if (compact) 24.dp else 28.dp)
                             .testTag("camera_filter_intensity_slider")
                     )
@@ -3248,6 +3271,7 @@ private fun CameraLiveFilterStrip(
                     val isCatSelected = selectedCategory == cat
                     Box(
                         modifier = Modifier
+                            .minimumInteractiveComponentSize()
                             .clip(RoundedCornerShape(14.dp))
                             .background(
                                 if (isCatSelected) AccentCyan else Color.White.copy(alpha = 0.10f)

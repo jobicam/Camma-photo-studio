@@ -1,7 +1,7 @@
 {
-  "versionCode": 32,
-  "versionName": "3.0.0-rc.3",
-  "releaseNotes": "Camma RC3 (v3.0.0-rc.3): Camera Beauty Mode with skin smoothing, natural glow, auto tone brighten & blemish soften (Off/Subtle/Pro + intensity slider), dedicated Night Mode toggle, deep low-light noise & shadow color-cast fixes, highlight protection, and steady-hold HUD indicator.",
-  "downloadUrl": "https://github.com/jobicam/Camma-photo-studio/releases/tag/v3.0.0-rc.3",
+  "versionCode": 33,
+  "versionName": "3.0.0-rc.4",
+  "releaseNotes": "Camma RC4 (v3.0.0-rc.4): CameraX ResolutionSelector & Quick Review polish, dual Tap/Hold Original compare, bounded 5-step Undo/Redo memory, streaming JPEG EXIF scrubbing, App Lock intent guards, and 48dp touch targets across Editor, Camera, Home & Settings.",
+  "downloadUrl": "https://github.com/jobicam/Camma-photo-studio/releases/tag/v3.0.0-rc.4",
   "mandatory": false
 }

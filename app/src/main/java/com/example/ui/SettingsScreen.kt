@@ -99,6 +99,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -794,6 +795,7 @@ fun SettingsScreen(
                                                 Box(
                                                     modifier = Modifier
                                                         .weight(1f)
+                                                        .minimumInteractiveComponentSize()
                                                         .clip(RoundedCornerShape(8.dp))
                                                         .background(
                                                             if (isPresetActive) AccentCyan.copy(alpha = 0.18f)
@@ -807,7 +809,7 @@ fun SettingsScreen(
                                                         .bounceClickable(pressedScale = 0.94f) {
                                                             viewModel.updateSettings { it.copy(jpegQuality = preset) }
                                                         }
-                                                        .padding(vertical = 6.dp)
+                                                        .padding(vertical = 8.dp)
                                                         .testTag("settings_quality_preset_$preset"),
                                                     contentAlignment = Alignment.Center
                                                 ) {
@@ -1031,6 +1033,7 @@ fun SettingsScreen(
                                         Box(
                                             modifier = Modifier
                                                 .weight(1f)
+                                                .minimumInteractiveComponentSize()
                                                 .heightIn(min = 42.dp)
                                                 .clip(RoundedCornerShape(9.dp))
                                                 .background(pillBg)
@@ -1052,6 +1055,7 @@ fun SettingsScreen(
                                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                                 color = if (isSelected) Color.Black else TextPrimary,
                                                 maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
                                                 softWrap = false
                                             )
                                         }
@@ -1510,7 +1514,10 @@ fun SettingsScreen(
                                                 text = "Camma Photo Studio",
                                                 fontSize = 14.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = TextPrimary
+                                                color = TextPrimary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f, fill = false)
                                             )
                                             Box(
                                                 modifier = Modifier
@@ -1533,12 +1540,16 @@ fun SettingsScreen(
                                             text = "v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
                                             fontSize = 12.sp,
                                             color = AccentCyan,
-                                            fontWeight = FontWeight.Medium
+                                            fontWeight = FontWeight.Medium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
                                             text = AppStrings.proprietaryAppSub(lang),
                                             fontSize = 11.sp,
-                                            color = TextSecondary
+                                            color = TextSecondary,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }
@@ -1556,7 +1567,9 @@ fun SettingsScreen(
                                         text = AppStrings.whatsNew(lang),
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = AccentCyan
+                                        color = AccentCyan,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
@@ -1713,11 +1726,13 @@ fun SettingsScreen(
                                 BuildConfig.VERSION_NAME.contains("beta.5", ignoreCase = true) ||
                                 BuildConfig.VERSION_NAME.contains("beta.4", ignoreCase = true)
                             ) {
-                                val isRc3 = BuildConfig.VERSION_NAME.contains("rc.3", ignoreCase = true)
-                                val isRc2 = !isRc3 && BuildConfig.VERSION_NAME.contains("rc.2", ignoreCase = true)
-                                val isRc1 = !isRc3 && !isRc2 && BuildConfig.VERSION_NAME.contains("rc.", ignoreCase = true)
+                                val isRc4 = BuildConfig.VERSION_NAME.contains("rc.4", ignoreCase = true)
+                                val isRc3 = !isRc4 && BuildConfig.VERSION_NAME.contains("rc.3", ignoreCase = true)
+                                val isRc2 = !isRc4 && !isRc3 && BuildConfig.VERSION_NAME.contains("rc.2", ignoreCase = true)
+                                val isRc1 = !isRc4 && !isRc3 && !isRc2 && BuildConfig.VERSION_NAME.contains("rc.", ignoreCase = true)
                                 val isBeta5 = BuildConfig.VERSION_NAME.contains("beta.5", ignoreCase = true)
                                 val activeRowTag = when {
+                                    isRc4 -> "settings_rc4_active_row"
                                     isRc3 -> "settings_rc3_active_row"
                                     isRc2 -> "settings_rc2_active_row"
                                     isRc1 -> "settings_rc1_active_row"
@@ -1725,6 +1740,7 @@ fun SettingsScreen(
                                     else -> "settings_beta4_active_row"
                                 }
                                 val activeRowTitle = when {
+                                    isRc4 -> AppStrings.rc4ActiveTitle(lang)
                                     isRc3 -> AppStrings.rc3ActiveTitle(lang)
                                     isRc2 -> AppStrings.rc2ActiveTitle(lang)
                                     isRc1 -> AppStrings.rc1ActiveTitle(lang)
@@ -1732,6 +1748,7 @@ fun SettingsScreen(
                                     else -> AppStrings.beta4ActiveTitle(lang)
                                 }
                                 val activeRowDate = when {
+                                    isRc4 -> AppStrings.rc4ReleaseDateLabel(lang)
                                     isRc3 -> AppStrings.rc3ReleaseDateLabel(lang)
                                     isRc2 -> AppStrings.rc2ReleaseDateLabel(lang)
                                     isRc1 -> AppStrings.rc1ReleaseDateLabel(lang)
@@ -1739,6 +1756,7 @@ fun SettingsScreen(
                                     else -> AppStrings.beta4ReleaseDateLabel(lang)
                                 }
                                 val activeRowBadge = when {
+                                    isRc4 -> AppStrings.rc4ActiveBadge(lang)
                                     isRc3 -> AppStrings.rc3ActiveBadge(lang)
                                     isRc2 -> AppStrings.rc2ActiveBadge(lang)
                                     isRc1 -> AppStrings.rc1ActiveBadge(lang)
@@ -1990,6 +2008,7 @@ fun SettingsScreen(
                 lang = lang,
                 onCheckAgain = { viewModel.checkForUpdates(openDialog = true) },
                 onOpenWhatsNew = { showWhatsNew = true },
+                onBeforeExternalLaunch = { viewModel.suppressNextBackgroundLock() },
                 onDismiss = { viewModel.dismissUpdateDialog() }
             )
         }

@@ -812,6 +812,7 @@ private fun AdjustSliderItem(
         )
         Box(
             modifier = Modifier
+                .minimumInteractiveComponentSize()
                 .width(44.dp)
                 .clip(RoundedCornerShape(8.dp))
                 .background(if (isModified) AccentCyan.copy(alpha = 0.14f) else Color.Transparent)

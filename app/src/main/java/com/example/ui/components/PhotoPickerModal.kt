@@ -61,6 +61,7 @@ fun PhotoPickerModal(
     onOpenCamera: () -> Unit,
     onSelectSamplePortrait: () -> Unit,
     onSelectSampleLandscape: () -> Unit,
+    onBeforeOpenPicker: () -> Unit = {},
     onImagePicked: (Uri) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -144,6 +145,7 @@ fun PhotoPickerModal(
             // Pick from Gallery Button
             Button(
                 onClick = {
+                    onBeforeOpenPicker()
                     photoPickerLauncher.launch(
                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                     )
