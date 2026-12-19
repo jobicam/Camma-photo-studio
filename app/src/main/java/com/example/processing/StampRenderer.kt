@@ -78,6 +78,10 @@ object StampRenderer {
             FrameStyle.CLASSIC_WHITE -> (minDim * 0.048f).roundToInt().coerceAtLeast(8).toFloat()
             FrameStyle.CINEMA -> (sourceH * 0.105f).roundToInt().coerceAtLeast(12).coerceAtMost(sourceH / 3).toFloat()
             FrameStyle.OBSIDIAN -> (minDim * 0.048f).roundToInt().coerceAtLeast(8).toFloat()
+            FrameStyle.EDITORIAL_MATTE -> (minDim * 0.115f).roundToInt().coerceAtLeast(20).toFloat()
+            FrameStyle.FILMSTRIP_35MM -> (minDim * 0.095f).roundToInt().coerceAtLeast(18).toFloat()
+            FrameStyle.WARM_SEPIA -> (minDim * 0.095f).roundToInt().coerceAtLeast(16).toFloat()
+            FrameStyle.MIDNIGHT_BRASS -> (minDim * 0.085f).roundToInt().coerceAtLeast(15).toFloat()
             FrameStyle.NONE -> 0f
         }
     }
@@ -149,6 +153,10 @@ object StampRenderer {
             FrameStyle.CLASSIC_WHITE -> (minDim * 0.048f).roundToInt().coerceAtLeast(10).toFloat()
             FrameStyle.CINEMA -> (framedHeight * 0.105f).roundToInt().coerceAtLeast(12).coerceAtMost(framedHeight / 3).toFloat()
             FrameStyle.OBSIDIAN -> (minDim * 0.048f).roundToInt().coerceAtLeast(10).toFloat()
+            FrameStyle.EDITORIAL_MATTE -> (minDim * 0.105f).roundToInt().coerceAtLeast(18).toFloat()
+            FrameStyle.FILMSTRIP_35MM -> (minDim * 0.085f).roundToInt().coerceAtLeast(16).toFloat()
+            FrameStyle.WARM_SEPIA -> (minDim * 0.088f).roundToInt().coerceAtLeast(15).toFloat()
+            FrameStyle.MIDNIGHT_BRASS -> (minDim * 0.078f).roundToInt().coerceAtLeast(14).toFloat()
             FrameStyle.NONE -> 0f
         }
         val baseMargin = (actualMarginHeightOverride ?: rawBaseMargin).coerceAtLeast(8f)
@@ -158,7 +166,9 @@ object StampRenderer {
         val userScale = stamp.sizeScale.coerceIn(0.6f, 1.4f)
         val baseTextSize = when (frameStyle) {
             FrameStyle.POLAROID -> (rawBaseMargin * 0.24f * userScale).coerceIn(minOf(6f, rawBaseMargin * 0.42f), rawBaseMargin * 0.44f)
-            FrameStyle.CINEMA -> (rawBaseMargin * 0.34f * userScale).coerceIn(minOf(6f, rawBaseMargin * 0.46f), rawBaseMargin * 0.48f)
+            FrameStyle.CINEMA, FrameStyle.FILMSTRIP_35MM -> (rawBaseMargin * 0.32f * userScale).coerceIn(minOf(6f, rawBaseMargin * 0.44f), rawBaseMargin * 0.46f)
+            FrameStyle.EDITORIAL_MATTE, FrameStyle.WARM_SEPIA, FrameStyle.MIDNIGHT_BRASS ->
+                (rawBaseMargin * 0.30f * userScale).coerceIn(minOf(6f, rawBaseMargin * 0.48f), rawBaseMargin * 0.48f)
             FrameStyle.CLASSIC_WHITE, FrameStyle.OBSIDIAN -> (rawBaseMargin * 0.42f * userScale).coerceIn(minOf(5.5f, rawBaseMargin * 0.56f), rawBaseMargin * 0.56f)
             FrameStyle.NONE -> 10f
         }
@@ -295,14 +305,18 @@ object StampRenderer {
         )
         val marginHeight = actualBottomMarginPx?.toFloat() ?: when (frameStyle) {
             FrameStyle.POLAROID -> (min(w, h) * 0.16f).roundToInt().coerceAtLeast(24).toFloat()
-            FrameStyle.CLASSIC_WHITE -> layout.requiredMarginHeight
+            FrameStyle.CLASSIC_WHITE,
+            FrameStyle.OBSIDIAN,
+            FrameStyle.EDITORIAL_MATTE,
+            FrameStyle.WARM_SEPIA,
+            FrameStyle.MIDNIGHT_BRASS -> layout.requiredMarginHeight
             FrameStyle.CINEMA -> (h * 0.105f).roundToInt().coerceAtLeast(12).coerceAtMost(h / 3).toFloat()
-            FrameStyle.OBSIDIAN -> layout.requiredMarginHeight
+            FrameStyle.FILMSTRIP_35MM -> (min(w, h) * 0.085f).roundToInt().coerceAtLeast(16).toFloat()
             FrameStyle.NONE -> 0f
         }
         if (marginHeight <= 6f) return output
 
-        val isLightMatte = frameStyle == FrameStyle.POLAROID || frameStyle == FrameStyle.CLASSIC_WHITE
+        val isLightMatte = frameStyle.isLightMatte
         val centerY = h - marginHeight * 0.5f
 
         val autoInk = when {

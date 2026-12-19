@@ -202,8 +202,8 @@ class Rc4StabilityAndPolishTest {
 
     @Test
     fun rc4Metadata_bilingualStrings_andWhatsNewModal_renderCleanly() {
-        assertEquals("3.0.0-rc.4", BuildConfig.VERSION_NAME)
-        assertEquals(33, BuildConfig.VERSION_CODE)
+        assertEquals("1.0.0", BuildConfig.VERSION_NAME)
+        assertEquals(1, BuildConfig.VERSION_CODE)
         assertEquals("3.0.0-rc.4", BetaReleaseSchedule.RC_4.versionName)
         assertEquals(33L, BetaReleaseSchedule.RC_4.versionCode)
         assertTrue(
@@ -224,7 +224,10 @@ class Rc4StabilityAndPolishTest {
             AppStrings.rc4ActiveBadge(en) to AppStrings.rc4ActiveBadge(km),
             AppStrings.rc4ActiveTitle(en) to AppStrings.rc4ActiveTitle(km),
             AppStrings.rc4ActiveSummary(en) to AppStrings.rc4ActiveSummary(km),
-            AppStrings.introReleaseBadge("3.0.0-rc.4", en) to AppStrings.introReleaseBadge("3.0.0-rc.4", km)
+            AppStrings.stable100ActiveBadge(en) to AppStrings.stable100ActiveBadge(km),
+            AppStrings.stable100ActiveTitle(en) to AppStrings.stable100ActiveTitle(km),
+            AppStrings.stable100ActiveSummary(en) to AppStrings.stable100ActiveSummary(km),
+            AppStrings.introReleaseBadge("1.0.0", en) to AppStrings.introReleaseBadge("1.0.0", km)
         ).forEach { (enStr, kmStr) ->
             assertTrue(enStr.isNotBlank())
             assertTrue(kmStr.isNotBlank())
@@ -234,7 +237,7 @@ class Rc4StabilityAndPolishTest {
             CammaTheme {
                 WhatsNewModal(
                     lang = AppLanguage.ENGLISH,
-                    upgradedFromVersion = "3.0.0-rc.3",
+                    upgradedFromVersion = "3.0.0-rc.4",
                     onCheckUpdates = {},
                     onDismiss = {}
                 )
@@ -244,6 +247,6 @@ class Rc4StabilityAndPolishTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("whats_new_modal").assertIsDisplayed()
         composeTestRule.onNodeWithTag("upgraded_from_banner").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("rc4_active_release_card").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("stable100_active_release_card").performScrollTo().assertIsDisplayed()
     }
 }

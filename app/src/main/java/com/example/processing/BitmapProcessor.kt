@@ -1,12 +1,16 @@
 package com.example.processing
 
+import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.media.ExifInterface
+import android.net.Uri
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.RadialGradient
@@ -52,6 +56,70 @@ object BitmapProcessor {
             sampleSize *= 2
         }
         return sampleSize.coerceAtLeast(1)
+    }
+
+    /**
+     * Decodes a gallery or document URI safely into an EXIF-oriented bitmap bounded to [maxDimension].
+     */
+    fun loadBitmapFromUri(context: Context, uri: Uri, maxDimension: Int = 1280): Bitmap? {
+        return try {
+            val orientation = runCatching {
+                context.contentResolver.openInputStream(uri)?.use { stream ->
+                    ExifInterface(stream).getAttributeInt(
+                        ExifInterface.TAG_ORIENTATION,
+                        ExifInterface.ORIENTATION_NORMAL
+                    )
+                }
+            }.getOrNull() ?: ExifInterface.ORIENTATION_NORMAL
+
+            val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            context.contentResolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(stream, null, boundsOpts)
+            }
+            val sampleSize = computeSampleSize(boundsOpts.outWidth, boundsOpts.outHeight, maxDimension)
+            val decodeOpts = BitmapFactory.Options().apply {
+                inSampleSize = sampleSize
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            }
+            val raw = context.contentResolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(stream, null, decodeOpts)
+            } ?: return null
+
+            val matrix = Matrix()
+            var needsTransform = true
+            when (orientation) {
+                ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.setScale(-1f, 1f)
+                ExifInterface.ORIENTATION_ROTATE_180 -> matrix.setRotate(180f)
+                ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.setScale(1f, -1f)
+                ExifInterface.ORIENTATION_TRANSPOSE -> {
+                    matrix.setRotate(90f)
+                    matrix.postScale(-1f, 1f)
+                }
+                ExifInterface.ORIENTATION_ROTATE_90 -> matrix.setRotate(90f)
+                ExifInterface.ORIENTATION_TRANSVERSE -> {
+                    matrix.setRotate(-90f)
+                    matrix.postScale(-1f, 1f)
+                }
+                ExifInterface.ORIENTATION_ROTATE_270 -> matrix.setRotate(-90f)
+                else -> needsTransform = false
+            }
+
+            val oriented = if (needsTransform) {
+                runCatching {
+                    val transformed = Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true)
+                    if (transformed !== raw && !raw.isRecycled) raw.recycle()
+                    transformed
+                }.getOrDefault(raw)
+            } else {
+                raw
+            }
+
+            val scaled = downscaleIfNeeded(oriented, maxDimension)
+            if (scaled !== oriented && !oriented.isRecycled) oriented.recycle()
+            scaled
+        } catch (_: Exception) {
+            null
+        }
     }
 
     /**
@@ -891,9 +959,19 @@ object BitmapProcessor {
         stamp: StudioStampState?
     ): Int? {
         if (stamp == null || !stamp.hasVisibleEffect) return null
-        if (frameStyle != FrameStyle.CLASSIC_WHITE && frameStyle != FrameStyle.OBSIDIAN) return null
+        val supportsDynamicExpand = frameStyle == FrameStyle.CLASSIC_WHITE ||
+            frameStyle == FrameStyle.OBSIDIAN ||
+            frameStyle == FrameStyle.EDITORIAL_MATTE ||
+            frameStyle == FrameStyle.WARM_SEPIA ||
+            frameStyle == FrameStyle.MIDNIGHT_BRASS
+        if (!supportsDynamicExpand) return null
         val minDim = min(sourceW, sourceH)
-        val basePad = (minDim * 0.048f).roundToInt().coerceAtLeast(8)
+        val basePad = when (frameStyle) {
+            FrameStyle.EDITORIAL_MATTE -> (minDim * 0.085f).roundToInt().coerceAtLeast(14)
+            FrameStyle.WARM_SEPIA -> (minDim * 0.068f).roundToInt().coerceAtLeast(12)
+            FrameStyle.MIDNIGHT_BRASS -> (minDim * 0.058f).roundToInt().coerceAtLeast(10)
+            else -> (minDim * 0.048f).roundToInt().coerceAtLeast(8)
+        }
         val layout = StampRenderer.resolveFrameMarginLayout(
             framedWidth = sourceW + basePad * 2,
             framedHeight = sourceH + basePad * 2,
@@ -908,7 +986,8 @@ object BitmapProcessor {
     }
 
     /**
-     * Applies a proportional gallery, Polaroid, cinema letterbox, or obsidian hairline frame.
+     * Applies a proportional gallery, Polaroid, cinema letterbox, editorial matte, 35mm filmstrip,
+     * warm linen, midnight brass, or obsidian hairline frame.
      */
     fun applyStudioFrame(
         source: Bitmap,
@@ -981,6 +1060,124 @@ object BitmapProcessor {
                     strokeWidth = (minDim * 0.0035f).coerceAtLeast(1.5f)
                 }
                 canvas.drawRect(pad.toFloat(), pad.toFloat(), (pad + w).toFloat(), (pad + h).toFloat(), goldPaint)
+                out
+            }
+            FrameStyle.EDITORIAL_MATTE -> {
+                val sidePad = (minDim * 0.085f).roundToInt().coerceAtLeast(14)
+                val topPad = (minDim * 0.075f).roundToInt().coerceAtLeast(12)
+                val bottomPad = max((minDim * 0.115f).roundToInt().coerceAtLeast(20), bottomMarginOverridePx ?: 0)
+                val out = Bitmap.createBitmap(w + sidePad * 2, h + topPad + bottomPad, Bitmap.Config.ARGB_8888)
+                out.eraseColor(Color.rgb(245, 241, 233))
+                val srcPixels = IntArray(w * h)
+                source.getPixels(srcPixels, 0, w, 0, 0, w, h)
+                out.setPixels(srcPixels, 0, w, sidePad, topPad, w, h)
+                val canvas = Canvas(out)
+                val stroke = (minDim * 0.0022f).coerceAtLeast(1f)
+                val innerBevel = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    color = Color.argb(65, 52, 46, 38)
+                    strokeWidth = stroke
+                }
+                canvas.drawRect(sidePad.toFloat(), topPad.toFloat(), (sidePad + w).toFloat(), (topPad + h).toFloat(), innerBevel)
+                val outerRuleInset = (sidePad * 0.34f).coerceAtLeast(4f)
+                val outerRule = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    color = Color.argb(38, 120, 108, 92)
+                    strokeWidth = stroke * 0.85f
+                }
+                canvas.drawRect(
+                    outerRuleInset,
+                    outerRuleInset,
+                    out.width - outerRuleInset,
+                    out.height - outerRuleInset,
+                    outerRule
+                )
+                out
+            }
+            FrameStyle.FILMSTRIP_35MM -> {
+                val sidePad = (minDim * 0.032f).roundToInt().coerceAtLeast(6)
+                val railH = (minDim * 0.095f).roundToInt().coerceAtLeast(18)
+                val out = Bitmap.createBitmap(w + sidePad * 2, h + railH * 2, Bitmap.Config.ARGB_8888)
+                out.eraseColor(Color.rgb(12, 12, 15))
+                val srcPixels = IntArray(w * h)
+                source.getPixels(srcPixels, 0, w, 0, 0, w, h)
+                out.setPixels(srcPixels, 0, w, sidePad, railH, w, h)
+                val canvas = Canvas(out)
+                val sprocketW = (railH * 0.56f).coerceAtLeast(6f)
+                val sprocketH = (railH * 0.48f).coerceAtLeast(5f)
+                val sprocketRadius = (sprocketH * 0.24f).coerceAtLeast(1.5f)
+                val step = sprocketW * 1.65f
+                val holePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.FILL
+                    color = Color.rgb(34, 36, 44)
+                }
+                val holeBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    color = Color.argb(95, 220, 185, 110)
+                    strokeWidth = (minDim * 0.0018f).coerceAtLeast(0.8f)
+                }
+                val topY = (railH - sprocketH) / 2f
+                val botY = railH + h + (railH - sprocketH) / 2f
+                var sx = sidePad.toFloat() + sprocketW * 0.35f
+                val maxX = out.width - sidePad.toFloat() - sprocketW * 0.85f
+                while (sx <= maxX) {
+                    canvas.drawRoundRect(sx, topY, sx + sprocketW, topY + sprocketH, sprocketRadius, sprocketRadius, holePaint)
+                    canvas.drawRoundRect(sx, botY, sx + sprocketW, botY + sprocketH, sprocketRadius, sprocketRadius, holePaint)
+                    sx += step
+                }
+                // Subtle golden emulsion frame lines inside rails
+                val guideTop = railH - 2f
+                val guideBot = (railH + h + 2).toFloat()
+                canvas.drawLine(sidePad.toFloat(), guideTop, (sidePad + w).toFloat(), guideTop, holeBorderPaint)
+                canvas.drawLine(sidePad.toFloat(), guideBot, (sidePad + w).toFloat(), guideBot, holeBorderPaint)
+                out
+            }
+            FrameStyle.WARM_SEPIA -> {
+                val pad = (minDim * 0.068f).roundToInt().coerceAtLeast(12)
+                val bottomPad = max((minDim * 0.095f).roundToInt().coerceAtLeast(16), bottomMarginOverridePx ?: 0)
+                val out = Bitmap.createBitmap(w + pad * 2, h + pad + bottomPad, Bitmap.Config.ARGB_8888)
+                out.eraseColor(Color.rgb(233, 221, 200))
+                val srcPixels = IntArray(w * h)
+                source.getPixels(srcPixels, 0, w, 0, 0, w, h)
+                out.setPixels(srcPixels, 0, w, pad, pad, w, h)
+                val canvas = Canvas(out)
+                val keyline = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    color = Color.argb(95, 118, 92, 64)
+                    strokeWidth = (minDim * 0.0028f).coerceAtLeast(1.2f)
+                }
+                canvas.drawRect(pad.toFloat(), pad.toFloat(), (pad + w).toFloat(), (pad + h).toFloat(), keyline)
+                out
+            }
+            FrameStyle.MIDNIGHT_BRASS -> {
+                val pad = (minDim * 0.058f).roundToInt().coerceAtLeast(10)
+                val bottomPad = max((minDim * 0.085f).roundToInt().coerceAtLeast(15), bottomMarginOverridePx ?: 0)
+                val out = Bitmap.createBitmap(w + pad * 2, h + pad + bottomPad, Bitmap.Config.ARGB_8888)
+                out.eraseColor(Color.rgb(18, 25, 38))
+                val srcPixels = IntArray(w * h)
+                source.getPixels(srcPixels, 0, w, 0, 0, w, h)
+                out.setPixels(srcPixels, 0, w, pad, pad, w, h)
+                val canvas = Canvas(out)
+                val stroke = (minDim * 0.0032f).coerceAtLeast(1.4f)
+                val brassPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    color = Color.rgb(198, 165, 104)
+                    strokeWidth = stroke
+                }
+                canvas.drawRect(pad.toFloat(), pad.toFloat(), (pad + w).toFloat(), (pad + h).toFloat(), brassPaint)
+                val innerInset = (pad * 0.36f).coerceAtLeast(3.5f)
+                val outerBrass = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    color = Color.argb(72, 198, 165, 104)
+                    strokeWidth = stroke * 0.65f
+                }
+                canvas.drawRect(
+                    innerInset,
+                    innerInset,
+                    out.width - innerInset,
+                    out.height - innerInset,
+                    outerBrass
+                )
                 out
             }
         }

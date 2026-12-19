@@ -83,8 +83,8 @@ class Rc1PlayAndAutofocusRobolectricTest {
         val appTitle = app.getString(R.string.app_name)
         assertEquals("Camma", appTitle)
         assertTrue(appTitle.length <= 30)
-        assertEquals("3.0.0-rc.4", BuildConfig.VERSION_NAME)
-        assertEquals(33, BuildConfig.VERSION_CODE)
+        assertEquals("1.0.0", BuildConfig.VERSION_NAME)
+        assertEquals(1, BuildConfig.VERSION_CODE)
     }
 
     @Test

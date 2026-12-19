@@ -803,6 +803,10 @@ object AppStrings {
         com.example.model.FrameStyle.POLAROID -> if (isKhmer(lang)) "ស៊ុម Instant" else "Instant"
         com.example.model.FrameStyle.CINEMA -> if (isKhmer(lang)) "ភាពយន្ត" else "Cinema"
         com.example.model.FrameStyle.OBSIDIAN -> if (isKhmer(lang)) "ខ្មៅមាស" else "Obsidian"
+        com.example.model.FrameStyle.EDITORIAL_MATTE -> if (isKhmer(lang)) "ស៊ុមពិព័រណ៍" else "Editorial"
+        com.example.model.FrameStyle.FILMSTRIP_35MM -> if (isKhmer(lang)) "ហ្វីល 35mm" else "Filmstrip"
+        com.example.model.FrameStyle.WARM_SEPIA -> if (isKhmer(lang)) "ក្រណាត់កក់ក្ដៅ" else "Warm Linen"
+        com.example.model.FrameStyle.MIDNIGHT_BRASS -> if (isKhmer(lang)) "ខៀវលង្ហិន" else "Midnight Brass"
     }
 
     // --- Offline Smart Enhance & Subject Retouching (v3.0) ---
@@ -1311,10 +1315,102 @@ object AppStrings {
     fun playReadinessPassBadge(lang: AppLanguage) =
         if (isKhmer(lang)) "រួចរាល់" else "Verified"
 
+    // --- v1.0.0 Stable Release Strings ---
+    fun stable100ActiveBadge(lang: AppLanguage) =
+        if (isKhmer(lang)) "កំណែ 1.0.0 ផ្លូវការ" else "v1.0.0 Stable"
+
+    fun stable100ActiveTitle(lang: AppLanguage) =
+        if (isKhmer(lang)) {
+            "កំណែផ្លូវការ៖ v${com.example.BuildConfig.VERSION_NAME} (Build ${com.example.BuildConfig.VERSION_CODE})"
+        } else {
+            "Stable Release: v${com.example.BuildConfig.VERSION_NAME} (Build ${com.example.BuildConfig.VERSION_CODE})"
+        }
+
+    fun stable100ReleaseDateLabel(lang: AppLanguage) =
+        if (isKhmer(lang)) "v1.0.0 • ស្ថិរភាព • រួចរាល់សម្រាប់ Google Play" else "v1.0.0 · Stable · Google Play Ready"
+
+    fun stable100ActiveSummary(lang: AppLanguage) = if (isKhmer(lang)) {
+        "កំណែ 1.0.0 ផ្លូវការ — តម្រងហ្វីលថ្មី 6 ប្រភេទ, ស៊ុម Editorial ថ្មី 4 ប្រភេទ, ស្ទូឌីយោផ្គុំរូប Collage 7 គំរូ ជាមួយសុវត្ថិភាព EXIF & App Lock ពេញលេញ។"
+    } else {
+        "Official v1.0.0 Stable release — 6 new signature film looks, 4 editorial studio borders, on-device Collage & Grid Studio with 7 layouts, streaming EXIF privacy, and Play-compliant polish."
+    }
+
+    // --- Collage & Grid Studio (v1.0.0) ---
+    fun collageCardTitle(lang: AppLanguage) =
+        if (isKhmer(lang)) "Collage & ក្រឡា" else "Collage Studio"
+
+    fun collageCardSubtitle(lang: AppLanguage) =
+        if (isKhmer(lang)) "ផ្គុំ 2–6 រូប • 7 គំរូ" else "2–6 photos · 7 layouts"
+
+    fun collageModalTitle(lang: AppLanguage) =
+        if (isKhmer(lang)) "ស្ទូឌីយោផ្គុំរូប Collage" else "Collage & Grid Studio"
+
+    fun collageModalSubtitle(lang: AppLanguage) =
+        if (isKhmer(lang)) "រចនា និងផ្គុំរូបលើឧបករណ៍ ១០០%" else "100% On-Device Multi-Photo Grid"
+
+    fun collagePickPhotos(lang: AppLanguage) =
+        if (isKhmer(lang)) "ជ្រើសរើស 2–6 រូប" else "Add Photos (2–6)"
+
+    fun collageEmptyHint(lang: AppLanguage) =
+        if (isKhmer(lang)) "ជ្រើសរើសរូបភាព 2 ដល់ 6 ដើម្បីបង្កើត Collage ឬចុចលើក្រឡានីមួយៗដើម្បីបន្ថែម។" else "Pick 2 to 6 photos via Photo Picker, or tap any grid cell to fill it."
+
+    fun collageLayoutLabel(lang: AppLanguage) =
+        if (isKhmer(lang)) "គំរូក្រឡា" else "LAYOUT"
+
+    fun collageRatioLabel(lang: AppLanguage) =
+        if (isKhmer(lang)) "សមាមាត្រ" else "RATIO"
+
+    fun collageStyleLabel(lang: AppLanguage) =
+        if (isKhmer(lang)) "គម្លាត ស៊ុម និងជ្រុង" else "SPACING, MARGIN & CORNERS"
+
+    fun collageSpacingLabel(lang: AppLanguage) =
+        if (isKhmer(lang)) "គម្លាត" else "Spacing"
+
+    fun collageMarginLabel(lang: AppLanguage) =
+        if (isKhmer(lang)) "គែមក្រៅ" else "Margin"
+
+    fun collageRadiusLabel(lang: AppLanguage) =
+        if (isKhmer(lang)) "កោងជ្រុង" else "Radius"
+
+    fun collageBackgroundLabel(lang: AppLanguage) =
+        if (isKhmer(lang)) "ពណ៌ផ្ទៃខាងក្រោយ" else "BACKGROUND"
+
+    fun collageLookLabel(lang: AppLanguage) =
+        if (isKhmer(lang)) "តម្រងហ្វីលរួម" else "UNIFIED FILM LOOK"
+
+    fun collageSwapHint(lang: AppLanguage) =
+        if (isKhmer(lang)) "ចុចរូបទី ១ ហើយចុចរូបទី ២ ដើម្បីប្តូរទីតាំង" else "Tap any photo, then tap another to swap"
+
+    fun collageSelectedHint(index: Int, lang: AppLanguage) =
+        if (isKhmer(lang)) "បានជ្រើសរូប #${index + 1} • ចុចរូបផ្សេងដើម្បីប្តូរ" else "Tile #${index + 1} selected · tap another tile to swap"
+
+    fun collageReplaceCell(lang: AppLanguage) =
+        if (isKhmer(lang)) "ជំនួស" else "Replace"
+
+    fun collageClearCell(lang: AppLanguage) =
+        if (isKhmer(lang)) "ដកចេញ" else "Remove"
+
+    fun collageFitToggle(fitInside: Boolean, lang: AppLanguage) = if (fitInside) {
+        if (isKhmer(lang)) "សម (Fit)" else "Fit"
+    } else {
+        if (isKhmer(lang)) "ពេញ (Fill)" else "Fill"
+    }
+
+    fun collageSaveButton(lang: AppLanguage) =
+        if (isKhmer(lang)) "រក្សាទុក Collage" else "Save Collage"
+
+    fun collageOpenInEditor(lang: AppLanguage) =
+        if (isKhmer(lang)) "កែបន្តក្នុង Editor" else "Edit in Darkroom"
+
+    fun collageSavedStatus(lang: AppLanguage) =
+        if (isKhmer(lang)) "បានរក្សាទុក Collage ទៅ Pictures/Camma" else "Collage saved to Pictures/Camma"
+
     fun introReleaseBadge(
         versionName: String = com.example.BuildConfig.VERSION_NAME,
         lang: AppLanguage
     ): String = when {
+        versionName.equals("1.0.0", ignoreCase = true) || !versionName.contains("-") ->
+            if (isKhmer(lang)) "v$versionName • ផ្លូវការ" else "v$versionName • Stable Release"
         versionName.contains("rc.4", ignoreCase = true) ->
             if (isKhmer(lang)) "កំណែ RC4 • Camma Studio" else "RC4 • Camma Studio"
         versionName.contains("rc.3", ignoreCase = true) ->

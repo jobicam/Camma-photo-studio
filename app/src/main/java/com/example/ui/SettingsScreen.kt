@@ -1722,16 +1722,19 @@ fun SettingsScreen(
 
                                     SettingsHairlineDivider()
                                 }
-                            } else if (BuildConfig.VERSION_NAME.contains("rc.", ignoreCase = true) ||
+                            } else if (!BuildConfig.VERSION_NAME.contains("-") ||
+                                BuildConfig.VERSION_NAME.contains("rc.", ignoreCase = true) ||
                                 BuildConfig.VERSION_NAME.contains("beta.5", ignoreCase = true) ||
                                 BuildConfig.VERSION_NAME.contains("beta.4", ignoreCase = true)
                             ) {
-                                val isRc4 = BuildConfig.VERSION_NAME.contains("rc.4", ignoreCase = true)
-                                val isRc3 = !isRc4 && BuildConfig.VERSION_NAME.contains("rc.3", ignoreCase = true)
-                                val isRc2 = !isRc4 && !isRc3 && BuildConfig.VERSION_NAME.contains("rc.2", ignoreCase = true)
-                                val isRc1 = !isRc4 && !isRc3 && !isRc2 && BuildConfig.VERSION_NAME.contains("rc.", ignoreCase = true)
-                                val isBeta5 = BuildConfig.VERSION_NAME.contains("beta.5", ignoreCase = true)
+                                val isStable100 = !BuildConfig.VERSION_NAME.contains("-")
+                                val isRc4 = !isStable100 && BuildConfig.VERSION_NAME.contains("rc.4", ignoreCase = true)
+                                val isRc3 = !isStable100 && !isRc4 && BuildConfig.VERSION_NAME.contains("rc.3", ignoreCase = true)
+                                val isRc2 = !isStable100 && !isRc4 && !isRc3 && BuildConfig.VERSION_NAME.contains("rc.2", ignoreCase = true)
+                                val isRc1 = !isStable100 && !isRc4 && !isRc3 && !isRc2 && BuildConfig.VERSION_NAME.contains("rc.", ignoreCase = true)
+                                val isBeta5 = !isStable100 && BuildConfig.VERSION_NAME.contains("beta.5", ignoreCase = true)
                                 val activeRowTag = when {
+                                    isStable100 -> "settings_stable100_active_row"
                                     isRc4 -> "settings_rc4_active_row"
                                     isRc3 -> "settings_rc3_active_row"
                                     isRc2 -> "settings_rc2_active_row"
@@ -1740,6 +1743,7 @@ fun SettingsScreen(
                                     else -> "settings_beta4_active_row"
                                 }
                                 val activeRowTitle = when {
+                                    isStable100 -> AppStrings.stable100ActiveTitle(lang)
                                     isRc4 -> AppStrings.rc4ActiveTitle(lang)
                                     isRc3 -> AppStrings.rc3ActiveTitle(lang)
                                     isRc2 -> AppStrings.rc2ActiveTitle(lang)
@@ -1748,6 +1752,7 @@ fun SettingsScreen(
                                     else -> AppStrings.beta4ActiveTitle(lang)
                                 }
                                 val activeRowDate = when {
+                                    isStable100 -> AppStrings.stable100ReleaseDateLabel(lang)
                                     isRc4 -> AppStrings.rc4ReleaseDateLabel(lang)
                                     isRc3 -> AppStrings.rc3ReleaseDateLabel(lang)
                                     isRc2 -> AppStrings.rc2ReleaseDateLabel(lang)
@@ -1756,6 +1761,7 @@ fun SettingsScreen(
                                     else -> AppStrings.beta4ReleaseDateLabel(lang)
                                 }
                                 val activeRowBadge = when {
+                                    isStable100 -> AppStrings.stable100ActiveBadge(lang)
                                     isRc4 -> AppStrings.rc4ActiveBadge(lang)
                                     isRc3 -> AppStrings.rc3ActiveBadge(lang)
                                     isRc2 -> AppStrings.rc2ActiveBadge(lang)

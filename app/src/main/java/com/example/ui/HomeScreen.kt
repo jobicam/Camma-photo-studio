@@ -66,6 +66,7 @@ import androidx.compose.material.icons.filled.Crop
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Filter
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Landscape
 import androidx.compose.material.icons.filled.PhotoCamera
@@ -119,6 +120,7 @@ import com.example.model.CameraCaptureMode
 import com.example.model.SettingsCategory
 import com.example.model.UserSettings
 import com.example.ui.components.BatchExportModal
+import com.example.ui.components.CollageStudioModal
 import com.example.ui.components.ProjectsLibrarySection
 import com.example.ui.components.SaveOptionsModal
 import com.example.ui.components.SaveProjectDialog
@@ -593,16 +595,32 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            StudioActionCard(
-                title = AppStrings.batchExportCardTitle(lang),
-                subtitle = AppStrings.batchExportCardSubtitle(lang),
-                icon = Icons.Default.Collections,
-                accentColor = AccentPurple,
-                onClick = { viewModel.openBatchExportModal() },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("home_batch_export_card")
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                StudioActionCard(
+                    title = AppStrings.collageCardTitle(lang),
+                    subtitle = AppStrings.collageCardSubtitle(lang),
+                    icon = Icons.Default.GridView,
+                    accentColor = AccentCyan,
+                    onClick = { viewModel.openCollageModal() },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("home_collage_studio_card")
+                )
+
+                StudioActionCard(
+                    title = AppStrings.batchExportCardTitle(lang),
+                    subtitle = AppStrings.batchExportCardSubtitle(lang),
+                    icon = Icons.Default.Collections,
+                    accentColor = AccentPurple,
+                    onClick = { viewModel.openBatchExportModal() },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("home_batch_export_card")
+                )
+            }
         }
 
         val libraryAndSamplesBlock: @Composable () -> Unit = {
@@ -1099,6 +1117,20 @@ fun HomeScreen(
                 onCancelExport = { viewModel.cancelBatchExport() },
                 onBeforeOpenPicker = { viewModel.suppressNextBackgroundLock() },
                 onDismiss = { viewModel.closeBatchExportModal() }
+            )
+        }
+
+        // Collage & Grid Studio Modal (v1.0.0)
+        if (uiState.showCollageModal) {
+            CollageStudioModal(
+                collageState = uiState.collageState,
+                lang = lang,
+                hapticFeedback = uiState.settings.hapticFeedback,
+                onUpdateState = { viewModel.updateCollageState(it) },
+                onSaveCollage = { viewModel.saveCollageBitmap(it) },
+                onEditInDarkroom = { viewModel.editCollageInDarkroom(it) },
+                onBeforeOpenPicker = { viewModel.suppressNextBackgroundLock() },
+                onDismiss = { viewModel.closeCollageModal() }
             )
         }
 

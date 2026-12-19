@@ -120,6 +120,15 @@ object BetaReleaseSchedule {
         currentVersionName: String,
         compareSemVer: (candidate: String, current: String) -> Int
     ): Boolean {
+        if (currentVersionName.isNotBlank() &&
+            !currentVersionName.contains("-") &&
+            milestone.versionName.contains("-")
+        ) {
+            return false
+        }
+        if (currentVersionCode > 0L && currentVersionCode >= milestone.versionCode) {
+            return false
+        }
         if (currentVersionName.isNotBlank()) {
             return compareSemVer(milestone.versionName, currentVersionName) > 0
         }

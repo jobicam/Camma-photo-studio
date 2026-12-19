@@ -1,7 +1,7 @@
 {
-  "versionCode": 33,
-  "versionName": "3.0.0-rc.4",
-  "releaseNotes": "Camma RC4 (v3.0.0-rc.4): CameraX ResolutionSelector & Quick Review polish, dual Tap/Hold Original compare, bounded 5-step Undo/Redo memory, streaming JPEG EXIF scrubbing, App Lock intent guards, and 48dp touch targets across Editor, Camera, Home & Settings.",
-  "downloadUrl": "https://github.com/jobicam/Camma-photo-studio/releases/tag/v3.0.0-rc.4",
+  "versionCode": 1,
+  "versionName": "1.0.0",
+  "releaseNotes": "Camma Stable v1.0.0 (Build 1): 6 new signature film looks, 4 editorial studio borders with adaptive 2-line Shot-On stamps, new on-device Collage & Grid Studio (2–6 photos), streaming EXIF privacy scrubbing, and Google Play release readiness.",
+  "downloadUrl": "https://github.com/jobicam/Camma-photo-studio/releases/tag/v1.0.0",
   "mandatory": false
 }

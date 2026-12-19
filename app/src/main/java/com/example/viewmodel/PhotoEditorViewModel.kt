@@ -21,6 +21,7 @@ import com.example.model.CameraCaptureMode
 import com.example.model.CameraEnhanceLevel
 import com.example.model.CameraResolutionTier
 import com.example.model.CameraWhiteBalance
+import com.example.model.CollageState
 import com.example.model.ColorGradePreset
 import com.example.model.ColorGradeState
 import com.example.model.ColorGradeTone
@@ -207,6 +208,8 @@ data class EditorUiState(
     val watermark: WatermarkState = WatermarkState(),
     val batchExport: BatchExportState = BatchExportState(),
     val showBatchExportModal: Boolean = false,
+    val showCollageModal: Boolean = false,
+    val collageState: CollageState = CollageState(),
     val isZenFocusMode: Boolean = false,
     val isToolDockCollapsed: Boolean = false,
     val hasCompletedIntro: Boolean = false,
@@ -344,7 +347,7 @@ class PhotoEditorViewModel @JvmOverloads constructor(
             versionPrefs.edit().putString("upgraded_from_version", previousVersionFromSeen).apply()
         }
 
-        if (lastMigratedCode in 1 until currentCode) {
+        if (lastMigratedCode in 1 until currentCode || (lastMigratedCode > 0 && previousVersionFromSeen != null)) {
             // Preserve user settings while safely sanitizing legacy ranges & stale temp cache
             val clampedQuality = prefs.getInt("jpeg_quality", 95).coerceIn(70, 100)
             val safeMaxRes = prefs.getInt("max_resolution", 2048).coerceIn(1200, 4096)
@@ -2191,6 +2194,84 @@ class PhotoEditorViewModel @JvmOverloads constructor(
 
     fun closeBatchExportModal() {
         _uiState.update { it.copy(showBatchExportModal = false) }
+    }
+
+    // --- COLLAGE & GRID STUDIO (v1.0.0) ---
+    fun openCollageModal() {
+        _uiState.update {
+            it.copy(
+                showCollageModal = true,
+                collageState = it.collageState.copy(isExporting = false)
+            )
+        }
+    }
+
+    fun closeCollageModal() {
+        _uiState.update {
+            it.copy(
+                showCollageModal = false,
+                collageState = it.collageState.copy(selectedCellIndex = null, isExporting = false)
+            )
+        }
+    }
+
+    fun updateCollageState(transform: (CollageState) -> CollageState) {
+        _uiState.update { it.copy(collageState = transform(it.collageState)) }
+    }
+
+    fun saveCollageBitmap(bitmap: Bitmap) {
+        if (bitmap.isRecycled) return
+        val currentSettings = _uiState.value.settings
+        val lang = currentSettings.appLanguage
+        val compressFormat = if (currentSettings.exportFormat == ExportFormat.PNG) {
+            Bitmap.CompressFormat.PNG
+        } else {
+            Bitmap.CompressFormat.JPEG
+        }
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    collageState = it.collageState.copy(isExporting = true),
+                    statusMessage = AppStrings.statusSaving(lang)
+                )
+            }
+            val result = ImageExporter.saveToGallery(
+                context = getApplication(),
+                bitmap = bitmap,
+                customFilename = "Camma_Collage_${System.currentTimeMillis()}",
+                format = compressFormat,
+                quality = currentSettings.jpegQuality,
+                targetMaxDimension = null,
+                stripSensitiveExif = currentSettings.stripSensitiveExif
+            )
+            _uiState.update { state ->
+                if (result.isSuccess) {
+                    state.copy(
+                        showCollageModal = false,
+                        collageState = state.collageState.copy(isExporting = false, selectedCellIndex = null),
+                        savedImageInfo = result.getOrNull(),
+                        showSaveSuccessModal = true,
+                        statusMessage = AppStrings.collageSavedStatus(lang)
+                    )
+                } else {
+                    state.copy(
+                        collageState = state.collageState.copy(isExporting = false),
+                        statusMessage = AppStrings.statusSaveFailed(lang, result.exceptionOrNull()?.message)
+                    )
+                }
+            }
+        }
+    }
+
+    fun editCollageInDarkroom(bitmap: Bitmap) {
+        if (bitmap.isRecycled) return
+        _uiState.update {
+            it.copy(
+                showCollageModal = false,
+                collageState = it.collageState.copy(selectedCellIndex = null, isExporting = false)
+            )
+        }
+        loadCapturedBitmap(bitmap)
     }
 
     fun setBatchUris(uris: List<Uri>) {

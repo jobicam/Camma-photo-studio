@@ -35,10 +35,12 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.Compare
 import androidx.compose.material.icons.filled.Crop
+import androidx.compose.material.icons.filled.CropOriginal
 import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.FaceRetouchingNatural
 import androidx.compose.material.icons.filled.Filter
 import androidx.compose.material.icons.filled.GridOn
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -255,6 +257,8 @@ fun WhatsNewModal(
                 Text(
                     text = if (isKhmer) {
                         when {
+                            versionName.equals("1.0.0", ignoreCase = true) || !versionName.contains("-") ->
+                                "កំណែថ្មី v$versionName (Build $versionCode) — កំណែផ្លូវការ"
                             versionName.contains("rc.4", ignoreCase = true) ->
                                 "កំណែថ្មី v$versionName (Build $versionCode) — កំណែត្រៀមចេញផ្សាយ RC4"
                             versionName.contains("rc.3", ignoreCase = true) ->
@@ -273,6 +277,8 @@ fun WhatsNewModal(
                         }
                     } else {
                         when {
+                            versionName.equals("1.0.0", ignoreCase = true) || !versionName.contains("-") ->
+                                "What's New in v$versionName — Stable Release"
                             versionName.contains("rc.4", ignoreCase = true) ->
                                 "What's New in v$versionName — Release Candidate 4"
                             versionName.contains("rc.3", ignoreCase = true) ->
@@ -300,33 +306,33 @@ fun WhatsNewModal(
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 WhatsNewItem(
-                    icon = Icons.Default.PhotoCamera,
-                    iconTint = AccentCyan,
-                    title = if (isKhmer) "ស្ថិរភាព CameraX & Quick Review រលូនជាងមុន" else "CameraX ResolutionSelector & Quick Review Stability",
-                    description = if (isKhmer)
-                        "ធ្វើបច្ចុប្បន្នភាព CameraX ImageAnalysis ប្រើ ResolutionSelector កាត់បន្ថយការបង្កើតអង្គចងចាំឡើងវិញ បំបាត់ការកាត់អក្សរ Quick Review និងបើក Editor ភ្លាមៗ។"
-                    else
-                        "Migrated CameraX analysis to ResolutionSelector with reusable luminance buffers, fixed Quick Review badge wrapping, and eliminated post-capture Editor handoff delays."
-                )
-
-                WhatsNewItem(
-                    icon = Icons.Default.Compare,
-                    iconTint = AccentPurple,
-                    title = if (isKhmer) "ប្រៀបធៀបរូបដើម Tap/Hold និងកែលម្អ Undo/Proxy" else "Tap/Hold Original Compare, Undo Cap & Proxy Flush",
-                    description = if (isKhmer)
-                        "បន្ថែមមុខងារចុចដើម្បីជាប់ ឬសង្កត់ដើម្បីមើលរូបដើម កម្រិត Redo/Undo រហូតដល់ 5 ជំហាន ការផ្ទុករូបច្បាស់ភ្លាមពេលប្តូរ Tab និងដកការប្រៀបធៀបស្វ័យប្រវត្តិពេល Crop។"
-                    else
-                        "Instant dual Tap-to-Toggle + Hold-to-Peek Original compare, bounded 5-step Undo/Redo working bitmaps, automatic full-res proxy flush on tab change, and clean Crop/Retouch reset."
-                )
-
-                WhatsNewItem(
-                    icon = Icons.Default.Security,
+                    icon = Icons.Default.Palette,
                     iconTint = AccentAmber,
-                    title = if (isKhmer) "ស្ទ្រីមលុប EXIF សន្សំអង្គចងចាំ App Lock & ប៊ូតុង 48dp" else "Streaming EXIF Scrubbing, App Lock & 48dp Ergonomics",
+                    title = if (isKhmer) "តម្រងហ្វីលហត្ថលេខាថ្មី 6 ប្រភេទ" else "6 New Signature Film Looks",
                     description = if (isKhmer)
-                        "លុបសញ្ញា EXIF APP1 ដោយស្ទ្រីមពេលរក្សាទុកដើម្បីសន្សំ RAM, ការពារ App Lock ពេលបើក Gallery/Settings និងពង្រីកទំហំប៉ះគ្រប់ប៊ូតុងយ៉ាងតិច 48dp។"
+                        "បន្ថែម Amber Dusk 160, Silver Gelatin 100, Harbor Cyan 400, Matinee Fade 200, Botanical Mist 80 និង Porcelain Bloom 50 នៅលើ Camera, Editor, Batch និង Collage។"
                     else
-                        "Zero-copy streaming JPEG EXIF/COM scrubbing during export, clean App Lock suppression on Photo Picker & share sheets, and 48dp minimum touch targets across Editor, Camera, Home & Settings."
+                        "Introducing Amber Dusk 160, Silver Gelatin 100, Harbor Cyan 400, Matinee Fade 200, Botanical Mist 80, and Porcelain Bloom 50 across Camera, Editor, Batch Export, and Collage."
+                )
+
+                WhatsNewItem(
+                    icon = Icons.Default.CropOriginal,
+                    iconTint = AccentPurple,
+                    title = if (isKhmer) "ស៊ុមរូប Editorial ថ្មី 4 ប្រភេទ" else "4 Editorial Studio Borders",
+                    description = if (isKhmer)
+                        "ស៊ុម Editorial Matte, 35mm Filmstrip, Warm Sepia និង Midnight Brass គាំទ្រស្លាក Shot-On 2 បន្ទាត់ស្វ័យប្រវត្តិ និងពណ៌អក្សរឆ្លាតវៃ។"
+                    else
+                        "New Editorial Matte, 35mm Filmstrip, Warm Sepia, and Midnight Brass frames with automatic light/dark polarity for adaptive 2-line Shot-On stamps."
+                )
+
+                WhatsNewItem(
+                    icon = Icons.Default.GridView,
+                    iconTint = AccentCyan,
+                    title = if (isKhmer) "ស្ទូឌីយោផ្គុំរូប Collage & ក្រឡា (2–6 រូប)" else "Collage & Grid Studio (2–6 Photos)",
+                    description = if (isKhmer)
+                        "ផ្គុំរូប 2–6 សន្លឹកជាមួយ 7 គំរូក្រឡា, កែគម្លាត/គែម/កោងជ្រុង, Fit/Fill, ចុចដើម្បីប្តូរទីតាំង, តម្រងរួម និង Photo Picker គ្មានការសុំសិទ្ធិ។"
+                    else
+                        "Compose 2–6 photos in 7 studio layouts with spacing, margin, corner radius, Fit/Fill, tap-to-swap tiles, unified film looks, and zero-permission Photo Picker."
                 )
             }
 
@@ -350,7 +356,8 @@ fun WhatsNewModal(
                     }
                 }
                 Spacer(modifier = Modifier.height(14.dp))
-            } else if (versionName.contains("rc.", ignoreCase = true) ||
+            } else if (!versionName.contains("-") ||
+                versionName.contains("rc.", ignoreCase = true) ||
                 versionName.contains("beta.5", ignoreCase = true) ||
                 versionName.contains("beta.4", ignoreCase = true)
             ) {
@@ -411,6 +418,13 @@ fun WhatsNewModal(
                 Column {
                     Spacer(modifier = Modifier.height(10.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        WhatsNewItem(
+                            icon = Icons.Default.Speed,
+                            iconTint = AccentCyan,
+                            title = "v3.0.0-rc.4: CameraX Polish, Dual Compare & EXIF Streaming",
+                            description = "CameraX ResolutionSelector & Quick Review polish, dual Tap/Hold Original compare, bounded 5-step Undo/Redo memory, streaming JPEG EXIF scrubbing, App Lock intent guards, and 48dp touch targets."
+                        )
+
                         WhatsNewItem(
                             icon = Icons.Default.FaceRetouchingNatural,
                             iconTint = AccentPurple,

@@ -481,7 +481,8 @@ fun UpdateCheckerModal(
                     }
                 }
             } else if (updateStatus !is UpdateStatus.UpdateAvailable &&
-                (BuildConfig.VERSION_NAME.contains("rc.", ignoreCase = true) ||
+                (!BuildConfig.VERSION_NAME.contains("-") ||
+                    BuildConfig.VERSION_NAME.contains("rc.", ignoreCase = true) ||
                     BuildConfig.VERSION_NAME.contains("beta.5", ignoreCase = true) ||
                     BuildConfig.VERSION_NAME.contains("beta.4", ignoreCase = true))
             ) {
@@ -682,12 +683,14 @@ fun ActiveBetaReleaseCard(
     onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    val isRc4 = BuildConfig.VERSION_NAME.contains("rc.4", ignoreCase = true)
-    val isRc3 = !isRc4 && BuildConfig.VERSION_NAME.contains("rc.3", ignoreCase = true)
-    val isRc2 = !isRc4 && !isRc3 && BuildConfig.VERSION_NAME.contains("rc.2", ignoreCase = true)
-    val isRc1 = !isRc4 && !isRc3 && !isRc2 && BuildConfig.VERSION_NAME.contains("rc.", ignoreCase = true)
-    val isBeta5 = BuildConfig.VERSION_NAME.contains("beta.5", ignoreCase = true)
+    val isStable100 = !BuildConfig.VERSION_NAME.contains("-")
+    val isRc4 = !isStable100 && BuildConfig.VERSION_NAME.contains("rc.4", ignoreCase = true)
+    val isRc3 = !isStable100 && !isRc4 && BuildConfig.VERSION_NAME.contains("rc.3", ignoreCase = true)
+    val isRc2 = !isStable100 && !isRc4 && !isRc3 && BuildConfig.VERSION_NAME.contains("rc.2", ignoreCase = true)
+    val isRc1 = !isStable100 && !isRc4 && !isRc3 && !isRc2 && BuildConfig.VERSION_NAME.contains("rc.", ignoreCase = true)
+    val isBeta5 = !isStable100 && BuildConfig.VERSION_NAME.contains("beta.5", ignoreCase = true)
     val cardTag = when {
+        isStable100 -> "stable100_active_release_card"
         isRc4 -> "rc4_active_release_card"
         isRc3 -> "rc3_active_release_card"
         isRc2 -> "rc2_active_release_card"
@@ -696,6 +699,7 @@ fun ActiveBetaReleaseCard(
         else -> "beta4_active_release_card"
     }
     val cardTitle = when {
+        isStable100 -> AppStrings.stable100ActiveTitle(lang)
         isRc4 -> AppStrings.rc4ActiveTitle(lang)
         isRc3 -> AppStrings.rc3ActiveTitle(lang)
         isRc2 -> AppStrings.rc2ActiveTitle(lang)
@@ -704,6 +708,7 @@ fun ActiveBetaReleaseCard(
         else -> AppStrings.beta4ActiveTitle(lang)
     }
     val cardBadge = when {
+        isStable100 -> AppStrings.stable100ActiveBadge(lang)
         isRc4 -> AppStrings.rc4ActiveBadge(lang)
         isRc3 -> AppStrings.rc3ActiveBadge(lang)
         isRc2 -> AppStrings.rc2ActiveBadge(lang)
@@ -712,6 +717,7 @@ fun ActiveBetaReleaseCard(
         else -> AppStrings.beta4ActiveBadge(lang)
     }
     val cardSummary = when {
+        isStable100 -> AppStrings.stable100ActiveSummary(lang)
         isRc4 -> AppStrings.rc4ActiveSummary(lang)
         isRc3 -> AppStrings.rc3ActiveSummary(lang)
         isRc2 -> AppStrings.rc2ActiveSummary(lang)

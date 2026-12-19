@@ -11,12 +11,16 @@ enum class CropAspectRatio(val label: String, val ratio: Float?) {
     CLASSIC_2_3("2:3", 2f / 3f)
 }
 
-enum class FrameStyle(val label: String) {
-    NONE("None"),
-    CLASSIC_WHITE("White"),
-    POLAROID("Instant"),
-    CINEMA("Cinema"),
-    OBSIDIAN("Obsidian")
+enum class FrameStyle(val label: String, val isLightMatte: Boolean = false) {
+    NONE("None", false),
+    CLASSIC_WHITE("White", true),
+    POLAROID("Instant", true),
+    CINEMA("Cinema", false),
+    OBSIDIAN("Obsidian", false),
+    EDITORIAL_MATTE("Editorial", true),
+    FILMSTRIP_35MM("Filmstrip", false),
+    WARM_SEPIA("Warm Linen", true),
+    MIDNIGHT_BRASS("Midnight Brass", false)
 }
 
 enum class CropGridStyle(val label: String) {

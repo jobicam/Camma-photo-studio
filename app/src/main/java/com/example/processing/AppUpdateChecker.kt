@@ -349,13 +349,28 @@ object AppUpdateChecker {
         return coreParts to preParts
     }
 
+    fun isPreRelease(versionName: String): Boolean {
+        return splitVersionAndPreRelease(versionName).second.isNotEmpty()
+    }
+
     fun isUpdateAvailable(
         currentVersionCode: Long,
         currentVersionName: String,
         manifest: UpdateManifest
     ): Boolean {
-        if (manifest.versionCode > 0L && manifest.versionCode > currentVersionCode) {
-            return true
+        if (currentVersionName.isNotBlank() &&
+            !isPreRelease(currentVersionName) &&
+            isPreRelease(manifest.versionName)
+        ) {
+            return false
+        }
+        if (manifest.versionCode > 0L) {
+            if (manifest.versionCode > currentVersionCode) {
+                return true
+            }
+            if (manifest.versionCode <= currentVersionCode) {
+                return false
+            }
         }
         if (manifest.versionName.isNotBlank() &&
             compareSemanticVersions(manifest.versionName, currentVersionName) > 0

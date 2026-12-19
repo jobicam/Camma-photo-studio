@@ -684,6 +684,10 @@ fun StampPanel(
                         FrameStyle.POLAROID -> Color(0xFFF7F4EC)
                         FrameStyle.CINEMA -> Color(0xFF0E0E12)
                         FrameStyle.OBSIDIAN -> Color(0xFF14151B)
+                        FrameStyle.EDITORIAL_MATTE -> Color(0xFFF5F1E9)
+                        FrameStyle.FILMSTRIP_35MM -> Color(0xFF0C0C0F)
+                        FrameStyle.WARM_SEPIA -> Color(0xFFE9DDC8)
+                        FrameStyle.MIDNIGHT_BRASS -> Color(0xFF121926)
                     }
                     val frameSwatchAccent = when (frame) {
                         FrameStyle.NONE -> StudioBorder
@@ -691,10 +695,15 @@ fun StampPanel(
                         FrameStyle.POLAROID -> Color(0xFFD0C9BA)
                         FrameStyle.CINEMA -> AccentCyan.copy(alpha = 0.7f)
                         FrameStyle.OBSIDIAN -> Color(0xFFD4AF37)
+                        FrameStyle.EDITORIAL_MATTE -> Color(0xFF8C7E6A)
+                        FrameStyle.FILMSTRIP_35MM -> Color(0xFFDCB96E)
+                        FrameStyle.WARM_SEPIA -> Color(0xFF765C40)
+                        FrameStyle.MIDNIGHT_BRASS -> Color(0xFFC6A568)
                     }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
+                            .minimumInteractiveComponentSize()
                             .heightIn(min = 34.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .background(frameChipBg)

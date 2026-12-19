@@ -2,7 +2,7 @@
 
 **Camma** is a 100% on-device Android photo editor, pro camera studio, and portrait retouching suite built with Kotlin and Jetpack Compose (Material 3). Every edit, skin analysis, 3D LUT color grade, and optical lens effect runs locally on your phone—no images or facial metrics are ever uploaded to external servers.
 
-**Current Version:** `v3.0.0-rc.4` (Build `33`)  
+**Current Version:** `v1.0.0` (Build `1`)  
 **Min SDK:** Android 7.0 (API 24) · **Target / Compile SDK:** Android 16 (API 36)
 
 ---
@@ -14,8 +14,9 @@
 - **Camera Beauty Mode & Upgraded Night Mode:** Skin-aware Beauty Mode (`Off / Subtle / Pro` + `0–100%` slider) for natural skin smoothing, pearlescent glow, tone brightening, and blemish softening; plus a dedicated Night Mode toggle with shadow color-cast neutralization, deep YCbCr chroma denoising, highlight-clipping shoulder protection, dark viewfinder EV balance, and steady-hold HUD feedback.
 - **Front & Rear Capture Accuracy & 2-Line Frame Stamps:** Decoupled physical sensor orientation capture, per-lens state isolation, automatic fallback when a lens is unavailable, smooth Quick Review to Darkroom handoff, and adaptive 2-line auto-scaling Shot-On Studio Stamps inside photo frames.
 
-### Creative Film Looks, 3D LUTs & Optical Lens Effects
-- **Analog Film Looks & 3D LUTs:** Curated presets including Tungsten 800T, Vivid Chrome 50, Archival 400, and Golden 200 alongside calibrated 3D `.cube` LUTs (`CinePrint 2383`, `Nordic Mist`, `Sunlit Gold`) synced across Camera, Editor, and Batch Export.
+### Creative Film Looks, Borders, Collage Studio & Optical Lens Effects
+- **Analog Film Looks & 3D LUTs:** Curated signature presets including **Amber Dusk 160**, **Silver Gelatin 100**, **Harbor Cyan 400**, **Matinee Fade 200**, **Botanical Mist 80**, **Porcelain Bloom 50**, Tungsten 800T, Vivid Chrome 50, Archival 400, and Golden 200 alongside calibrated 3D `.cube` LUTs (`CinePrint 2383`, `Nordic Mist`, `Sunlit Gold`) synced across Camera, Editor, Batch Export, and Collage Studio.
+- **Editorial Studio Borders & Collage Grid Studio:** Four new studio borders (`Editorial Matte`, `35mm Filmstrip`, `Warm Sepia`, `Midnight Brass`) with adaptive 2-line Shot-On stamp polarity, plus an on-device **Collage & Grid Studio** (`2–6` photos, 7 layouts, spacing/margin/radius controls, Fit/Fill, unified film looks, tap-to-swap, zero-permission Photo Picker).
 - **Optical Film Halation & Anamorphic Streak:** On-device 35mm red-amber Film Halation, horizontal Anamorphic Lens Streak flares, and 1-tap Lens Mood quick chips inside **Adjust → Effects**.
 
 ### Portrait Retouching, Privacy & Security

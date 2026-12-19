@@ -16,9 +16,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (e.g. v3.0.0-rc.4)'
+        description: 'Release tag (e.g. v1.0.0)'
         required: true
-        default: 'v3.0.0-rc.4'
+        default: 'v1.0.0'
       apk_name:
         description: 'APK file name (e.g. Camma.apk)'
         required: false
@@ -86,6 +86,7 @@ jobs:
           RC2_NOTES="Camma RC2 (v3.0.0-rc.2): Auto-scaling 2-line Shot-On frame stamps for long labels, polished Camera & Editor UI/UX, strict HTTPS update feeds, JPEG EXIF/GPS privacy stripping, hardened backups, and optional Biometric/PIN App Lock."
           RC3_NOTES="Camma RC3 (v3.0.0-rc.3): Camera Beauty Mode with skin smoothing, natural glow, auto tone brighten & blemish soften (Off/Subtle/Pro + intensity slider), dedicated Night Mode toggle, deep low-light noise & shadow color-cast fixes, highlight protection, and steady-hold HUD indicator."
           RC4_NOTES="Camma RC4 (v3.0.0-rc.4): CameraX ResolutionSelector & Quick Review polish, dual Tap/Hold Original compare, bounded 5-step Undo/Redo memory, streaming JPEG EXIF scrubbing, App Lock intent guards, and 48dp touch targets across Editor, Camera, Home & Settings."
+          STABLE_100_NOTES="Camma Stable v1.0.0 (Build 1): 6 new signature film looks, 4 editorial studio borders with adaptive 2-line Shot-On stamps, new on-device Collage & Grid Studio (2–6 photos), streaming EXIF privacy scrubbing, and Google Play release readiness."
 
           if [ "${{ github.event_name }}" = "schedule" ]; then
             if [ "$TODAY_UTC" = "2026-12-11" ]; then
@@ -136,6 +137,8 @@ jobs:
               emit_scheduled_beta "3.0.0-rc.3" "32" "$RC3_NOTES"
             elif [ "$DISPATCH_TAG" = "v3.0.0-rc.4" ]; then
               emit_scheduled_beta "3.0.0-rc.4" "33" "$RC4_NOTES"
+            elif [ "$DISPATCH_TAG" = "v1.0.0" ]; then
+              emit_scheduled_beta "1.0.0" "1" "$STABLE_100_NOTES"
             else
               echo "should_release=true" >> "$GITHUB_OUTPUT"
             fi

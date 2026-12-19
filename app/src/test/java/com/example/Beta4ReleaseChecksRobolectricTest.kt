@@ -47,18 +47,18 @@ class Beta4ReleaseChecksRobolectricTest {
 
     @Test
     fun versionPromotionAndBeta4RoadmapSemVer_areConsistent() {
-        assertEquals("3.0.0-rc.4", BuildConfig.VERSION_NAME)
-        assertEquals(33, BuildConfig.VERSION_CODE)
+        assertEquals("1.0.0", BuildConfig.VERSION_NAME)
+        assertEquals(1, BuildConfig.VERSION_CODE)
 
         assertTrue(
             AppUpdateChecker.compareSemanticVersions(
-                BuildConfig.VERSION_NAME,
+                BetaReleaseSchedule.RC_4.versionName,
                 BetaReleaseSchedule.BETA_5.versionName
             ) > 0
         )
         assertTrue(
             AppUpdateChecker.compareSemanticVersions(
-                "3.0.0",
+                "1.0.1",
                 BuildConfig.VERSION_NAME
             ) > 0
         )
@@ -288,12 +288,12 @@ class Beta4ReleaseChecksRobolectricTest {
         }
 
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("rc4_active_release_card").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("stable100_active_release_card").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("rc4_schedule_card").assertDoesNotExist()
 
         showWhatsNew = true
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("upgraded_from_banner").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("rc4_active_release_card").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("stable100_active_release_card").performScrollTo().assertIsDisplayed()
     }
 }
