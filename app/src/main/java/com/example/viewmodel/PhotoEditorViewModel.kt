@@ -213,12 +213,18 @@ data class EditorUiState(
     val isZenFocusMode: Boolean = false,
     val isToolDockCollapsed: Boolean = false,
     val hasCompletedIntro: Boolean = false,
+    val areLutsLoaded: Boolean = false,
+    val areProjectsLoaded: Boolean = false,
+    val isSampleEngineReady: Boolean = false,
     val isCameraOpen: Boolean = false,
     val showEditorPhotoPicker: Boolean = false,
     val settingsCategory: SettingsCategory = SettingsCategory.ALL,
     val isAppLocked: Boolean = false,
     val hasStudioPin: Boolean = false
-)
+) {
+    val isWorkspaceWarmedUp: Boolean
+        get() = areLutsLoaded && areProjectsLoaded && isSampleEngineReady
+}
 
 class PhotoEditorViewModel @JvmOverloads constructor(
     application: Application,
@@ -301,8 +307,19 @@ class PhotoEditorViewModel @JvmOverloads constructor(
         loadSamplePhoto(isPortrait = true, autoNavigate = false)
         loadPresetsAndLuts()
         viewModelScope.launch {
-            projectRepository.projectsFlow.collect { projects ->
-                _uiState.update { it.copy(savedProjects = projects) }
+            try {
+                projectRepository.projectsFlow.collect { projects ->
+                    _uiState.update {
+                        it.copy(
+                            savedProjects = projects,
+                            areProjectsLoaded = true
+                        )
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                _uiState.update { it.copy(areProjectsLoaded = true) }
             }
         }
         // Stagger non-critical startup work so initial UI frame and sample decode stay responsive
@@ -318,14 +335,21 @@ class PhotoEditorViewModel @JvmOverloads constructor(
 
     private fun loadPresetsAndLuts() {
         viewModelScope.launch(Dispatchers.IO) {
-            val ctx = getApplication<Application>()
-            val presets = PresetLutRepository.loadCustomPresets(ctx)
-            val luts = PresetLutRepository.loadAllLuts(ctx)
-            _uiState.update {
-                it.copy(
-                    customPresets = presets,
-                    availableLuts = luts
-                )
+            try {
+                val ctx = getApplication<Application>()
+                val presets = PresetLutRepository.loadCustomPresets(ctx)
+                val luts = PresetLutRepository.loadAllLuts(ctx)
+                _uiState.update {
+                    it.copy(
+                        customPresets = presets,
+                        availableLuts = luts,
+                        areLutsLoaded = true
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                _uiState.update { it.copy(areLutsLoaded = true) }
             }
         }
     }
@@ -832,6 +856,11 @@ class PhotoEditorViewModel @JvmOverloads constructor(
                         sessionSource = if (isPortrait) PhotoSessionSource.SAMPLE_PORTRAIT else PhotoSessionSource.SAMPLE_LANDSCAPE
                     )
                 }
+                _uiState.update { it.copy(isSampleEngineReady = true) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                _uiState.update { it.copy(isSampleEngineReady = true) }
             } finally {
                 _uiState.update { it.copy(isProcessing = false) }
             }

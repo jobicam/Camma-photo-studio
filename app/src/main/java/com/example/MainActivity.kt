@@ -229,9 +229,24 @@ class MainActivity : ComponentActivity() {
                     ) { showingIntro ->
                         if (showingIntro) {
                             IntroLoadingScreen(
-                                isWorkspaceReady = uiState.workingBitmap != null && uiState.availableLuts.isNotEmpty(),
+                                isWorkspaceReady = uiState.isWorkspaceWarmedUp,
+                                areLutsLoaded = uiState.areLutsLoaded,
+                                areProjectsLoaded = uiState.areProjectsLoaded,
+                                isSampleEngineReady = uiState.isSampleEngineReady,
                                 lang = uiState.settings.appLanguage,
                                 onFinished = { viewModel.completeIntro() },
+                                onOpenCamera = {
+                                    viewModel.completeIntro()
+                                    viewModel.openCamera()
+                                },
+                                onOpenEditor = {
+                                    viewModel.completeIntro()
+                                    viewModel.navigateTo(AppScreen.EDITOR)
+                                },
+                                onOpenCollage = {
+                                    viewModel.completeIntro()
+                                    viewModel.openCollageModal()
+                                },
                                 modifier = Modifier.fillMaxSize()
                             )
                         } else {

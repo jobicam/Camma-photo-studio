@@ -1080,6 +1080,33 @@ object AppStrings {
     fun introSkipButton(lang: AppLanguage) =
         if (isKhmer(lang)) "រំលង" else "Skip"
 
+    fun introMilestoneLuts(lang: AppLanguage) =
+        if (isKhmer(lang)) "3D LUTs & តម្រងហ្វីល" else "3D LUTs & film presets"
+
+    fun introMilestoneRoom(lang: AppLanguage) =
+        if (isKhmer(lang)) "បណ្ណាល័យគម្រោង Room" else "Room projects library"
+
+    fun introMilestoneEngine(lang: AppLanguage) =
+        if (isKhmer(lang)) "ម៉ាស៊ីន Darkroom Bitmap" else "Darkroom bitmap engine"
+
+    fun introLoadingRoom(lang: AppLanguage) =
+        if (isKhmer(lang)) "កំពុងភ្ជាប់បណ្ណាល័យគម្រោង..." else "Syncing Room projects library..."
+
+    fun introQuickCamera(lang: AppLanguage) =
+        if (isKhmer(lang)) "កាមេរ៉ា" else "Camera"
+
+    fun introQuickEditor(lang: AppLanguage) =
+        if (isKhmer(lang)) "Darkroom" else "Darkroom"
+
+    fun introQuickCollage(lang: AppLanguage) =
+        if (isKhmer(lang)) "Collage" else "Collage"
+
+    fun introApertureState(isReady: Boolean, lang: AppLanguage) = if (isReady) {
+        if (isKhmer(lang)) "f/1.4 • រួចរាល់" else "f/1.4 • OPEN"
+    } else {
+        if (isKhmer(lang)) "f/8.0 • កំពុងរៀបចំ" else "f/8.0 • WARMING"
+    }
+
     fun beta4ActiveBadge(lang: AppLanguage) =
         if (isKhmer(lang)) "កំណែ Beta 4 ផ្លូវការ" else "Beta 4 Active"
 
