@@ -215,8 +215,9 @@ fun HomeScreen(
         lang
     ) {
         buildList {
-            if (uiState.activeLut != null) {
-                add(uiState.activeLut!!.name to AccentCyan)
+            val lut = uiState.activeLut
+            if (lut != null) {
+                add(lut.name to AccentCyan)
             } else if (uiState.activePreset != com.example.model.FilterPresets.NONE) {
                 add(uiState.activePreset.name to AccentCyan)
             }
@@ -1065,9 +1066,10 @@ fun HomeScreen(
         }
 
         // Save Options Modal
-        if (uiState.showSaveModal && uiState.displayBitmap != null) {
+        val homeSaveBitmap = uiState.displayBitmap
+        if (uiState.showSaveModal && homeSaveBitmap != null) {
             SaveOptionsModal(
-                displayBitmap = uiState.displayBitmap!!,
+                displayBitmap = homeSaveBitmap,
                 initialFormat = uiState.settings.exportFormat,
                 initialQuality = uiState.settings.jpegQuality,
                 hasStamp = uiState.stamp.hasVisibleEffect,
@@ -1110,6 +1112,7 @@ fun HomeScreen(
                 batchState = uiState.batchExport,
                 customPresets = uiState.customPresets,
                 availableLuts = uiState.availableLuts,
+                favoritePresetIds = uiState.settings.favoritePresetIds,
                 lang = lang,
                 onPickPhotos = { viewModel.setBatchUris(it) },
                 onUpdateConfig = { viewModel.updateBatchConfig(it) },
@@ -1126,6 +1129,7 @@ fun HomeScreen(
                 collageState = uiState.collageState,
                 lang = lang,
                 hapticFeedback = uiState.settings.hapticFeedback,
+                favoritePresetIds = uiState.settings.favoritePresetIds,
                 onUpdateState = { viewModel.updateCollageState(it) },
                 onSaveCollage = { viewModel.saveCollageBitmap(it) },
                 onEditInDarkroom = { viewModel.editCollageInDarkroom(it) },
@@ -1135,9 +1139,10 @@ fun HomeScreen(
         }
 
         // Save Success Modal
-        if (uiState.showSaveSuccessModal && uiState.savedImageInfo != null) {
+        val homeSavedInfo = uiState.savedImageInfo
+        if (uiState.showSaveSuccessModal && homeSavedInfo != null) {
             SaveSuccessModal(
-                savedInfo = uiState.savedImageInfo!!,
+                savedInfo = homeSavedInfo,
                 lang = lang,
                 onBeforeExternalLaunch = { viewModel.suppressNextBackgroundLock() },
                 onShare = {

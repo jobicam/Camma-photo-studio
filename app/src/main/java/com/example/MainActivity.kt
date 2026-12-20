@@ -113,16 +113,25 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (viewModel.uiState.value.isCameraOpen &&
-            (event.keyCode == KeyEvent.KEYCODE_VOLUME_UP || event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)
+            (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)
         ) {
-            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            if (event?.repeatCount == 0) {
                 volumeShutterNonce += 1
             }
             return true
         }
-        return super.dispatchKeyEvent(event)
+        return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent?): Boolean {
+        if (viewModel.uiState.value.isCameraOpen &&
+            (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)
+        ) {
+            return true
+        }
+        return super.onKeyUp(keyCode, event)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -313,6 +322,10 @@ class MainActivity : ComponentActivity() {
                             },
                             onBeautyIntensityChanged = { beauty ->
                                 viewModel.updateSettings { it.copy(cameraBeautyIntensity = beauty) }
+                            },
+                            favoritePresetIds = uiState.settings.favoritePresetIds,
+                            onToggleFavoritePreset = { presetId ->
+                                viewModel.toggleFavoritePreset(presetId)
                             },
                             onSavePhotoDirectly = { bitmap, preset, intensity, stamp ->
                                 viewModel.saveCameraCaptureDirectly(bitmap, preset, intensity, stamp)

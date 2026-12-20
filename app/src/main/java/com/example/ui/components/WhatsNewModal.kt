@@ -345,6 +345,17 @@ fun WhatsNewModal(
                     compareSemVer = AppUpdateChecker::compareSemanticVersions
                 )
             }
+            if (!versionName.contains("-") ||
+                versionName.contains("rc.", ignoreCase = true) ||
+                versionName.contains("beta.5", ignoreCase = true) ||
+                versionName.contains("beta.4", ignoreCase = true)
+            ) {
+                ActiveBetaReleaseCard(
+                    lang = lang,
+                    onClick = onCheckUpdates
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+            }
             if (upcomingMilestones.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     upcomingMilestones.forEach { milestone ->
@@ -356,16 +367,8 @@ fun WhatsNewModal(
                     }
                 }
                 Spacer(modifier = Modifier.height(14.dp))
-            } else if (!versionName.contains("-") ||
-                versionName.contains("rc.", ignoreCase = true) ||
-                versionName.contains("beta.5", ignoreCase = true) ||
-                versionName.contains("beta.4", ignoreCase = true)
-            ) {
-                ActiveBetaReleaseCard(
-                    lang = lang,
-                    onClick = onCheckUpdates
-                )
-                Spacer(modifier = Modifier.height(14.dp))
+            } else {
+                Spacer(modifier = Modifier.height(4.dp))
             }
 
             // Expandable: PREVIOUS UPDATES

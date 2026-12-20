@@ -338,9 +338,7 @@ fun OpenSourceAndLegalSheet(
                         if (searchQuery.isNotEmpty()) {
                             IconButton(
                                 onClick = { searchQuery = "" },
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .testTag("license_search_clear")
+                                modifier = Modifier.testTag("license_search_clear")
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Close,

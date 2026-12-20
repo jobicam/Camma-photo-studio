@@ -1722,7 +1722,8 @@ fun SettingsScreen(
 
                                     SettingsHairlineDivider()
                                 }
-                            } else if (!BuildConfig.VERSION_NAME.contains("-") ||
+                            }
+                            if (!BuildConfig.VERSION_NAME.contains("-") ||
                                 BuildConfig.VERSION_NAME.contains("rc.", ignoreCase = true) ||
                                 BuildConfig.VERSION_NAME.contains("beta.5", ignoreCase = true) ||
                                 BuildConfig.VERSION_NAME.contains("beta.4", ignoreCase = true)

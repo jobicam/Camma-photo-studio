@@ -4,6 +4,7 @@ import android.net.Uri
 
 enum class BatchRecipeSource {
     CURRENT_EDITS,
+    FILM_LOOK,
     CUSTOM_PRESET,
     LUT_3D,
     WATERMARK_ONLY
@@ -13,6 +14,7 @@ data class BatchExportState(
     val selectedUris: List<Uri> = emptyList(),
     val recipeSource: BatchRecipeSource = BatchRecipeSource.CURRENT_EDITS,
     val selectedPresetId: String? = null,
+    val selectedBuiltInPresetId: String? = null,
     val selectedLutId: String? = null,
     val watermark: WatermarkState = WatermarkState(),
     val format: ExportFormat = ExportFormat.JPEG,

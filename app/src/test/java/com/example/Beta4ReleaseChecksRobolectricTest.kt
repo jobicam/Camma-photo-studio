@@ -68,7 +68,11 @@ class Beta4ReleaseChecksRobolectricTest {
             currentVersionName = BuildConfig.VERSION_NAME,
             compareSemVer = AppUpdateChecker::compareSemanticVersions
         )
-        assertTrue("No upcoming beta milestone should remain once RC 1 is installed", upcoming.isEmpty())
+        assertTrue(
+            "No upcoming beta/RC pre-release milestone should remain once v1.0.0 is installed",
+            upcoming.none { it.versionName.contains("-") }
+        )
+        assertEquals(listOf(BetaReleaseSchedule.V1_1_0), upcoming)
     }
 
     @Test

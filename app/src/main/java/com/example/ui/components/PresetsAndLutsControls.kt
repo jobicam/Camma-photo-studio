@@ -280,10 +280,7 @@ fun CustomPresetsBrowser(
                 ) {
                     IconButton(
                         onClick = { onSharePreset(preset) },
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .size(36.dp)
-                            .testTag("share_preset_${preset.id}")
+                        modifier = Modifier.testTag("share_preset_${preset.id}")
                     ) {
                         Icon(
                             imageVector = Icons.Default.Share,
@@ -294,10 +291,7 @@ fun CustomPresetsBrowser(
                     }
                     IconButton(
                         onClick = { onDeletePreset(preset.id) },
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .size(36.dp)
-                            .testTag("delete_preset_${preset.id}")
+                        modifier = Modifier.testTag("delete_preset_${preset.id}")
                     ) {
                         Icon(
                             imageVector = Icons.Default.DeleteOutline,
@@ -462,10 +456,7 @@ fun Lut3DBrowser(
                     }
                     IconButton(
                         onClick = { onShareLut(lut) },
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .size(34.dp)
-                            .testTag("share_lut_${lut.id}")
+                        modifier = Modifier.testTag("share_lut_${lut.id}")
                     ) {
                         Icon(
                             imageVector = Icons.Default.Share,
@@ -477,10 +468,7 @@ fun Lut3DBrowser(
                     if (!lut.isBuiltIn) {
                         IconButton(
                             onClick = { onDeleteLut(lut.id) },
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .size(34.dp)
-                                .testTag("delete_lut_${lut.id}")
+                            modifier = Modifier.testTag("delete_lut_${lut.id}")
                         ) {
                             Icon(
                                 imageVector = Icons.Default.DeleteOutline,

@@ -99,12 +99,47 @@ enum class CollageAspectRatio(val label: String, val ratio: Float) {
     LANDSCAPE_16_9("16:9", 16f / 9f)
 }
 
-enum class CollageBackground(val id: String, val colorArgb: Int, val isLight: Boolean) {
+/**
+ * Interactive zoom and normalized pan transform for an individual collage cell.
+ */
+data class CollageTileTransform(
+    val scale: Float = 1f,
+    val offsetX: Float = 0f,
+    val offsetY: Float = 0f
+) {
+    val isDefault: Boolean
+        get() = kotlin.math.abs(scale - 1f) < 0.01f &&
+            kotlin.math.abs(offsetX) < 0.005f &&
+            kotlin.math.abs(offsetY) < 0.005f
+
+    fun clamped(): CollageTileTransform = copy(
+        scale = scale.coerceIn(1f, 4f),
+        offsetX = offsetX.coerceIn(-1f, 1f),
+        offsetY = offsetY.coerceIn(-1f, 1f)
+    )
+}
+
+enum class CollageBorderStyle(val id: String) {
+    NONE("none"),
+    HAIRLINE("hairline"),
+    GALLERY_FRAME("gallery")
+}
+
+enum class CollageBackground(
+    val id: String,
+    val colorArgb: Int,
+    val isLight: Boolean,
+    val gradientEndArgb: Int? = null
+) {
     OBSIDIAN("obsidian", Color.rgb(16, 17, 22), false),
     PURE_WHITE("white", Color.rgb(248, 248, 246), true),
     WARM_CREAM("cream", Color.rgb(242, 236, 224), true),
     SLATE("slate", Color.rgb(34, 40, 52), false),
-    ROSE_MIST("rose", Color.rgb(238, 224, 226), true)
+    ROSE_MIST("rose", Color.rgb(238, 224, 226), true),
+    MIDNIGHT_AURORA("aurora", Color.rgb(13, 27, 46), false, Color.rgb(34, 62, 78)),
+    WARM_SUNSET("sunset", Color.rgb(252, 214, 176), true, Color.rgb(236, 164, 152)),
+    LINEN_FADE("linen", Color.rgb(247, 244, 238), true, Color.rgb(218, 210, 196)),
+    COOL_SLATE("cool_slate", Color.rgb(26, 32, 48), false, Color.rgb(66, 78, 108))
 }
 
 data class CollageState(
@@ -115,12 +150,20 @@ data class CollageState(
     val outerMarginPx: Float = 20f,
     val cornerRadiusPx: Float = 12f,
     val background: CollageBackground = CollageBackground.OBSIDIAN,
+    val borderStyle: CollageBorderStyle = CollageBorderStyle.NONE,
     val fitInside: Boolean = false,
     val presetId: String = FilterPresets.NONE.id,
     val selectedCellIndex: Int? = null,
+    val isTileAdjustMode: Boolean = false,
+    val tileTransforms: Map<Int, CollageTileTransform> = emptyMap(),
+    val showDateStamp: Boolean = false,
+    val captionText: String = "",
     val isExporting: Boolean = false,
     val statusMessage: String? = null
 ) {
     val activePreset: FilterPreset
         get() = FilterPresets.ALL_PRESETS.firstOrNull { it.id == presetId } ?: FilterPresets.NONE
+
+    fun transformFor(index: Int): CollageTileTransform =
+        tileTransforms[index]?.clamped() ?: CollageTileTransform()
 }

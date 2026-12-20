@@ -77,10 +77,12 @@ fun CurvesCanvas(
 
     // Keep selectedIndex within bounds if curve points are reset/replaced externally
     LaunchedEffect(curve.points.size) {
-        if (selectedIndex != null && selectedIndex!! !in curve.points.indices) {
+        val sel = selectedIndex
+        if (sel != null && sel !in curve.points.indices) {
             selectedIndex = null
         }
-        if (draggedIndex != null && draggedIndex!! !in curve.points.indices) {
+        val dragged = draggedIndex
+        if (dragged != null && dragged !in curve.points.indices) {
             draggedIndex = null
         }
     }
@@ -219,9 +221,9 @@ fun CurvesCanvas(
                                 selectedIndex = currentIdx
                             }
 
-                            if (hasDraggedPastSlop && currentIdx != null) {
+                            val idx = currentIdx
+                            if (hasDraggedPastSlop && idx != null) {
                                 active.consume()
-                                val idx = currentIdx!!
                                 if (idx in workingPoints.indices) {
                                     val normX = toNormX(active.position.x)
                                     val normY = toNormY(active.position.y)
@@ -244,8 +246,8 @@ fun CurvesCanvas(
 
                         if (!hasDraggedPastSlop) {
                             // Clean tap interaction
-                            if (closestIdx != null) {
-                                val tapIdx = closestIdx!!
+                            val tapIdx = closestIdx
+                            if (tapIdx != null) {
                                 if (tapIdx > 0 && tapIdx < workingPoints.lastIndex) {
                                     // Tap on existing interior node deletes it
                                     workingPoints.removeAt(tapIdx)

@@ -505,77 +505,126 @@ fun PhotoEditorScreen(
                     label = "compare_pill_border"
                 )
                 AnimatedVisibility(
-                    visible = !uiState.isSplitView && uiState.activeTab != EditorTab.CROP,
+                    visible = uiState.activeTab != EditorTab.CROP,
                     enter = fadeIn(tween(180)) + slideInVertically { it / 3 },
                     exit = fadeOut(tween(140)) + slideOutVertically { it / 3 },
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .padding(if (isLandscapeSideBySide) 12.dp else 16.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .graphicsLayer {
-                                scaleX = compareScale
-                                scaleY = compareScale
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (uiState.activeTab != EditorTab.RETOUCH) {
+                            val splitBorder by animateColorAsState(
+                                targetValue = if (uiState.isSplitView) AccentCyan else DarkroomPillBorder,
+                                animationSpec = tween(150),
+                                label = "split_pill_border"
+                            )
+                            val splitBg by animateColorAsState(
+                                targetValue = if (uiState.isSplitView) AccentCyan.copy(alpha = 0.22f) else DarkroomGlass,
+                                animationSpec = tween(150),
+                                label = "split_pill_bg"
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clip(RoundedCornerShape(24.dp))
+                                    .background(splitBg)
+                                    .border(1.dp, splitBorder, RoundedCornerShape(24.dp))
+                                    .clickable { viewModel.toggleSplitView() }
+                                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                                    .testTag("split_compare_toggle_button"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Default.VerticalSplit,
+                                        contentDescription = AppStrings.splitCompareHandleCd(lang),
+                                        tint = if (uiState.isSplitView) AccentCyan else TextPrimary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(5.dp))
+                                    Text(
+                                        text = AppStrings.splitCompareToggle(lang),
+                                        color = if (uiState.isSplitView) AccentCyan else TextPrimary,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
                             }
-                            .pointerInput(Unit) {
-                                detectTapGestures(
-                                    onPress = {
-                                        val wasComparing = latestIsComparing
-                                        if (wasComparing) {
-                                            tryAwaitRelease()
-                                            viewModel.setComparing(false)
-                                        } else {
-                                            viewModel.setComparing(true)
-                                            val releasedQuickly = kotlinx.coroutines.withTimeoutOrNull(240L) {
-                                                tryAwaitRelease()
-                                            } != null
-                                            if (!releasedQuickly) {
-                                                try {
+                        }
+
+                        if (!uiState.isSplitView) {
+                            Box(
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .graphicsLayer {
+                                        scaleX = compareScale
+                                        scaleY = compareScale
+                                    }
+                                    .pointerInput(Unit) {
+                                        detectTapGestures(
+                                            onPress = {
+                                                val wasComparing = latestIsComparing
+                                                if (wasComparing) {
                                                     tryAwaitRelease()
-                                                } finally {
                                                     viewModel.setComparing(false)
+                                                } else {
+                                                    viewModel.setComparing(true)
+                                                    val releasedQuickly = kotlinx.coroutines.withTimeoutOrNull(240L) {
+                                                        tryAwaitRelease()
+                                                    } != null
+                                                    if (!releasedQuickly) {
+                                                        try {
+                                                            tryAwaitRelease()
+                                                        } finally {
+                                                            viewModel.setComparing(false)
+                                                        }
+                                                    }
                                                 }
                                             }
-                                        }
+                                        )
                                     }
-                                )
+                                    .testTag("hold_to_compare_button"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(24.dp))
+                                        .background(DarkroomGlass)
+                                        .border(1.dp, compareBorder, RoundedCornerShape(24.dp))
+                                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Compare,
+                                        contentDescription = if (uiState.isComparing) {
+                                            AppStrings.comparingOriginalLabel(lang)
+                                        } else {
+                                            AppStrings.holdOriginal(lang)
+                                        },
+                                        tint = if (uiState.isComparing) AccentAmber else AccentCyan,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = if (uiState.isComparing) {
+                                            AppStrings.comparingOriginalLabel(lang)
+                                        } else {
+                                            AppStrings.holdOriginal(lang)
+                                        },
+                                        color = if (uiState.isComparing) AccentAmber else TextPrimary,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
                             }
-                            .testTag("hold_to_compare_button"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(24.dp))
-                                .background(DarkroomGlass)
-                                .border(1.dp, compareBorder, RoundedCornerShape(24.dp))
-                                .padding(horizontal = 14.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Compare,
-                                contentDescription = if (uiState.isComparing) {
-                                    AppStrings.comparingOriginalLabel(lang)
-                                } else {
-                                    AppStrings.holdOriginal(lang)
-                                },
-                                tint = if (uiState.isComparing) AccentAmber else AccentCyan,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = if (uiState.isComparing) {
-                                    AppStrings.comparingOriginalLabel(lang)
-                                } else {
-                                    AppStrings.holdOriginal(lang)
-                                },
-                                color = if (uiState.isComparing) AccentAmber else TextPrimary,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                softWrap = false
-                            )
                         }
                     }
                 }
@@ -660,7 +709,9 @@ fun PhotoEditorScreen(
                             viewModel.suppressNextBackgroundLock()
                             runCatching { importPresetLutLauncher.launch(arrayOf("*/*")) }
                                 .onFailure { viewModel.clearBackgroundLockSuppression() }
-                        }
+                        },
+                        favoritePresetIds = uiState.settings.favoritePresetIds,
+                        onToggleFavoritePreset = { viewModel.toggleFavoritePreset(it) }
                     )
                     EditorTab.RETOUCH -> RetouchPanel(
                         activeTool = uiState.activeRetouchTool,
@@ -1566,9 +1617,10 @@ fun PhotoEditorScreen(
         }
 
         // Save to Gallery Options Modal
-        if (uiState.showSaveModal && uiState.displayBitmap != null) {
+        val editorSaveBitmap = uiState.displayBitmap
+        if (uiState.showSaveModal && editorSaveBitmap != null) {
             SaveOptionsModal(
-                displayBitmap = uiState.displayBitmap!!,
+                displayBitmap = editorSaveBitmap,
                 initialFormat = uiState.settings.exportFormat,
                 initialQuality = uiState.settings.jpegQuality,
                 hasStamp = uiState.stamp.hasVisibleEffect,
@@ -1629,6 +1681,7 @@ fun PhotoEditorScreen(
                 batchState = uiState.batchExport,
                 customPresets = uiState.customPresets,
                 availableLuts = uiState.availableLuts,
+                favoritePresetIds = uiState.settings.favoritePresetIds,
                 lang = lang,
                 onBeforeOpenPicker = { viewModel.suppressNextBackgroundLock() },
                 onPickPhotos = { viewModel.setBatchUris(it) },
@@ -1640,9 +1693,10 @@ fun PhotoEditorScreen(
         }
 
         // Save Success Modal
-        if (uiState.showSaveSuccessModal && uiState.savedImageInfo != null) {
+        val editorSavedInfo = uiState.savedImageInfo
+        if (uiState.showSaveSuccessModal && editorSavedInfo != null) {
             SaveSuccessModal(
-                savedInfo = uiState.savedImageInfo!!,
+                savedInfo = editorSavedInfo,
                 lang = lang,
                 onBeforeExternalLaunch = { viewModel.suppressNextBackgroundLock() },
                 onShare = {

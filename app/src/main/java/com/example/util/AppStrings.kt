@@ -642,6 +642,7 @@ object AppStrings {
     fun statusNoPhotoToSave(lang: AppLanguage) = if (isKhmer(lang)) "មិនមានរូបភាពសម្រាប់រក្សាទុកទេ" else "No photo loaded to save"
     fun statusPreparingShare(lang: AppLanguage) = if (isKhmer(lang)) "កំពុងរៀបចំរូបភាពសម្រាប់ចែករំលែក..." else "Preparing image..."
     fun statusSaveFailed(lang: AppLanguage, reason: String?) = if (isKhmer(lang)) "ការរក្សាទុកបរាជ័យ៖ ${reason.orEmpty()}" else "Save failed: ${reason.orEmpty()}"
+    fun statusOutOfMemoryOrFailed(lang: AppLanguage) = if (isKhmer(lang)) "អង្គចងចាំមិនគ្រប់គ្រាន់ ឬការនាំចេញបរាជ័យ។ សូមព្យាយាមម្តងទៀត។" else "Not enough memory or export failed. Please try again."
     fun statusShareFailed(lang: AppLanguage, reason: String?) = if (isKhmer(lang)) "ការចែករំលែកបរាជ័យ៖ ${reason.orEmpty()}" else "Share failed: ${reason.orEmpty()}"
     fun statusLoadFailed(lang: AppLanguage) = if (isKhmer(lang)) "មិនអាចផ្ទុករូបភាពបានទេ" else "Could not load image"
     fun statusRetouchApplied(tool: com.example.model.RetouchType, lang: AppLanguage): String =
@@ -893,6 +894,7 @@ object AppStrings {
     fun batchRecipeHeader(lang: AppLanguage) = if (isKhmer(lang)) "រូបមន្តកែពណ៌" else "COLOR RECIPE"
     fun batchRecipeLabel(source: com.example.model.BatchRecipeSource, lang: AppLanguage): String = when (source) {
         com.example.model.BatchRecipeSource.CURRENT_EDITS -> if (isKhmer(lang)) "ការកែបច្ចុប្បន្ន" else "Current Edits"
+        com.example.model.BatchRecipeSource.FILM_LOOK -> batchFilmLookLabel(lang)
         com.example.model.BatchRecipeSource.CUSTOM_PRESET -> if (isKhmer(lang)) "Preset របស់ខ្ញុំ" else "Custom Preset"
         com.example.model.BatchRecipeSource.LUT_3D -> "3D LUT"
         com.example.model.BatchRecipeSource.WATERMARK_ONLY -> if (isKhmer(lang)) "Watermark តែប៉ុណ្ណោះ" else "Watermark Only"
@@ -980,6 +982,7 @@ object AppStrings {
 
     fun betaMilestoneTitle(milestone: com.example.model.BetaMilestone, lang: AppLanguage): String = when (milestone.id) {
         "rc4" -> rc4ScheduleTitle(lang)
+        "v110" -> v110ScheduleTitle(lang)
         "rc3" -> rc3ScheduleTitle(lang)
         "rc2" -> rc2ScheduleTitle(lang)
         "rc1" -> rc1ScheduleTitle(lang)
@@ -991,6 +994,7 @@ object AppStrings {
 
     fun betaMilestoneDateLabel(milestone: com.example.model.BetaMilestone, lang: AppLanguage): String = when (milestone.id) {
         "rc4" -> rc4ReleaseDateLabel(lang)
+        "v110" -> v110ReleaseDateLabel(lang)
         "rc3" -> rc3ReleaseDateLabel(lang)
         "rc2" -> rc2ReleaseDateLabel(lang)
         "rc1" -> rc1ReleaseDateLabel(lang)
@@ -1002,6 +1006,7 @@ object AppStrings {
 
     fun betaMilestoneSummary(milestone: com.example.model.BetaMilestone, lang: AppLanguage): String = when (milestone.id) {
         "rc4" -> rc4ScheduleSummary(lang)
+        "v110" -> v110ScheduleSummary(lang)
         "rc3" -> rc3ScheduleSummary(lang)
         "rc2" -> rc2ScheduleSummary(lang)
         "rc1" -> rc1ScheduleSummary(lang)
@@ -1404,6 +1409,96 @@ object AppStrings {
 
     fun collageSavedStatus(lang: AppLanguage) =
         if (isKhmer(lang)) "បានរក្សាទុក Collage ទៅ Pictures/Camma" else "Collage saved to Pictures/Camma"
+
+    fun collagePanZoomLabel(lang: AppLanguage) =
+        if (isKhmer(lang)) "ពង្រីក & រំកិល" else "Pan / Zoom"
+
+    fun collagePanZoomHint(index: Int, scale: Float, lang: AppLanguage) =
+        if (isKhmer(lang)) {
+            "រូប #${index + 1} (${String.format(java.util.Locale.US, "%.1f", scale)}×) • ក្តិច ឬអូសដើម្បីតម្រឹម"
+        } else {
+            "Tile #${index + 1} (${String.format(java.util.Locale.US, "%.1f", scale)}×) · pinch or drag to frame"
+        }
+
+    fun collageResetTile(lang: AppLanguage) =
+        if (isKhmer(lang)) "កំណត់ឡើងវិញ" else "Reset"
+
+    fun collageBorderLabel(lang: AppLanguage) =
+        if (isKhmer(lang)) "ស៊ុមក្រៅ" else "BORDER"
+
+    fun collageBorderStyleName(style: com.example.model.CollageBorderStyle, lang: AppLanguage) = when (style) {
+        com.example.model.CollageBorderStyle.NONE -> if (isKhmer(lang)) "គ្មាន" else "None"
+        com.example.model.CollageBorderStyle.HAIRLINE -> if (isKhmer(lang)) "បន្ទាត់ស្តើង" else "Hairline"
+        com.example.model.CollageBorderStyle.GALLERY_FRAME -> if (isKhmer(lang)) "ស៊ុមវិចិត្រសាល" else "Gallery"
+    }
+
+    fun collageFooterLabel(lang: AppLanguage) =
+        if (isKhmer(lang)) "កាលបរិច្ឆេទ & ចំណងជើង" else "DATE & CAPTION STAMP"
+
+    fun collageDateStampToggle(lang: AppLanguage) =
+        if (isKhmer(lang)) "បង្ហាញកាលបរិច្ឆេទ" else "Date Stamp"
+
+    fun collageCaptionPlaceholder(lang: AppLanguage) =
+        if (isKhmer(lang)) "ចំណងជើងខ្លី (ជាជម្រើស)..." else "Optional caption (e.g. Weekend in Phnom Penh)"
+
+    // --- Split-Line Before / After Compare (v1.1.0) ---
+    fun splitCompareToggle(lang: AppLanguage) =
+        if (isKhmer(lang)) "បំបែកមើល" else "Split"
+
+    fun splitCompareBeforeBadge(lang: AppLanguage) =
+        if (isKhmer(lang)) "ដើម" else "BEFORE"
+
+    fun splitCompareAfterBadge(lang: AppLanguage) =
+        if (isKhmer(lang)) "កែរួច" else "AFTER"
+
+    fun splitCompareHandleCd(lang: AppLanguage) =
+        if (isKhmer(lang)) "អូសដើម្បីប្រៀបធៀបរូបដើម និងរូបកែរួច" else "Drag to compare before and after"
+
+    // --- Preset Favorites & Quick Search (v1.1.0) ---
+    fun favoritesChipLabel(lang: AppLanguage) =
+        if (isKhmer(lang)) "★ ចូលចិត្ត" else "★ Favorites"
+
+    fun presetSearchPlaceholder(lang: AppLanguage) =
+        if (isKhmer(lang)) "ស្វែងរកតម្រងហ្វីល..." else "Search film looks..."
+
+    fun presetSearchEmpty(lang: AppLanguage) =
+        if (isKhmer(lang)) "រកមិនឃើញតម្រងដែលត្រូវគ្នាទេ" else "No matching film looks"
+
+    fun presetFavoritesEmpty(lang: AppLanguage) =
+        if (isKhmer(lang)) "មិនទាន់មានតម្រងចូលចិត្តទេ • ចុច ★ លើតម្រងណាមួយ" else "No favorites yet · tap ★ on any look"
+
+    fun favoriteToggleCd(isFavorite: Boolean, lang: AppLanguage) = if (isFavorite) {
+        if (isKhmer(lang)) "ដកចេញពីចំណូលចិត្ត" else "Remove from favorites"
+    } else {
+        if (isKhmer(lang)) "បន្ថែមទៅចំណូលចិត្ត" else "Add to favorites"
+    }
+
+    fun clearSearchCd(lang: AppLanguage) =
+        if (isKhmer(lang)) "សម្អាតការស្វែងរក" else "Clear search"
+
+    // --- Batch Export Film Look Sync & Progress (v1.1.0) ---
+    fun batchFilmLookLabel(lang: AppLanguage) =
+        if (isKhmer(lang)) "តម្រងហ្វីល" else "Film Look"
+
+    fun batchProgressDetail(completed: Int, total: Int, failed: Int, lang: AppLanguage) =
+        if (isKhmer(lang)) {
+            if (failed > 0) "កំពុងនាំចេញ $completed/$total • បរាជ័យ $failed" else "កំពុងនាំចេញ $completed/$total"
+        } else {
+            if (failed > 0) "Exporting $completed of $total · $failed failed" else "Exporting $completed of $total"
+        }
+
+    // --- Scheduled v1.1.0 (Jan 1, 2027) Release Roadmap ---
+    fun v110ScheduleTitle(lang: AppLanguage) =
+        if (isKhmer(lang)) "កំណែបន្ទាប់៖ v1.1.0 (Build 2)" else "Scheduled Release: v1.1.0 (Build 2)"
+
+    fun v110ReleaseDateLabel(lang: AppLanguage) =
+        if (isKhmer(lang)) "ថ្ងៃទី 01 មករា 2027 • ស្ថិរភាព" else "Target: Jan 1, 2027 · Stable Feature Update"
+
+    fun v110ScheduleSummary(lang: AppLanguage) = if (isKhmer(lang)) {
+        "ពង្រីក & រំកិលរូបក្នុង Collage, ស៊ុម & ផ្ទៃ Gradient, បំបែកមើល Before/After, ស្វែងរក & ★ តម្រងចូលចិត្ត, Batch Film Look និងនាំចេញលឿនជាងមុន។"
+    } else {
+        "Collage tile zoom/pan, borders, gradients & date stamps, split-line Before/After slider, synced ★ Favorites & search, Batch Film Look export, and faster low-memory export."
+    }
 
     fun introReleaseBadge(
         versionName: String = com.example.BuildConfig.VERSION_NAME,

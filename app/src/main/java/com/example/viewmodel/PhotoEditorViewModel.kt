@@ -440,7 +440,8 @@ class PhotoEditorViewModel @JvmOverloads constructor(
             appLockEnabled = prefs.getBoolean("app_lock_enabled", false),
             biometricUnlockEnabled = prefs.getBoolean("biometric_unlock_enabled", true),
             lockOnBackground = prefs.getBoolean("lock_on_background", true),
-            stripSensitiveExif = prefs.getBoolean("strip_sensitive_exif", true)
+            stripSensitiveExif = prefs.getBoolean("strip_sensitive_exif", true),
+            favoritePresetIds = prefs.getStringSet("favorite_preset_ids", emptySet())?.toSet() ?: emptySet()
         )
     }
 
@@ -475,6 +476,7 @@ class PhotoEditorViewModel @JvmOverloads constructor(
             .putBoolean("biometric_unlock_enabled", s.biometricUnlockEnabled)
             .putBoolean("lock_on_background", s.lockOnBackground)
             .putBoolean("strip_sensitive_exif", s.stripSensitiveExif)
+            .putStringSet("favorite_preset_ids", s.favoritePresetIds.toSet())
             .apply()
     }
 
@@ -569,6 +571,17 @@ class PhotoEditorViewModel @JvmOverloads constructor(
                     it.cropGridStyle
                 }
             )
+        }
+    }
+
+    fun toggleFavoritePreset(presetId: String) {
+        if (presetId.isBlank() || presetId == FilterPresets.NONE.id) return
+        updateSettings { cur ->
+            val updated = cur.favoritePresetIds.toMutableSet()
+            if (!updated.add(presetId)) {
+                updated.remove(presetId)
+            }
+            cur.copy(favoritePresetIds = updated)
         }
     }
 

@@ -469,18 +469,7 @@ fun UpdateCheckerModal(
                     )
                 }
             }
-            if (upcomingMilestones.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(12.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    upcomingMilestones.forEach { milestone ->
-                        BetaMilestoneCard(
-                            milestone = milestone,
-                            lang = lang,
-                            onClick = if (updateStatus !is UpdateStatus.Checking) onCheckAgain else null
-                        )
-                    }
-                }
-            } else if (updateStatus !is UpdateStatus.UpdateAvailable &&
+            if (updateStatus !is UpdateStatus.UpdateAvailable &&
                 (!BuildConfig.VERSION_NAME.contains("-") ||
                     BuildConfig.VERSION_NAME.contains("rc.", ignoreCase = true) ||
                     BuildConfig.VERSION_NAME.contains("beta.5", ignoreCase = true) ||
@@ -491,6 +480,18 @@ fun UpdateCheckerModal(
                     lang = lang,
                     onClick = if (updateStatus !is UpdateStatus.Checking) onCheckAgain else null
                 )
+            }
+            if (upcomingMilestones.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    upcomingMilestones.forEach { milestone ->
+                        BetaMilestoneCard(
+                            milestone = milestone,
+                            lang = lang,
+                            onClick = if (updateStatus !is UpdateStatus.Checking) onCheckAgain else null
+                        )
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(16.dp))

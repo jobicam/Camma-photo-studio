@@ -19,6 +19,7 @@ import android.media.AudioManager
 import android.media.MediaActionSound
 import android.net.Uri
 import android.provider.Settings
+import android.util.Log
 import android.view.OrientationEventListener
 import android.view.Surface
 import android.view.ViewGroup
@@ -207,6 +208,25 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null
+}
+
+@OptIn(ExperimentalCamera2Interop::class)
+private fun applyLiveCamera2Options(
+    camera: Camera,
+    whiteBalance: CameraWhiteBalance,
+    focusMode: CameraFocusMode,
+    isAfSupported: Boolean
+) {
+    val c2Control = Camera2CameraControl.from(camera.cameraControl)
+    c2Control.setCaptureRequestOptions(
+        CaptureRequestOptions.Builder()
+            .setCaptureRequestOption(CaptureRequest.CONTROL_AWB_MODE, whiteBalance.awbMetadataMode)
+            .setCaptureRequestOption(
+                CaptureRequest.CONTROL_AF_MODE,
+                CameraStudioUtils.autoFocusControlMode(focusMode, isAfSupported)
+            )
+            .build()
+    )
 }
 
 private data class PendingCameraShot(
@@ -414,6 +434,8 @@ fun CameraCaptureView(
     onSavePhotoDirectly: (suspend (Bitmap, FilterPreset, Float, StudioStampState) -> Result<*>)? = null,
     onOpenGallery: (() -> Unit)? = null,
     onSuppressNextBackgroundLock: (() -> Unit)? = null,
+    favoritePresetIds: Set<String> = emptySet(),
+    onToggleFavoritePreset: ((String) -> Unit)? = null,
     lang: AppLanguage = AppLanguage.SYSTEM
 ) {
     val context = LocalContext.current
@@ -659,6 +681,7 @@ fun CameraCaptureView(
 
     // Selected Filter Look (applied cleanly in Quick Review & Editor without live viewfinder frame overhead)
     var selectedCategory by rememberSaveable { mutableStateOf(FilterCategory.ALL) }
+    var showFavoritesOnly by rememberSaveable { mutableStateOf(false) }
     var selectedPresetId by rememberSaveable { mutableStateOf(FilterPresets.NONE.id) }
     val selectedPreset = remember(selectedPresetId) {
         FilterPresets.ALL_PRESETS.firstOrNull { it.id == selectedPresetId } ?: FilterPresets.NONE
@@ -805,11 +828,14 @@ fun CameraCaptureView(
         }
     }
 
-    val categoryPresets = remember(selectedCategory) {
-        if (selectedCategory == FilterCategory.ALL) {
-            FilterPresets.ALL_PRESETS
-        } else {
-            listOf(FilterPresets.NONE) + FilterPresets.ALL_PRESETS.filter { it.category == selectedCategory }
+    val categoryPresets = remember(selectedCategory, showFavoritesOnly, favoritePresetIds) {
+        when {
+            showFavoritesOnly -> {
+                val favs = FilterPresets.ALL_PRESETS.filter { it.id in favoritePresetIds }
+                if (favs.isEmpty()) listOf(FilterPresets.NONE) else listOf(FilterPresets.NONE) + favs
+            }
+            selectedCategory == FilterCategory.ALL -> FilterPresets.ALL_PRESETS
+            else -> listOf(FilterPresets.NONE) + FilterPresets.ALL_PRESETS.filter { it.category == selectedCategory }
         }
     }
 
@@ -878,16 +904,7 @@ fun CameraCaptureView(
     LaunchedEffect(whiteBalance, focusMode, isAfSupported, boundCamera) {
         val cam = boundCamera ?: return@LaunchedEffect
         runCatching {
-            val c2Control = Camera2CameraControl.from(cam.cameraControl)
-            c2Control.setCaptureRequestOptions(
-                CaptureRequestOptions.Builder()
-                    .setCaptureRequestOption(CaptureRequest.CONTROL_AWB_MODE, whiteBalance.awbMetadataMode)
-                    .setCaptureRequestOption(
-                        CaptureRequest.CONTROL_AF_MODE,
-                        CameraStudioUtils.autoFocusControlMode(focusMode, isAfSupported)
-                    )
-                    .build()
-            )
+            applyLiveCamera2Options(cam, whiteBalance, focusMode, isAfSupported)
         }
     }
 
@@ -1284,7 +1301,7 @@ fun CameraCaptureView(
                     }
                 }
             } catch (e: Exception) {
-                e.printStackTrace()
+                Log.w("CameraCaptureView", "Failed to bind camera use cases", e)
                 if (!disposed) {
                     boundCamera = null
                     previewUseCase = null
@@ -2285,10 +2302,16 @@ fun CameraCaptureView(
                     selectedPreset = selectedPreset,
                     filterIntensity = filterIntensity,
                     selectedCategory = selectedCategory,
+                    showFavoritesOnly = showFavoritesOnly,
+                    favoritePresetIds = favoritePresetIds,
                     categoryPresets = categoryPresets,
                     lang = lang,
                     onIntensityChange = { filterIntensity = it },
-                    onSelectCategory = { selectedCategory = it },
+                    onToggleFavorites = { showFavoritesOnly = !showFavoritesOnly },
+                    onSelectCategory = {
+                        showFavoritesOnly = false
+                        selectedCategory = it
+                    },
                     onSelectPreset = { selectedPresetId = it.id }
                 )
             }
@@ -2322,10 +2345,16 @@ fun CameraCaptureView(
                     selectedPreset = selectedPreset,
                     filterIntensity = filterIntensity,
                     selectedCategory = selectedCategory,
+                    showFavoritesOnly = showFavoritesOnly,
+                    favoritePresetIds = favoritePresetIds,
                     categoryPresets = categoryPresets,
                     lang = lang,
                     onIntensityChange = { filterIntensity = it },
-                    onSelectCategory = { selectedCategory = it },
+                    onToggleFavorites = { showFavoritesOnly = !showFavoritesOnly },
+                    onSelectCategory = {
+                        showFavoritesOnly = false
+                        selectedCategory = it
+                    },
                     onSelectPreset = { selectedPresetId = it.id },
                     modifier = Modifier.padding(bottom = 12.dp)
                 )
@@ -3192,9 +3221,12 @@ private fun CameraLiveFilterStrip(
     selectedPreset: FilterPreset,
     filterIntensity: Float,
     selectedCategory: FilterCategory,
+    showFavoritesOnly: Boolean = false,
+    favoritePresetIds: Set<String> = emptySet(),
     categoryPresets: List<FilterPreset>,
     lang: AppLanguage,
     onIntensityChange: (Float) -> Unit,
+    onToggleFavorites: () -> Unit = {},
     onSelectCategory: (FilterCategory) -> Unit,
     onSelectPreset: (FilterPreset) -> Unit,
     modifier: Modifier = Modifier
@@ -3267,8 +3299,34 @@ private fun CameraLiveFilterStrip(
                     .padding(horizontal = if (compact) 12.dp else 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
+                Box(
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(
+                            if (showFavoritesOnly) AccentAmber else Color.White.copy(alpha = 0.10f)
+                        )
+                        .border(
+                            width = 1.dp,
+                            color = if (showFavoritesOnly) AccentAmber else AccentAmber.copy(alpha = 0.4f),
+                            shape = RoundedCornerShape(14.dp)
+                        )
+                        .clickable { onToggleFavorites() }
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                        .testTag("camera_filter_cat_favorites"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = AppStrings.favoritesChipLabel(lang),
+                        color = if (showFavoritesOnly) Color.Black else AccentAmber,
+                        fontSize = 10.sp,
+                        fontWeight = if (showFavoritesOnly) FontWeight.Bold else FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
                 FilterCategory.values().forEach { cat ->
-                    val isCatSelected = selectedCategory == cat
+                    val isCatSelected = !showFavoritesOnly && selectedCategory == cat
                     Box(
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
@@ -3302,6 +3360,7 @@ private fun CameraLiveFilterStrip(
                     CameraLiveFilterItem(
                         preset = preset,
                         isSelected = isSelected,
+                        isFavorite = preset.id in favoritePresetIds,
                         compact = compact,
                         onClick = { onSelectPreset(preset) }
                     )
@@ -3315,6 +3374,7 @@ private fun CameraLiveFilterStrip(
 private fun CameraLiveFilterItem(
     preset: FilterPreset,
     isSelected: Boolean,
+    isFavorite: Boolean = false,
     compact: Boolean = false,
     onClick: () -> Unit
 ) {
@@ -3390,6 +3450,17 @@ private fun CameraLiveFilterItem(
                         modifier = Modifier.size(if (compact) 10.dp else 11.dp)
                     )
                 }
+            }
+            if (isFavorite) {
+                Text(
+                    text = "★",
+                    color = AccentAmber,
+                    fontSize = if (compact) 10.sp else 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(horizontal = 4.dp, vertical = 2.dp)
+                )
             }
         }
 

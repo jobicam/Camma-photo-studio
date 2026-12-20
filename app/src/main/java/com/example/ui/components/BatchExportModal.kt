@@ -38,8 +38,10 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,6 +56,7 @@ import com.example.model.BatchExportState
 import com.example.model.BatchRecipeSource
 import com.example.model.CustomPreset
 import com.example.model.ExportFormat
+import com.example.model.FilterPresets
 import com.example.model.Lut3D
 import com.example.ui.theme.AccentAmber
 import com.example.ui.theme.AccentCyan
@@ -79,6 +82,7 @@ fun BatchExportModal(
     onStartExport: () -> Unit,
     onCancelExport: () -> Unit,
     onBeforeOpenPicker: () -> Unit = {},
+    favoritePresetIds: Set<String> = emptySet(),
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -232,6 +236,7 @@ fun BatchExportModal(
                         val selected = batchState.recipeSource == source
                         Box(
                             modifier = Modifier
+                                .minimumInteractiveComponentSize()
                                 .heightIn(min = 34.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(if (selected) AccentCyan else StudioCard)
@@ -241,6 +246,11 @@ fun BatchExportModal(
                                         it.copy(
                                             recipeSource = source,
                                             selectedPresetId = it.selectedPresetId ?: customPresets.firstOrNull()?.id,
+                                            selectedBuiltInPresetId = it.selectedBuiltInPresetId
+                                                ?: favoritePresetIds.firstOrNull { id ->
+                                                    FilterPresets.ALL_PRESETS.any { p -> p.id == id }
+                                                }
+                                                ?: "amber_dusk_160",
                                             selectedLutId = it.selectedLutId ?: availableLuts.firstOrNull()?.id
                                         )
                                     }
@@ -261,8 +271,52 @@ fun BatchExportModal(
                     }
                 }
 
-                // Conditional Preset or LUT selector
-                if (batchState.recipeSource == BatchRecipeSource.CUSTOM_PRESET) {
+                // Conditional Built-in Film Look, Custom Preset, or LUT selector
+                if (batchState.recipeSource == BatchRecipeSource.FILM_LOOK) {
+                    val orderedLooks = remember(favoritePresetIds) {
+                        val all = FilterPresets.ALL_PRESETS.filter { it.id != FilterPresets.NONE.id }
+                        val favs = all.filter { it.id in favoritePresetIds }
+                        val rest = all.filterNot { it.id in favoritePresetIds }
+                        favs + rest
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        orderedLooks.forEach { preset ->
+                            val selected = batchState.selectedBuiltInPresetId == preset.id
+                            val isFav = preset.id in favoritePresetIds
+                            Box(
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clip(RoundedCornerShape(9.dp))
+                                    .background(if (selected) AccentAmber else StudioCard)
+                                    .border(
+                                        1.dp,
+                                        if (selected) AccentAmber else if (isFav) AccentAmber.copy(alpha = 0.5f) else StudioBorder,
+                                        RoundedCornerShape(9.dp)
+                                    )
+                                    .bounceClickable(enabled = !batchState.isRunning, pressedScale = 0.94f) {
+                                        onUpdateConfig { it.copy(selectedBuiltInPresetId = preset.id) }
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 5.dp)
+                                    .testTag("batch_film_look_${preset.id}"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = if (isFav) "★ ${preset.name}" else preset.name,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) Color.Black else if (isFav) AccentAmber else TextPrimary,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                    }
+                } else if (batchState.recipeSource == BatchRecipeSource.CUSTOM_PRESET) {
                     if (customPresets.isEmpty()) {
                         Text(
                             text = AppStrings.batchEmptyListHint(lang),
@@ -442,14 +496,16 @@ fun BatchExportModal(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = AppStrings.batchProgressLabel(
-                                batchState.completedCount + batchState.failedCount,
-                                batchState.totalCount,
-                                lang
+                            text = AppStrings.batchProgressDetail(
+                                completed = batchState.completedCount + batchState.failedCount,
+                                total = batchState.totalCount,
+                                failed = batchState.failedCount,
+                                lang = lang
                             ),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
-                            color = AccentCyan
+                            color = AccentCyan,
+                            modifier = Modifier.testTag("batch_progress_label")
                         )
                         if (batchState.currentItemLabel.isNotBlank()) {
                             Text(

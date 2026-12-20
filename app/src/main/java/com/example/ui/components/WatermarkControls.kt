@@ -197,8 +197,7 @@ fun WatermarkControls(
             trailingIcon = {
                 if (watermark.text.isNotEmpty()) {
                     IconButton(
-                        onClick = { onUpdateWatermark(false) { it.copy(text = "") } },
-                        modifier = Modifier.size(34.dp)
+                        onClick = { onUpdateWatermark(false) { it.copy(text = "") } }
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,

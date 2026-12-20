@@ -143,6 +143,10 @@ object BatchExportProcessor {
     ): ProjectRecipe {
         return when (batchState.recipeSource) {
             BatchRecipeSource.CURRENT_EDITS -> currentRecipe
+            BatchRecipeSource.FILM_LOOK -> ProjectRecipe(
+                filterId = batchState.selectedBuiltInPresetId ?: FilterPresets.NONE.id,
+                filterIntensity = 1.0f
+            )
             BatchRecipeSource.CUSTOM_PRESET -> {
                 val p = allPresets.firstOrNull { it.id == batchState.selectedPresetId }
                 if (p != null) {

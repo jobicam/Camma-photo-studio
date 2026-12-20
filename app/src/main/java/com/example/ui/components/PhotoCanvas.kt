@@ -521,21 +521,59 @@ fun PhotoCanvas(
 
                         // Split Line
                         drawLine(
-                            color = Color.White,
+                            color = Color.White.copy(alpha = 0.92f),
                             start = Offset(splitX, 0f),
                             end = Offset(splitX, canvasH),
                             strokeWidth = 2.dp.toPx()
                         )
-                        // Split Line Handle indicator
+                        // Split Line Handle indicator (crisp dark halo + cyan ring + chevrons)
+                        val handleCenter = Offset(splitX, canvasH / 2f)
+                        drawCircle(
+                            color = Color.Black.copy(alpha = 0.55f),
+                            radius = 18.dp.toPx(),
+                            center = handleCenter
+                        )
                         drawCircle(
                             color = AccentCyan,
-                            radius = 12.dp.toPx(),
-                            center = Offset(splitX, canvasH / 2f)
+                            radius = 15.dp.toPx(),
+                            center = handleCenter
                         )
                         drawCircle(
                             color = Color.White,
-                            radius = 6.dp.toPx(),
-                            center = Offset(splitX, canvasH / 2f)
+                            radius = 12.dp.toPx(),
+                            center = handleCenter
+                        )
+                        // Subtle left/right chevron ticks inside the handle
+                        val tickColor = Color.Black.copy(alpha = 0.8f)
+                        val tickOff = 4.dp.toPx()
+                        val tickH = 4.dp.toPx()
+                        drawLine(
+                            color = tickColor,
+                            start = Offset(handleCenter.x - tickOff, handleCenter.y),
+                            end = Offset(handleCenter.x - 1.dp.toPx(), handleCenter.y - tickH),
+                            strokeWidth = 1.6.dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
+                        drawLine(
+                            color = tickColor,
+                            start = Offset(handleCenter.x - tickOff, handleCenter.y),
+                            end = Offset(handleCenter.x - 1.dp.toPx(), handleCenter.y + tickH),
+                            strokeWidth = 1.6.dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
+                        drawLine(
+                            color = tickColor,
+                            start = Offset(handleCenter.x + tickOff, handleCenter.y),
+                            end = Offset(handleCenter.x + 1.dp.toPx(), handleCenter.y - tickH),
+                            strokeWidth = 1.6.dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
+                        drawLine(
+                            color = tickColor,
+                            start = Offset(handleCenter.x + tickOff, handleCenter.y),
+                            end = Offset(handleCenter.x + 1.dp.toPx(), handleCenter.y + tickH),
+                            strokeWidth = 1.6.dp.toPx(),
+                            cap = StrokeCap.Round
                         )
                     }
                 }
@@ -709,7 +747,7 @@ fun PhotoCanvas(
             }
         }
 
-        // Split view drag gesture overlay on the slider line
+        // Split view drag gesture overlay (drag anywhere, double-tap to center at 50%)
         if (isSplitView) {
             Box(
                 modifier = Modifier
@@ -717,35 +755,45 @@ fun PhotoCanvas(
                     .pointerInput(Unit) {
                         detectDragGestures { change, _ ->
                             change.consume()
-                            val newRatio = (change.position.x / size.width).coerceIn(0.05f, 0.95f)
+                            val newRatio = (change.position.x / size.width.coerceAtLeast(1)).coerceIn(0.05f, 0.95f)
                             onSplitRatioChanged(newRatio)
                         }
                     }
+                    .pointerInput(Unit) {
+                        detectTapGestures(
+                            onDoubleTap = { onSplitRatioChanged(0.5f) }
+                        )
+                    }
+                    .testTag("split_compare_overlay")
             )
 
-            // Before / After labels
+            // Before / After labels (localized EN/KM)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(16.dp)
             ) {
                 Text(
-                    text = "BEFORE",
-                    color = Color.White.copy(alpha = 0.85f),
+                    text = AppStrings.splitCompareBeforeBadge(lang),
+                    color = Color.White.copy(alpha = 0.92f),
                     fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
                     modifier = Modifier
                         .align(Alignment.TopStart)
-                        .background(Color.Black.copy(alpha = 0.55f), shape = RoundedCornerShape(4.dp))
+                        .background(Color.Black.copy(alpha = 0.62f), shape = RoundedCornerShape(6.dp))
                         .padding(horizontal = 8.dp, vertical = 4.dp)
+                        .testTag("split_compare_before_badge")
                 )
                 Text(
-                    text = "AFTER",
+                    text = AppStrings.splitCompareAfterBadge(lang),
                     color = AccentCyan,
                     fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .background(Color.Black.copy(alpha = 0.55f), shape = RoundedCornerShape(4.dp))
+                        .background(Color.Black.copy(alpha = 0.62f), shape = RoundedCornerShape(6.dp))
                         .padding(horizontal = 8.dp, vertical = 4.dp)
+                        .testTag("split_compare_after_badge")
                 )
             }
         }

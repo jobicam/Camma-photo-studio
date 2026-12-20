@@ -45,11 +45,15 @@ import androidx.compose.material.icons.automirrored.filled.RotateRight
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CenterFocusStrong
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Crop
 import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Flip
 import androidx.compose.material.icons.filled.GridOn
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarOutline
 import androidx.compose.material.icons.filled.Straighten
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Tune
@@ -57,6 +61,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -135,17 +141,31 @@ fun FiltersPanel(
     onShareLut: (Lut3D) -> Unit = {},
     onDeleteLut: (String) -> Unit = {},
     onSavePresetClick: () -> Unit = {},
-    onImportPresetOrLutClick: () -> Unit = {}
+    onImportPresetOrLutClick: () -> Unit = {},
+    favoritePresetIds: Set<String> = emptySet(),
+    onToggleFavoritePreset: (String) -> Unit = {}
 ) {
     var selectedCategory by remember { mutableStateOf(FilterCategory.ALL) }
+    var showFavoritesOnly by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
     val haptics = LocalHapticFeedback.current
     var lastIntPercent by remember { mutableIntStateOf((filterIntensity * 100).toInt()) }
 
-    val filteredList = remember(selectedCategory) {
-        if (selectedCategory == FilterCategory.ALL) {
-            FilterPresets.ALL_PRESETS
+    val filteredList = remember(selectedCategory, showFavoritesOnly, searchQuery, favoritePresetIds) {
+        val base = when {
+            showFavoritesOnly -> FilterPresets.ALL_PRESETS.filter { it.id in favoritePresetIds }
+            selectedCategory == FilterCategory.ALL -> FilterPresets.ALL_PRESETS
+            else -> listOf(FilterPresets.NONE) + FilterPresets.ALL_PRESETS.filter { it.category == selectedCategory }
+        }
+        val q = searchQuery.trim()
+        if (q.isEmpty()) {
+            base
         } else {
-            listOf(FilterPresets.NONE) + FilterPresets.ALL_PRESETS.filter { it.category == selectedCategory }
+            base.filter {
+                it.name.contains(q, ignoreCase = true) ||
+                    it.id.contains(q, ignoreCase = true) ||
+                    it.category.name.contains(q, ignoreCase = true)
+            }
         }
     }
 
@@ -241,7 +261,58 @@ fun FiltersPanel(
             }
         }
 
-        // Category Filter Chips
+        // Quick Search Input
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            singleLine = true,
+            placeholder = {
+                Text(
+                    text = AppStrings.presetSearchPlaceholder(lang),
+                    fontSize = 12.sp,
+                    color = TextSecondary
+                )
+            },
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Default.Search,
+                    contentDescription = null,
+                    tint = TextSecondary,
+                    modifier = Modifier.size(18.dp)
+                )
+            },
+            trailingIcon = {
+                if (searchQuery.isNotEmpty()) {
+                    IconButton(
+                        onClick = { searchQuery = "" },
+                        modifier = Modifier.testTag("preset_search_clear")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = AppStrings.clearSearchCd(lang),
+                            tint = TextSecondary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+            },
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = TextPrimary,
+                unfocusedTextColor = TextPrimary,
+                focusedContainerColor = StudioCard,
+                unfocusedContainerColor = StudioCard,
+                focusedBorderColor = AccentCyan,
+                unfocusedBorderColor = StudioBorder,
+                cursorColor = AccentCyan
+            ),
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp)
+                .testTag("preset_search_input")
+        )
+
+        // Category Filter Chips (including synced ★ Favorites chip)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -249,8 +320,46 @@ fun FiltersPanel(
                 .padding(horizontal = 16.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            val favSelected = showFavoritesOnly
+            val favBg by animateColorAsState(
+                targetValue = if (favSelected) AccentAmber else StudioCard,
+                animationSpec = tween(160),
+                label = "filter_cat_fav_bg"
+            )
+            val favText by animateColorAsState(
+                targetValue = if (favSelected) Color.Black else AccentAmber,
+                animationSpec = tween(160),
+                label = "filter_cat_fav_text"
+            )
+            Box(
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(favBg)
+                    .border(
+                        width = 1.dp,
+                        color = if (favSelected) AccentAmber else StudioBorder,
+                        shape = RoundedCornerShape(16.dp)
+                    )
+                    .bounceClickable(pressedScale = 0.93f) {
+                        showFavoritesOnly = !showFavoritesOnly
+                    }
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                    .testTag("filter_cat_favorites"),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = AppStrings.favoritesChipLabel(lang),
+                    color = favText,
+                    fontSize = 12.sp,
+                    fontWeight = if (favSelected) FontWeight.Bold else FontWeight.SemiBold,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+
             FilterCategory.values().forEach { cat ->
-                val isSelected = selectedCategory == cat
+                val isSelected = !showFavoritesOnly && selectedCategory == cat
                 val chipBg by animateColorAsState(
                     targetValue = if (isSelected) AccentCyan else StudioCard,
                     animationSpec = tween(160),
@@ -263,17 +372,24 @@ fun FiltersPanel(
                 )
                 Box(
                     modifier = Modifier
+                        .minimumInteractiveComponentSize()
                         .clip(RoundedCornerShape(16.dp))
                         .background(chipBg)
-                        .bounceClickable(pressedScale = 0.93f) { selectedCategory = cat }
+                        .bounceClickable(pressedScale = 0.93f) {
+                            showFavoritesOnly = false
+                            selectedCategory = cat
+                        }
                         .padding(horizontal = 12.dp, vertical = 6.dp)
-                        .testTag("filter_cat_${cat.name.lowercase()}")
+                        .testTag("filter_cat_${cat.name.lowercase()}"),
+                    contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = AppStrings.filterCategory(cat, lang),
                         color = chipText,
                         fontSize = 12.sp,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
@@ -281,20 +397,50 @@ fun FiltersPanel(
 
         Spacer(modifier = Modifier.height(6.dp))
 
-                // Preset Thumbnails Row
-                LazyRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    items(filteredList) { preset ->
-                        val isSelected = activePreset.id == preset.id
-                        FilterItemCard(
-                            preset = preset,
-                            isSelected = isSelected,
-                            onClick = { onSelectPreset(preset) }
+                // Preset Thumbnails Row or Empty State
+                if (filteredList.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 18.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(StudioCard)
+                            .border(1.dp, StudioBorder, RoundedCornerShape(12.dp))
+                            .padding(horizontal = 14.dp, vertical = 12.dp)
+                            .testTag(if (showFavoritesOnly && searchQuery.isBlank()) "preset_favorites_empty" else "preset_search_empty"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (showFavoritesOnly && searchQuery.isBlank()) {
+                                AppStrings.presetFavoritesEmpty(lang)
+                            } else {
+                                AppStrings.presetSearchEmpty(lang)
+                            },
+                            fontSize = 12.sp,
+                            color = TextSecondary
                         )
+                    }
+                } else {
+                    LazyRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        items(filteredList, key = { it.id }) { preset ->
+                            val isSelected = activePreset.id == preset.id
+                            val isFav = preset.id in favoritePresetIds
+                            FilterItemCard(
+                                preset = preset,
+                                isSelected = isSelected,
+                                isFavorite = isFav,
+                                lang = lang,
+                                onToggleFavorite = if (preset.id == FilterPresets.NONE.id) null else {
+                                    { onToggleFavoritePreset(preset.id) }
+                                },
+                                onClick = { onSelectPreset(preset) }
+                            )
+                        }
                     }
                 }
             }
@@ -306,6 +452,9 @@ fun FiltersPanel(
 private fun FilterItemCard(
     preset: FilterPreset,
     isSelected: Boolean,
+    isFavorite: Boolean = false,
+    lang: AppLanguage = AppLanguage.SYSTEM,
+    onToggleFavorite: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
     val cardInteraction = remember { MutableInteractionSource() }
@@ -400,6 +549,23 @@ private fun FilterItemCard(
                     )
                 }
             }
+            if (isFavorite) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(4.dp)
+                        .size(16.dp)
+                        .background(Color.Black.copy(alpha = 0.62f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Star,
+                        contentDescription = null,
+                        tint = AccentAmber,
+                        modifier = Modifier.size(11.dp)
+                    )
+                }
+            }
         }
         Spacer(modifier = Modifier.height(4.dp))
         Text(
@@ -409,6 +575,19 @@ private fun FilterItemCard(
             maxLines = 1,
             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
         )
+        if (onToggleFavorite != null) {
+            IconButton(
+                onClick = onToggleFavorite,
+                modifier = Modifier.testTag("filter_fav_toggle_${preset.id}")
+            ) {
+                Icon(
+                    imageVector = if (isFavorite) Icons.Default.Star else Icons.Default.StarOutline,
+                    contentDescription = AppStrings.favoriteToggleCd(isFavorite, lang),
+                    tint = if (isFavorite) AccentAmber else TextSecondary.copy(alpha = 0.72f),
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
     }
 }
 
