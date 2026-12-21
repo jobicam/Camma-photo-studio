@@ -71,21 +71,6 @@ object StampRenderer {
         val requiredMarginHeight: Float
     )
 
-    internal fun baseFrameBottomMargin(sourceW: Int, sourceH: Int, frameStyle: FrameStyle): Float {
-        val minDim = min(sourceW, sourceH).toFloat()
-        return when (frameStyle) {
-            FrameStyle.POLAROID -> (minDim * 0.19f).roundToInt().coerceAtLeast(28).toFloat()
-            FrameStyle.CLASSIC_WHITE -> (minDim * 0.048f).roundToInt().coerceAtLeast(8).toFloat()
-            FrameStyle.CINEMA -> (sourceH * 0.105f).roundToInt().coerceAtLeast(12).coerceAtMost(sourceH / 3).toFloat()
-            FrameStyle.OBSIDIAN -> (minDim * 0.048f).roundToInt().coerceAtLeast(8).toFloat()
-            FrameStyle.EDITORIAL_MATTE -> (minDim * 0.115f).roundToInt().coerceAtLeast(20).toFloat()
-            FrameStyle.FILMSTRIP_35MM -> (minDim * 0.095f).roundToInt().coerceAtLeast(18).toFloat()
-            FrameStyle.WARM_SEPIA -> (minDim * 0.095f).roundToInt().coerceAtLeast(16).toFloat()
-            FrameStyle.MIDNIGHT_BRASS -> (minDim * 0.085f).roundToInt().coerceAtLeast(15).toFloat()
-            FrameStyle.NONE -> 0f
-        }
-    }
-
     internal fun wrapStampLines(
         label: String,
         paint: Paint,

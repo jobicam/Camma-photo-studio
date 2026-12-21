@@ -1661,13 +1661,7 @@ fun SettingsScreen(
                             if (upcomingMilestones.isNotEmpty()) {
                                 upcomingMilestones.forEach { milestone ->
                                     val daysLeft = remember(milestone.id) { BetaReleaseSchedule.daysUntil(milestone) }
-                                    val schedColor = when {
-                                        daysLeft <= 0L -> SuccessGreen
-                                        milestone.id == "beta5" -> AccentCyan
-                                        milestone.id == "beta4" -> AccentPurple
-                                        milestone.id == "beta3" -> AccentCyan
-                                        else -> AccentAmber
-                                    }
+                                    val schedColor = com.example.ui.components.ReleaseStatusHelper.milestoneBadgeColor(milestone, daysLeft)
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -1723,53 +1717,12 @@ fun SettingsScreen(
                                     SettingsHairlineDivider()
                                 }
                             }
-                            if (!BuildConfig.VERSION_NAME.contains("-") ||
-                                BuildConfig.VERSION_NAME.contains("rc.", ignoreCase = true) ||
-                                BuildConfig.VERSION_NAME.contains("beta.5", ignoreCase = true) ||
-                                BuildConfig.VERSION_NAME.contains("beta.4", ignoreCase = true)
-                            ) {
-                                val isStable100 = !BuildConfig.VERSION_NAME.contains("-")
-                                val isRc4 = !isStable100 && BuildConfig.VERSION_NAME.contains("rc.4", ignoreCase = true)
-                                val isRc3 = !isStable100 && !isRc4 && BuildConfig.VERSION_NAME.contains("rc.3", ignoreCase = true)
-                                val isRc2 = !isStable100 && !isRc4 && !isRc3 && BuildConfig.VERSION_NAME.contains("rc.2", ignoreCase = true)
-                                val isRc1 = !isStable100 && !isRc4 && !isRc3 && !isRc2 && BuildConfig.VERSION_NAME.contains("rc.", ignoreCase = true)
-                                val isBeta5 = !isStable100 && BuildConfig.VERSION_NAME.contains("beta.5", ignoreCase = true)
-                                val activeRowTag = when {
-                                    isStable100 -> "settings_stable100_active_row"
-                                    isRc4 -> "settings_rc4_active_row"
-                                    isRc3 -> "settings_rc3_active_row"
-                                    isRc2 -> "settings_rc2_active_row"
-                                    isRc1 -> "settings_rc1_active_row"
-                                    isBeta5 -> "settings_beta5_active_row"
-                                    else -> "settings_beta4_active_row"
-                                }
-                                val activeRowTitle = when {
-                                    isStable100 -> AppStrings.stable100ActiveTitle(lang)
-                                    isRc4 -> AppStrings.rc4ActiveTitle(lang)
-                                    isRc3 -> AppStrings.rc3ActiveTitle(lang)
-                                    isRc2 -> AppStrings.rc2ActiveTitle(lang)
-                                    isRc1 -> AppStrings.rc1ActiveTitle(lang)
-                                    isBeta5 -> AppStrings.beta5ActiveTitle(lang)
-                                    else -> AppStrings.beta4ActiveTitle(lang)
-                                }
-                                val activeRowDate = when {
-                                    isStable100 -> AppStrings.stable100ReleaseDateLabel(lang)
-                                    isRc4 -> AppStrings.rc4ReleaseDateLabel(lang)
-                                    isRc3 -> AppStrings.rc3ReleaseDateLabel(lang)
-                                    isRc2 -> AppStrings.rc2ReleaseDateLabel(lang)
-                                    isRc1 -> AppStrings.rc1ReleaseDateLabel(lang)
-                                    isBeta5 -> AppStrings.beta5ReleaseDateLabel(lang)
-                                    else -> AppStrings.beta4ReleaseDateLabel(lang)
-                                }
-                                val activeRowBadge = when {
-                                    isStable100 -> AppStrings.stable100ActiveBadge(lang)
-                                    isRc4 -> AppStrings.rc4ActiveBadge(lang)
-                                    isRc3 -> AppStrings.rc3ActiveBadge(lang)
-                                    isRc2 -> AppStrings.rc2ActiveBadge(lang)
-                                    isRc1 -> AppStrings.rc1ActiveBadge(lang)
-                                    isBeta5 -> AppStrings.beta5ActiveBadge(lang)
-                                    else -> AppStrings.beta4ActiveBadge(lang)
-                                }
+                            if (com.example.ui.components.ReleaseStatusHelper.shouldShowActiveReleaseRow()) {
+                                val releaseInfo = com.example.ui.components.ReleaseStatusHelper.activeReleaseInfo(lang)
+                                val activeRowTag = releaseInfo.settingsRowTag
+                                val activeRowTitle = releaseInfo.title
+                                val activeRowDate = releaseInfo.dateLabel
+                                val activeRowBadge = releaseInfo.badge
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()

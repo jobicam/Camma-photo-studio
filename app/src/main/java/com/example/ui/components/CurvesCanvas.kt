@@ -146,6 +146,10 @@ fun CurvesCanvas(
             .border(1.dp, StudioBorder.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
             .testTag("curves_canvas_container")
     ) {
+        val histPath = remember { Path() }
+        val ghostPath = remember { Path() }
+        val curvePath = remember { Path() }
+        val fillPath = remember { Path() }
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
@@ -291,7 +295,7 @@ fun CurvesCanvas(
 
             // 1. Live Channel Histogram Backdrop
             if (histogramProfile != null) {
-                val histPath = Path()
+                histPath.reset()
                 val bins = histogramProfile.size
                 histPath.moveTo(0f, height)
                 for (b in 0 until bins) {
@@ -341,7 +345,7 @@ fun CurvesCanvas(
 
             // 3. Multi-channel ghost curves when other channels are edited
             ghostCurveSamples.forEach { (ghostCh, samples) ->
-                val ghostPath = Path()
+                ghostPath.reset()
                 val count = samples.size
                 for (i in 0 until count) {
                     val normX = i.toFloat() / (count - 1)
@@ -357,8 +361,8 @@ fun CurvesCanvas(
             }
 
             // 4. Active Monotonic Spline Curve + subtle tonal fill
-            val curvePath = Path()
-            val fillPath = Path()
+            curvePath.reset()
+            fillPath.reset()
             val count = activeSamples.size
             for (i in 0 until count) {
                 val normX = i.toFloat() / (count - 1)

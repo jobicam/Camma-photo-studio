@@ -89,7 +89,7 @@ jobs:
           RC3_NOTES="Camma RC3 (v3.0.0-rc.3): Camera Beauty Mode with skin smoothing, natural glow, auto tone brighten & blemish soften (Off/Subtle/Pro + intensity slider), dedicated Night Mode toggle, deep low-light noise & shadow color-cast fixes, highlight protection, and steady-hold HUD indicator."
           RC4_NOTES="Camma RC4 (v3.0.0-rc.4): CameraX ResolutionSelector & Quick Review polish, dual Tap/Hold Original compare, bounded 5-step Undo/Redo memory, streaming JPEG EXIF scrubbing, App Lock intent guards, and 48dp touch targets across Editor, Camera, Home & Settings."
           STABLE_100_NOTES="Camma Stable v1.0.0 (Build 1): 6 new signature film looks, 4 editorial studio borders with adaptive 2-line Shot-On stamps, new on-device Collage & Grid Studio (2–6 photos), streaming EXIF privacy scrubbing, and Google Play release readiness."
-          V110_NOTES="Camma v1.1.0 (Build 2 — Jan 1, 2027): Collage tile pinch-zoom & pan, borders/gradients/date stamps, split-line Before/After compare slider, synced preset favorites & quick search, Batch Film Look export with live progress, and faster low-memory export."
+          V110_NOTES="Camma v1.1.0 (Build 2 — Jan 1, 2027): Cinema Darkroom aperture launch screen, Collage tile pinch-zoom & pan, borders/gradients/date stamps, split-line Before/After compare slider, synced preset favorites & quick search, Batch Film Look export, and safe cleanup with faster frame rendering & low-memory export."
 
           if [ "${{ github.event_name }}" = "schedule" ]; then
             if [ "$TODAY_UTC" = "2026-12-11" ]; then

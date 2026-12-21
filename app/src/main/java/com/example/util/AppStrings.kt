@@ -14,7 +14,6 @@ object AppStrings {
     }
 
     // --- Header & Navigation ---
-    fun appName(lang: AppLanguage) = "Camma"
     fun appSubtitle(lang: AppLanguage) = if (isKhmer(lang)) "ស្ទូឌីយោកែរូប & តម្រងពណ៌កម្រិតខ្ពស់" else "Pro Retouching & Filter Studio"
     fun tabStudio(lang: AppLanguage) = if (isKhmer(lang)) "ស្ទូឌីយោ" else "Studio"
     fun tabEditor(lang: AppLanguage) = if (isKhmer(lang)) "កែសម្រួល" else "Editor"
@@ -65,7 +64,6 @@ object AppStrings {
     }
     fun createAndEdit(lang: AppLanguage) = if (isKhmer(lang)) "បង្កើត & កែសម្រួល" else "CREATE & EDIT"
     fun cameraCapture(lang: AppLanguage) = if (isKhmer(lang)) "ថតរូបថ្មី" else "Camera Capture"
-    fun cameraSubtitle(lang: AppLanguage) = if (isKhmer(lang)) "ថតរូប & កែភ្លាមៗ" else "Snap & Edit"
     fun cameraStudioHeroTitle(lang: AppLanguage) = if (isKhmer(lang)) "កាមេរ៉ា Camma Pro" else "Camma Pro Camera"
     fun cameraStudioHeroSubtitle(lang: AppLanguage) = if (isKhmer(lang)) "ច្បាស់បំផុត 4K • HDR+ • តម្រងផ្ទាល់" else "4K Capture • HDR+ Polish • Live Filters"
     fun openCameraAction(lang: AppLanguage) = if (isKhmer(lang)) "បើកកាមេរ៉ា" else "Open Camera"
@@ -129,7 +127,6 @@ object AppStrings {
     fun tabCropLabel(lang: AppLanguage) = if (isKhmer(lang)) "កាត់តម្រឹម" else "Crop"
     fun tabStampsLabel(lang: AppLanguage) = if (isKhmer(lang)) "ត្រាស្ទូឌីយោ" else "Stamps"
     fun autoSmoothSkin(lang: AppLanguage) = if (isKhmer(lang)) "រលោងស្បែកស្វ័យប្រវត្តិ" else "Auto Smooth"
-    fun autoSmoothSubtitle(lang: AppLanguage) = if (isKhmer(lang)) "រកឃើញផ្ទៃស្បែក & ធ្វើឱ្យរលោងភ្លាមៗ" else "Auto-detect skin tones & smooth portrait"
     fun restoreBrushLabel(lang: AppLanguage) = if (isKhmer(lang)) "ស្ដារដើម" else "Restore"
     fun restoreBrushSubtitle(lang: AppLanguage) = if (isKhmer(lang)) "អូសដើម្បីបង្ហាញផ្ទៃរូបភាពដើមឡើងវិញ" else "Brush to restore original unretouched pixels"
     fun retouchRestoreModeBadge(lang: AppLanguage) = if (isKhmer(lang)) "ទម្រង់ស្ដារដើម • អូសដើម្បីស្ដាររូបដើម" else "RESTORE BRUSH • PAINT TO REVEAL ORIGINAL"
@@ -185,7 +182,6 @@ object AppStrings {
     fun magicEnhanceShort(lang: AppLanguage) = if (isKhmer(lang)) "កែវេទមន្ត" else "Magic"
     fun rotateLeft90(lang: AppLanguage) = if (isKhmer(lang)) "បង្វិល -90°" else "-90°"
     fun rotateRight90(lang: AppLanguage) = if (isKhmer(lang)) "បង្វិល +90°" else "+90°"
-    fun rotate90(lang: AppLanguage) = if (isKhmer(lang)) "បង្វិល 90°" else "Rotate 90°"
     fun flipH(lang: AppLanguage) = if (isKhmer(lang)) "ត្រឡប់ដេក" else "Flip H"
     fun flipV(lang: AppLanguage) = if (isKhmer(lang)) "ត្រឡប់ឈរ" else "Flip V"
     fun straightenLabel(lang: AppLanguage) = if (isKhmer(lang)) "តម្រង់មុំ" else "Straighten"
@@ -200,7 +196,6 @@ object AppStrings {
     fun aspectRatio(lang: AppLanguage) = if (isKhmer(lang)) "សមាមាត្រ" else "Aspect Ratio"
     fun applyCrop(lang: AppLanguage) = if (isKhmer(lang)) "អនុវត្តការកាត់" else "Apply"
     fun resetCrop(lang: AppLanguage) = if (isKhmer(lang)) "កំណត់ឡើងវិញ" else "Reset"
-    fun cropHint(lang: AppLanguage) = if (isKhmer(lang)) "អូសជ្រុងដើម្បីប្តូរទំហំ • អូសខាងក្នុងដើម្បីផ្លាស់ទី" else "Drag handles to resize • Drag inside to move"
     fun studioFrames(lang: AppLanguage) = if (isKhmer(lang)) "ស៊ុមស្ទូឌីយោ" else "Studio Frames"
 
     // --- Photo Picker Modal ---
@@ -249,7 +244,6 @@ object AppStrings {
     fun cameraReviewRetake(lang: AppLanguage) = if (isKhmer(lang)) "ថតម្ដងទៀត" else "Retake"
     fun cameraReviewUsePhoto(lang: AppLanguage) = if (isKhmer(lang)) "កែរូបថតនេះ" else "Edit Photo"
     fun cameraGalleryShortcut(lang: AppLanguage) = if (isKhmer(lang)) "វិចិត្រសាល" else "Gallery"
-    fun cameraFocusHint(lang: AppLanguage) = if (isKhmer(lang)) "ចុចផ្ដោត • ពង្រីកដោយម្រាមពីរ" else "Tap to focus • Pinch to zoom"
     fun cameraShotOnTitle(lang: AppLanguage) = if (isKhmer(lang)) "ត្រា Shot On កាមេរ៉ា" else "Shot On Stamp"
     fun cameraShotOnBadge(lang: AppLanguage) = if (isKhmer(lang)) "ត្រា Shot On" else "Shot On"
     fun cameraShotOnHint(lang: AppLanguage) = if (isKhmer(lang)) "វាយអក្សរ Shot On (ឧ. SHOT ON CAMMA)" else "Custom Shot On text (e.g. SHOT ON CAMMA)"
@@ -466,7 +460,6 @@ object AppStrings {
     fun neverChecked(lang: AppLanguage) = if (isKhmer(lang)) "មិនទាន់បានពិនិត្យ" else "Not checked yet"
     fun checkAgain(lang: AppLanguage) = if (isKhmer(lang)) "ពិនិត្យម្តងទៀត" else "Check Again"
     fun downloadUpdate(lang: AppLanguage) = if (isKhmer(lang)) "បើកទំព័រកំណែថ្មី" else "Open Release Page"
-    fun openInBrowserLabel(lang: AppLanguage) = if (isKhmer(lang)) "បើកក្នុងកម្មវិធីរុករក" else "Open in browser"
     fun playCompliantUpdateHint(lang: AppLanguage) = if (isKhmer(lang)) {
         "ដើម្បីសុវត្ថិភាព និងអនុលោមតាម Google Play ការអាប់ដេតនឹងបើកទំព័រ HTTPS ផ្លូវការក្នុងកម្មវិធីរុករក — មិនដំឡើង APK ក្នុងកម្មវិធីឡើយ។"
     } else {
@@ -474,7 +467,6 @@ object AppStrings {
     }
     fun linkCopiedToast(lang: AppLanguage) = if (isKhmer(lang)) "បានចម្លងតំណកំណែថ្មីហើយ" else "Release link copied"
     fun copyUpdateLinkLabel(lang: AppLanguage) = if (isKhmer(lang)) "ចម្លងតំណ" else "Copy Link"
-    fun noDownloadLinkHint(lang: AppLanguage) = if (isKhmer(lang)) "រកឃើញកំណែថ្មី ប៉ុន្តែមិនទាន់មានតំណទាញយកភ្ជាប់មកជាមួយទេ។" else "New version detected, but this release has no release link attached yet."
     fun autoCheckUpdates(lang: AppLanguage) = if (isKhmer(lang)) "ពិនិត្យកំណែថ្មីស្វ័យប្រវត្តិ" else "Auto-Check on Launch"
     fun autoCheckUpdatesSub(lang: AppLanguage) = if (isKhmer(lang)) "ពិនិត្យរកកំណែថ្មីពី GitHub ដោយស្វ័យប្រវត្តិពេលបើកកម្មវិធី" else "Check GitHub releases automatically when app starts"
     fun updateSourceLabel(lang: AppLanguage) = if (isKhmer(lang)) "ប្រភពអាប់ដេតផ្លូវការ" else "Update Source"
@@ -652,7 +644,6 @@ object AppStrings {
     fun cameraPermToast(lang: AppLanguage) = if (isKhmer(lang)) "ត្រូវការសិទ្ធិប្រើកាមេរ៉ា ដើម្បីថតរូប" else "Camera permission is required to capture photos"
     fun cameraCaptureFailed(lang: AppLanguage, reason: String?) = if (isKhmer(lang)) "ថតរូបបរាជ័យ៖ ${reason.orEmpty()}" else "Capture failed: ${reason.orEmpty()}"
     fun storagePermDeniedToast(lang: AppLanguage) = if (isKhmer(lang)) "ត្រូវការសិទ្ធិរក្សាទុកឯកសារ ដើម្បីរក្សាទុកក្នុងវិចិត្រសាល" else "Storage permission is required to save to gallery"
-    fun statusAutoEnhanceApplied(lang: AppLanguage) = if (isKhmer(lang)) "បានកែលម្អពន្លឺ និងពណ៌ស្វ័យប្រវត្តិ" else "Smart Auto Enhance applied"
     fun statusMagicEnhanceApplied(lang: AppLanguage) = if (isKhmer(lang)) "Magic Enhance៖ បានលៃតម្រូវពន្លឺ កម្រិតពណ៌ និងភាពច្បាស់" else "Magic Enhance applied (brightness, contrast & saturation)"
     fun statusMagicEnhanceRemoved(lang: AppLanguage) = if (isKhmer(lang)) "បានដក Magic Enhance" else "Magic Enhance removed"
     fun statusFrameApplied(frame: com.example.model.FrameStyle, lang: AppLanguage): String =
@@ -902,8 +893,6 @@ object AppStrings {
     fun batchWatermarkHeader(lang: AppLanguage) = if (isKhmer(lang)) "WATERMARK លើរូបភាពទាំងអស់" else "BATCH WATERMARK"
     fun batchStartExportBtn(count: Int, lang: AppLanguage) =
         if (isKhmer(lang)) "នាំចេញ $count រូបភាព" else "Export $count Photos"
-    fun batchProgressLabel(completed: Int, total: Int, lang: AppLanguage) =
-        if (isKhmer(lang)) "កំពុងដំណើរការ $completed / $total" else "Processing $completed of $total"
     fun batchNoPhotosHint(lang: AppLanguage) = if (isKhmer(lang)) "សូមជ្រើសរូបភាពយ៉ាងតិច ១ ពី Photo Picker ដើម្បីចាប់ផ្ដើម។" else "Select one or more photos from the Android Photo Picker to start."
     fun batchEmptyListHint(lang: AppLanguage) = if (isKhmer(lang)) "មិនទាន់មានធាតុរក្សាទុកទេ — នឹងប្រើការកែស្រាល" else "None saved yet — neutral fallback will be used"
     fun batchExportSummary(succeeded: Int, failed: Int, lang: AppLanguage): String =
@@ -1389,9 +1378,6 @@ object AppStrings {
     fun collageLayoutLabel(lang: AppLanguage) =
         if (isKhmer(lang)) "គំរូក្រឡា" else "LAYOUT"
 
-    fun collageRatioLabel(lang: AppLanguage) =
-        if (isKhmer(lang)) "សមាមាត្រ" else "RATIO"
-
     fun collageStyleLabel(lang: AppLanguage) =
         if (isKhmer(lang)) "គម្លាត ស៊ុម និងជ្រុង" else "SPACING, MARGIN & CORNERS"
 
@@ -1522,9 +1508,9 @@ object AppStrings {
         if (isKhmer(lang)) "ថ្ងៃទី 01 មករា 2027 • ស្ថិរភាព" else "Target: Jan 1, 2027 · Stable Feature Update"
 
     fun v110ScheduleSummary(lang: AppLanguage) = if (isKhmer(lang)) {
-        "ពង្រីក & រំកិលរូបក្នុង Collage, ស៊ុម & ផ្ទៃ Gradient, បំបែកមើល Before/After, ស្វែងរក & ★ តម្រងចូលចិត្ត, Batch Film Look និងនាំចេញលឿនជាងមុន។"
+        "អេក្រង់ Cinema Darkroom ថ្មី, ពង្រីក & រំកិលរូបក្នុង Collage, ស៊ុម & Gradient, Before/After slider, ★ Favorites & ស្វែងរក, Batch Film Look, សម្អាតកូដចាស់ និងល្បឿនរលូនជាងមុន។"
     } else {
-        "Collage tile zoom/pan, borders, gradients & date stamps, split-line Before/After slider, synced ★ Favorites & search, Batch Film Look export, and faster low-memory export."
+        "Cinema Darkroom aperture launch screen, Collage tile zoom/pan & borders/date stamps, split-line Before/After slider, synced ★ Favorites & search, Batch Film Look export, and safe cleanup with faster frame rendering."
     }
 
     fun introReleaseBadge(

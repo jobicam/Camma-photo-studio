@@ -486,15 +486,16 @@ fun PhotoCanvas(
                 } else {
                     // Split Before/After View
                     val splitX = containerWidth * splitRatio
+                    val leftPath = remember { Path() }
+                    val rightPath = remember { Path() }
 
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val canvasW = size.width
                         val canvasH = size.height
 
                         // Draw Left Half (Original Before)
-                        val leftPath = Path().apply {
-                            addRect(Rect(0f, 0f, splitX, canvasH))
-                        }
+                        leftPath.reset()
+                        leftPath.addRect(Rect(0f, 0f, splitX, canvasH))
                         clipPath(leftPath) {
                             drawImage(
                                 image = originalImageBitmap,
@@ -506,9 +507,8 @@ fun PhotoCanvas(
                         }
 
                         // Draw Right Half (Edited After)
-                        val rightPath = Path().apply {
-                            addRect(Rect(splitX, 0f, canvasW, canvasH))
-                        }
+                        rightPath.reset()
+                        rightPath.addRect(Rect(splitX, 0f, canvasW, canvasH))
                         clipPath(rightPath) {
                             drawImage(
                                 image = displayImageBitmap,
@@ -611,18 +611,19 @@ fun PhotoCanvas(
                     val coreScale = (brushHardness * 0.72f).coerceIn(0.15f, 0.78f)
                     val trailPoints = currentPoints.toList()
 
+                    val trailPath = remember { Path() }
+
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         if (trailPoints.size >= 2) {
-                            val trailPath = Path().apply {
-                                val firstX = imgLeft + trailPoints[0].normX * renderW
-                                val firstY = imgTop + trailPoints[0].normY * renderH
-                                moveTo(firstX, firstY)
-                                for (idx in 1 until trailPoints.size) {
-                                    lineTo(
-                                        imgLeft + trailPoints[idx].normX * renderW,
-                                        imgTop + trailPoints[idx].normY * renderH
-                                    )
-                                }
+                            trailPath.reset()
+                            val firstX = imgLeft + trailPoints[0].normX * renderW
+                            val firstY = imgTop + trailPoints[0].normY * renderH
+                            trailPath.moveTo(firstX, firstY)
+                            for (idx in 1 until trailPoints.size) {
+                                trailPath.lineTo(
+                                    imgLeft + trailPoints[idx].normX * renderW,
+                                    imgTop + trailPoints[idx].normY * renderH
+                                )
                             }
                             drawPath(
                                 path = trailPath,

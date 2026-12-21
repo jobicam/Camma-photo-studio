@@ -51,9 +51,6 @@ interface ProjectDao {
     @Query("SELECT * FROM projects WHERE id = :id LIMIT 1")
     suspend fun getProjectById(id: String): ProjectEntity?
 
-    @Query("SELECT * FROM projects WHERE isAutoDraft = 1 ORDER BY updatedAtMillis DESC LIMIT 1")
-    suspend fun getLatestAutoDraft(): ProjectEntity?
-
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertProject(entity: ProjectEntity)
 
