@@ -42,8 +42,8 @@ class V111FeaturesTest {
 
     @Test
     fun versionPinAndV111RoadmapScheduleAreIntact() {
-        assertEquals("1.0.0", BuildConfig.VERSION_NAME)
-        assertEquals(1, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.0", BuildConfig.VERSION_NAME)
+        assertEquals(2, BuildConfig.VERSION_CODE)
 
         val milestones = BetaReleaseSchedule.MILESTONES
         val v110Idx = milestones.indexOfFirst { it.id == "v110" }
@@ -54,7 +54,7 @@ class V111FeaturesTest {
         val v111 = milestones[v111Idx]
         assertEquals("1.1.1", v111.versionName)
         assertEquals(3L, v111.versionCode)
-        assertEquals("2027-01-15", v111.targetDateIso)
+        assertEquals("2027-01-01", v111.targetDateIso)
 
         // Bilingual EN/KM strings present and distinct
         assertTrue(AppStrings.v111ScheduleTitle(AppLanguage.ENGLISH).contains("1.1.1"))

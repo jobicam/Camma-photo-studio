@@ -1506,12 +1506,12 @@ object AppStrings {
             if (failed > 0) "Exporting $completed of $total · $failed failed" else "Exporting $completed of $total"
         }
 
-    // --- Scheduled v1.1.0 (Jan 1, 2027) Release Roadmap ---
+    // --- v1.1.0 Active Release & Scheduled v1.1.1 (Jan 1, 2027) Roadmap ---
     fun v110ScheduleTitle(lang: AppLanguage) =
-        if (isKhmer(lang)) "កំណែបន្ទាប់៖ v1.1.0 (Build 2)" else "Scheduled Release: v1.1.0 (Build 2)"
+        if (isKhmer(lang)) "កំណែបច្ចុប្បន្ន៖ v1.1.0 (Build 2)" else "Active Release: v1.1.0 (Build 2)"
 
     fun v110ReleaseDateLabel(lang: AppLanguage) =
-        if (isKhmer(lang)) "ថ្ងៃទី 01 មករា 2027 • ស្ថិរភាព" else "Target: Jan 1, 2027 · Stable Feature Update"
+        if (isKhmer(lang)) "v1.1.0 • ស្ថិរភាព • បានដាក់ឱ្យប្រើ" else "v1.1.0 · Stable Feature Update · Live"
 
     fun v110ScheduleSummary(lang: AppLanguage) = if (isKhmer(lang)) {
         "អេក្រង់ Cinema Darkroom ថ្មី, ពង្រីក & រំកិលរូបក្នុង Collage, ស៊ុម & Gradient, Before/After slider, ★ Favorites & ស្វែងរក, Batch Film Look, សម្អាតកូដចាស់ និងល្បឿនរលូនជាងមុន។"
@@ -1523,7 +1523,7 @@ object AppStrings {
         if (isKhmer(lang)) "កំណែបន្ទាប់៖ v1.1.1 (Build 3)" else "Scheduled Release: v1.1.1 (Build 3)"
 
     fun v111ReleaseDateLabel(lang: AppLanguage) =
-        if (isKhmer(lang)) "ថ្ងៃទី 15 មករា 2027 • កែលម្អ & ស្ថិរភាព" else "Target: Jan 15, 2027 · Polish & Pro Tools"
+        if (isKhmer(lang)) "ថ្ងៃទី 01 មករា 2027 • កែលម្អ & ស្ថិរភាព" else "Target: Jan 1, 2027 · Polish & Pro Tools"
 
     fun v111ScheduleSummary(lang: AppLanguage) = if (isKhmer(lang)) {
         "ចែករំលែក & នាំចូលកញ្ចប់ Preset Pack, ចម្លង/បិទភ្ជាប់ការកែរូបឆ្លងគម្រោង, Blur Mask រាងរង្វង់ & បន្ទាត់ Tilt-Shift, សមាមាត្រផ្ទាល់ខ្លួន & Safe Guides, ជួសជុលផ្ទាំងសារ pop-up/ការបកប្រែ, លុបកូដស្ទួន និងកែលម្អ Blur (អូសចំណុចផ្ដោត, bokeh រលូន, គម្រូ Blur រហ័ស)។"

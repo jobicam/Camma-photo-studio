@@ -1,7 +1,7 @@
 {
-  "versionCode": 1,
-  "versionName": "1.0.0",
-  "releaseNotes": "Camma Stable v1.0.0 (Build 1): 6 new signature film looks, 4 editorial studio borders with adaptive 2-line Shot-On stamps, new on-device Collage & Grid Studio (2–6 photos), streaming EXIF privacy scrubbing, and Google Play release readiness.",
-  "downloadUrl": "https://github.com/jobicam/Camma-photo-studio/releases/tag/v1.0.0",
+  "versionCode": 2,
+  "versionName": "1.1.0",
+  "releaseNotes": "Camma v1.1.0 (Build 2): Cinema Darkroom aperture launch screen, Collage tile pinch-zoom & pan, borders/gradients/date stamps, split-line Before/After compare slider, synced preset favorites & quick search, Batch Film Look export, and safe cleanup with faster frame rendering & low-memory export.",
+  "downloadUrl": "https://github.com/jobicam/Camma-photo-studio/releases/tag/v1.1.0",
   "mandatory": false
 }

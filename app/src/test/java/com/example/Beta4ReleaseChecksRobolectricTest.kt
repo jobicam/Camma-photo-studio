@@ -47,8 +47,8 @@ class Beta4ReleaseChecksRobolectricTest {
 
     @Test
     fun versionPromotionAndBeta4RoadmapSemVer_areConsistent() {
-        assertEquals("1.0.0", BuildConfig.VERSION_NAME)
-        assertEquals(1, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.0", BuildConfig.VERSION_NAME)
+        assertEquals(2, BuildConfig.VERSION_CODE)
 
         assertTrue(
             AppUpdateChecker.compareSemanticVersions(
@@ -58,7 +58,7 @@ class Beta4ReleaseChecksRobolectricTest {
         )
         assertTrue(
             AppUpdateChecker.compareSemanticVersions(
-                "1.0.1",
+                "1.1.1",
                 BuildConfig.VERSION_NAME
             ) > 0
         )
@@ -72,7 +72,7 @@ class Beta4ReleaseChecksRobolectricTest {
             "No upcoming beta/RC pre-release milestone should remain once v1.0.0 is installed",
             upcoming.none { it.versionName.contains("-") }
         )
-        assertEquals(listOf(BetaReleaseSchedule.V1_1_0, BetaReleaseSchedule.V1_1_1), upcoming)
+        assertEquals(listOf(BetaReleaseSchedule.V1_1_1), upcoming)
     }
 
     @Test

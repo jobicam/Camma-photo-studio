@@ -2,7 +2,7 @@
 
 **Camma** is a 100% on-device Android photo editor, pro camera studio, and portrait retouching suite built with Kotlin and Jetpack Compose (Material 3). Every edit, skin analysis, 3D LUT color grade, and optical lens effect runs locally on your phone—no images or facial metrics are ever uploaded to external servers.
 
-**Current Version:** `v1.0.0` (Build `1`)  
+**Current Version:** `v1.1.0` (Build `2`)  
 **Min SDK:** Android 7.0 (API 24) · **Target / Compile SDK:** Android 16 (API 36)
 
 ---

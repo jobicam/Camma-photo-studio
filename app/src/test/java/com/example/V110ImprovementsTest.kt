@@ -225,7 +225,7 @@ class V110ImprovementsTest {
         composeTestRule.onNodeWithTag("stable100_active_release_card")
             .performScrollTo()
             .assertIsDisplayed()
-        composeTestRule.onNodeWithTag("v110_schedule_card")
+        composeTestRule.onNodeWithTag("v111_schedule_card")
             .performScrollTo()
             .assertIsDisplayed()
     }
@@ -263,8 +263,8 @@ class V110ImprovementsTest {
 
     @Test
     fun collageRenderer_skipsRecycledBitmapsAndKeepsV100Build1Pinned() {
-        assertEquals("1.0.0", BuildConfig.VERSION_NAME)
-        assertEquals(1, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.0", BuildConfig.VERSION_NAME)
+        assertEquals(2, BuildConfig.VERSION_CODE)
 
         val recycled = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888)
         recycled.recycle()

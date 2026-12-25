@@ -320,8 +320,8 @@ class CameraQualityBeta4RobolectricTest {
         }
 
         composeTestRule.onNodeWithTag("camera_quality_telemetry_pill").assertIsDisplayed()
-        assertEquals("1.0.0", BuildConfig.VERSION_NAME)
-        assertEquals(1, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.0", BuildConfig.VERSION_NAME)
+        assertEquals(2, BuildConfig.VERSION_CODE)
     }
 
     @Test
@@ -548,8 +548,8 @@ class CameraQualityBeta4RobolectricTest {
 
         assertFalse(vm.uiState.value.isProcessing)
         assertTrue(vm.uiState.value.workingBitmap === initialBitmap)
-        assertEquals("1.0.0", BuildConfig.VERSION_NAME)
-        assertEquals(1, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.0", BuildConfig.VERSION_NAME)
+        assertEquals(2, BuildConfig.VERSION_CODE)
     }
 
     @Test
@@ -694,6 +694,6 @@ class CameraQualityBeta4RobolectricTest {
         val decodedMutable = CameraStudioUtils.decodeJpegBytesBounded(sampleJpeg, maxDimension = 2048)
         assertNotNull(decodedMutable)
         assertTrue("decodeJpegBytesBounded should return mutable bitmap", decodedMutable!!.isMutable)
-        assertTrue(AppStrings.stable100ActiveTitle(AppLanguage.ENGLISH).contains("Build 1"))
+        assertTrue(AppStrings.stable100ActiveTitle(AppLanguage.ENGLISH).contains("Build ${BuildConfig.VERSION_CODE}"))
     }
 }

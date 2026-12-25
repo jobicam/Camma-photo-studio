@@ -202,8 +202,8 @@ class Rc4StabilityAndPolishTest {
 
     @Test
     fun rc4Metadata_bilingualStrings_andWhatsNewModal_renderCleanly() {
-        assertEquals("1.0.0", BuildConfig.VERSION_NAME)
-        assertEquals(1, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.0", BuildConfig.VERSION_NAME)
+        assertEquals(2, BuildConfig.VERSION_CODE)
         assertEquals("3.0.0-rc.4", BetaReleaseSchedule.RC_4.versionName)
         assertEquals(33L, BetaReleaseSchedule.RC_4.versionCode)
         assertTrue(

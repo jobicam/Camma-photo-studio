@@ -182,8 +182,8 @@ class V100StableAndCollageTest {
 
     @Test
     fun v100StableTransition_updateGuardAndBilingualModals_workCleanly() {
-        assertEquals("1.0.0", BuildConfig.VERSION_NAME)
-        assertEquals(1, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.0", BuildConfig.VERSION_NAME)
+        assertEquals(2, BuildConfig.VERSION_CODE)
 
         // Installed v1.0.0 Build 1 must NOT treat archived 3.0.0-rc.4 Build 33 as an update
         val oldRc4Manifest = UpdateManifest(33L, "3.0.0-rc.4", "RC4", "https://github.com/jobicam/Camma-photo-studio/releases/tag/v3.0.0-rc.4", false)

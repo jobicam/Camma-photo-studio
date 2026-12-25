@@ -70,8 +70,8 @@ class Beta5SettingsLicensingRobolectricTest {
 
     @Test
     fun beta5VersionAndBilingualLicensingStrings_areCompleteInEnglishAndKhmer() {
-        assertEquals("1.0.0", BuildConfig.VERSION_NAME)
-        assertEquals(1, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.0", BuildConfig.VERSION_NAME)
+        assertEquals(2, BuildConfig.VERSION_CODE)
         assertTrue(
             AppUpdateChecker.compareSemanticVersions(
                 BetaReleaseSchedule.BETA_5.versionName,
