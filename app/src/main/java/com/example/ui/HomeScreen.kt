@@ -631,7 +631,8 @@ fun HomeScreen(
                 onOpenProject = { viewModel.openSavedProject(it) },
                 onRenameProject = { id, newTitle -> viewModel.renameSavedProject(id, newTitle) },
                 onDuplicateProject = { viewModel.duplicateSavedProject(it) },
-                onDeleteProject = { viewModel.deleteSavedProject(it) }
+                onDeleteProject = { viewModel.deleteSavedProject(it) },
+                onCopyRecipe = { viewModel.copyProjectRecipe(it) }
             )
 
             Spacer(modifier = Modifier.height(22.dp))

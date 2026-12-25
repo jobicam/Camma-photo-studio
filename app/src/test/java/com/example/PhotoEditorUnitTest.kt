@@ -1371,7 +1371,8 @@ class PhotoEditorUnitTest {
         assertEquals("3.0.0-rc.4", rc4.versionName)
         assertEquals(33L, rc4.versionCode)
         val v110 = com.example.model.BetaReleaseSchedule.V1_1_0
-        assertEquals(listOf(beta2, beta3, beta4, beta5, rc1, rc2, rc3, rc4, v110), com.example.model.BetaReleaseSchedule.MILESTONES)
+        val v111 = com.example.model.BetaReleaseSchedule.V1_1_1
+        assertEquals(listOf(beta2, beta3, beta4, beta5, rc1, rc2, rc3, rc4, v110, v111), com.example.model.BetaReleaseSchedule.MILESTONES)
 
         // 3. upcomingMilestones filters accurately based on installed SemVer
         val upcomingFromBeta1 = com.example.model.BetaReleaseSchedule.upcomingMilestones(

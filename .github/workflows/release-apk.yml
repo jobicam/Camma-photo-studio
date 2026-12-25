@@ -8,6 +8,8 @@ on:
     - cron: '0 2 26 12 *'
     # Scheduled v1.1.0 stable release window: January 1, 2027 at 02:00 UTC
     - cron: '0 2 1 1 *'
+    # Scheduled v1.1.1 polish & pro tools release window: January 15, 2027 at 02:00 UTC
+    - cron: '0 2 15 1 *'
   push:
     tags:
       - 'v*'
@@ -90,6 +92,7 @@ jobs:
           RC4_NOTES="Camma RC4 (v3.0.0-rc.4): CameraX ResolutionSelector & Quick Review polish, dual Tap/Hold Original compare, bounded 5-step Undo/Redo memory, streaming JPEG EXIF scrubbing, App Lock intent guards, and 48dp touch targets across Editor, Camera, Home & Settings."
           STABLE_100_NOTES="Camma Stable v1.0.0 (Build 1): 6 new signature film looks, 4 editorial studio borders with adaptive 2-line Shot-On stamps, new on-device Collage & Grid Studio (2–6 photos), streaming EXIF privacy scrubbing, and Google Play release readiness."
           V110_NOTES="Camma v1.1.0 (Build 2 — Jan 1, 2027): Cinema Darkroom aperture launch screen, Collage tile pinch-zoom & pan, borders/gradients/date stamps, split-line Before/After compare slider, synced preset favorites & quick search, Batch Film Look export, and safe cleanup with faster frame rendering & low-memory export."
+          V111_NOTES="Camma v1.1.1 (Build 3 — Jan 15, 2027): Preset Pack import/export sharing, selective Copy/Paste edits across projects, Radial & Linear tilt-shift blur masks, custom aspect ratios with safe-area guides, pop-up text & Khmer localization fixes, duplicate cleanup, and upgraded optical blur with drag-to-focus & quick presets."
 
           if [ "${{ github.event_name }}" = "schedule" ]; then
             if [ "$TODAY_UTC" = "2026-12-11" ]; then
@@ -107,8 +110,13 @@ jobs:
               TARGET_VER_NAME="1.1.0"
               TARGET_VER_CODE="2"
               TARGET_NOTES="$V110_NOTES"
+            elif [ "$TODAY_UTC" = "2027-01-15" ]; then
+              TARGET_TAG="v1.1.1"
+              TARGET_VER_NAME="1.1.1"
+              TARGET_VER_CODE="3"
+              TARGET_NOTES="$V111_NOTES"
             else
-              echo "Skipping scheduled release check: UTC date is $TODAY_UTC (targets 2026-12-11, 2026-12-26, and 2027-01-01)."
+              echo "Skipping scheduled release check: UTC date is $TODAY_UTC (targets 2026-12-11, 2026-12-26, 2027-01-01, and 2027-01-15)."
               echo "should_release=false" >> "$GITHUB_OUTPUT"
               exit 0
             fi
@@ -149,6 +157,8 @@ jobs:
               emit_scheduled_beta "1.0.0" "1" "$STABLE_100_NOTES"
             elif [ "$DISPATCH_TAG" = "v1.1.0" ]; then
               emit_scheduled_beta "1.1.0" "2" "$V110_NOTES"
+            elif [ "$DISPATCH_TAG" = "v1.1.1" ]; then
+              emit_scheduled_beta "1.1.1" "3" "$V111_NOTES"
             else
               echo "should_release=true" >> "$GITHUB_OUTPUT"
             fi
@@ -182,6 +192,12 @@ jobs:
           if [ "$TODAY_UTC" = "2027-01-01" ] && [ "$TAG_NAME" != "v1.1.0" ] && ! gh release view "v1.1.0" >/dev/null 2>&1; then
             echo "Catching up scheduled v1.1.0 release on push for $TODAY_UTC."
             emit_scheduled_beta "1.1.0" "2" "$V110_NOTES"
+            exit 0
+          fi
+
+          if [ "$TODAY_UTC" = "2027-01-15" ] && [ "$TAG_NAME" != "v1.1.1" ] && ! gh release view "v1.1.1" >/dev/null 2>&1; then
+            echo "Catching up scheduled v1.1.1 release on push for $TODAY_UTC."
+            emit_scheduled_beta "1.1.1" "3" "$V111_NOTES"
             exit 0
           fi
 

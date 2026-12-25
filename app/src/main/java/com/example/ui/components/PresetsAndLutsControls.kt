@@ -189,6 +189,7 @@ fun CustomPresetsBrowser(
     onSharePreset: (CustomPreset) -> Unit,
     onDeletePreset: (String) -> Unit,
     onSaveNewClick: () -> Unit,
+    onExportPackClick: () -> Unit = {},
     lang: AppLanguage
 ) {
     if (presets.isEmpty()) {
@@ -233,12 +234,56 @@ fun CustomPresetsBrowser(
         return
     }
 
-    LazyRow(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = AppStrings.presetsCountBadge(presets.size, lang),
+                color = TextSecondary,
+                fontSize = 11.sp,
+                lineHeight = 16.sp,
+                fontWeight = FontWeight.Medium
+            )
+            Box(
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(AccentAmber.copy(alpha = 0.14f))
+                    .border(1.dp, AccentAmber.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
+                    .bounceClickable(pressedScale = 0.94f, onClick = onExportPackClick)
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                    .testTag("export_preset_pack_button")
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.Share,
+                        contentDescription = AppStrings.presetPackExportLabel(lang),
+                        tint = AccentAmber,
+                        modifier = Modifier.size(12.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = AppStrings.presetPackExportLabel(lang),
+                        color = AccentAmber,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
+        }
+        LazyRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
         items(presets, key = { it.id }) { preset ->
             Column(
                 modifier = Modifier
@@ -302,6 +347,7 @@ fun CustomPresetsBrowser(
                     }
                 }
             }
+        }
         }
     }
 }

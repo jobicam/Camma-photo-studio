@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.AdjustmentState
 import com.example.model.AppLanguage
+import com.example.model.BlurMaskShape
 import com.example.model.MotionBlurTarget
 import com.example.ui.theme.AccentAmber
 import com.example.ui.theme.AccentCyan
@@ -76,6 +77,139 @@ fun DepthLensBlurSection(
         letterSpacing = 0.8.sp,
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
     )
+
+    // Quick 1-tap Blur Presets (Off / Portrait / Tilt-Shift / Soft Bokeh)
+    val haptics = LocalHapticFeedback.current
+    val isBlurOff = adjustments.backgroundBlur <= 0.5f
+    val isPortraitPreset = !isBlurOff &&
+        adjustments.blurMaskShape == BlurMaskShape.RADIAL &&
+        adjustments.blurProtectSubject &&
+        adjustments.backgroundBlur in 38f..62f &&
+        adjustments.lensBokehBloom < 45f
+    val isTiltShiftPreset = !isBlurOff &&
+        adjustments.blurMaskShape == BlurMaskShape.LINEAR
+    val isSoftBokehPreset = !isBlurOff &&
+        adjustments.blurMaskShape == BlurMaskShape.RADIAL &&
+        adjustments.lensBokehBloom >= 50f
+
+    data class BlurPresetChip(
+        val tag: String,
+        val label: String,
+        val selected: Boolean,
+        val apply: (AdjustmentState) -> AdjustmentState
+    )
+
+    val blurPresets = listOf(
+        BlurPresetChip(
+            tag = "off",
+            label = AppStrings.blurPresetOff(lang),
+            selected = isBlurOff
+        ) { it.copy(backgroundBlur = 0f) },
+        BlurPresetChip(
+            tag = "portrait",
+            label = AppStrings.blurPresetPortrait(lang),
+            selected = isPortraitPreset
+        ) {
+            it.copy(
+                backgroundBlur = 50f,
+                lensBokehBloom = 28f,
+                blurFocusRadius = 0.34f,
+                blurMaskShape = BlurMaskShape.RADIAL,
+                blurMaskAngle = 0f,
+                blurMaskFeather = 0.55f,
+                blurProtectSubject = true
+            )
+        },
+        BlurPresetChip(
+            tag = "tilt_shift",
+            label = AppStrings.blurPresetTiltShift(lang),
+            selected = isTiltShiftPreset
+        ) {
+            it.copy(
+                backgroundBlur = 65f,
+                lensBokehBloom = 20f,
+                blurFocusRadius = 0.24f,
+                blurMaskShape = BlurMaskShape.LINEAR,
+                blurMaskAngle = 0f,
+                blurMaskFeather = 0.40f,
+                blurProtectSubject = false
+            )
+        },
+        BlurPresetChip(
+            tag = "soft_bokeh",
+            label = AppStrings.blurPresetSoftBokeh(lang),
+            selected = isSoftBokehPreset
+        ) {
+            it.copy(
+                backgroundBlur = 72f,
+                lensBokehBloom = 68f,
+                blurFocusRadius = 0.30f,
+                blurMaskShape = BlurMaskShape.RADIAL,
+                blurMaskAngle = 0f,
+                blurMaskFeather = 0.65f,
+                blurProtectSubject = true
+            )
+        }
+    )
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = AppStrings.blurPresetsLabel(lang),
+            color = TextSecondary,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.6.sp
+        )
+        blurPresets.forEach { preset ->
+            val bg by animateColorAsState(
+                targetValue = if (preset.selected) AccentCyan else StudioCard,
+                animationSpec = tween(160),
+                label = "blur_preset_bg_${preset.tag}"
+            )
+            val txt by animateColorAsState(
+                targetValue = if (preset.selected) Color.Black else TextPrimary,
+                animationSpec = tween(160),
+                label = "blur_preset_txt_${preset.tag}"
+            )
+            Box(
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(bg)
+                    .border(
+                        width = 1.dp,
+                        color = if (preset.selected) AccentCyan else StudioBorder,
+                        shape = RoundedCornerShape(14.dp)
+                    )
+                    .bounceClickable(pressedScale = 0.94f) {
+                        if (hapticFeedback) {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        onAdjustmentsChanged(preset.apply)
+                        onEditFinished()
+                    }
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                    .testTag("blur_preset_${preset.tag}")
+            ) {
+                Text(
+                    text = preset.label,
+                    color = txt,
+                    fontSize = 11.sp,
+                    lineHeight = 16.sp,
+                    fontWeight = if (preset.selected) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
+    }
 
     EffectSliderRow(
         label = AppStrings.sliderBackgroundBlur(lang),
@@ -112,6 +246,93 @@ fun DepthLensBlurSection(
                 onValueChange = { v ->
                     onAdjustmentsChanged {
                         it.copy(blurFocusRadius = (v / 100f).coerceIn(0.15f, 0.70f))
+                    }
+                }
+            )
+            // v1.1.1: Selective Mask Shape (Radial / Linear Tilt-Shift)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = AppStrings.blurMaskShapeLabel(lang),
+                    color = TextSecondary,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.6.sp
+                )
+                BlurMaskShape.values().forEach { shape ->
+                    val selected = adjustments.blurMaskShape == shape
+                    val chipBg by animateColorAsState(
+                        targetValue = if (selected) AccentCyan else StudioCard,
+                        animationSpec = tween(160),
+                        label = "blur_shape_bg_${shape.name}"
+                    )
+                    val chipTxt by animateColorAsState(
+                        targetValue = if (selected) Color.Black else TextPrimary,
+                        animationSpec = tween(160),
+                        label = "blur_shape_txt_${shape.name}"
+                    )
+                    val label = if (shape == BlurMaskShape.RADIAL) {
+                        AppStrings.blurMaskRadial(lang)
+                    } else {
+                        AppStrings.blurMaskLinear(lang)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(chipBg)
+                            .border(1.dp, if (selected) AccentCyan else StudioBorder, RoundedCornerShape(14.dp))
+                            .bounceClickable(pressedScale = 0.94f) {
+                                onAdjustmentsChanged { it.copy(blurMaskShape = shape) }
+                                onEditFinished()
+                            }
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                            .testTag("blur_mask_shape_${shape.name.lowercase()}")
+                    ) {
+                        Text(
+                            text = label,
+                            color = chipTxt,
+                            fontSize = 11.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+            }
+            AnimatedVisibility(
+                visible = adjustments.blurMaskShape == BlurMaskShape.LINEAR,
+                enter = fadeIn(tween(160)) + expandVertically(tween(180)),
+                exit = fadeOut(tween(120)) + shrinkVertically(tween(160))
+            ) {
+                EffectSliderRow(
+                    label = AppStrings.blurMaskAngle(lang),
+                    testTagKey = "blur_mask_angle",
+                    value = adjustments.blurMaskAngle.coerceIn(-90f, 90f),
+                    range = -90f..90f,
+                    hapticFeedback = hapticFeedback,
+                    onEditFinished = onEditFinished,
+                    onValueChange = { v ->
+                        onAdjustmentsChanged { it.copy(blurMaskAngle = v.coerceIn(-90f, 90f)) }
+                    }
+                )
+            }
+            EffectSliderRow(
+                label = AppStrings.blurMaskFeather(lang),
+                testTagKey = "blur_mask_feather",
+                value = (adjustments.blurMaskFeather * 100f).coerceIn(10f, 100f),
+                range = 10f..100f,
+                hapticFeedback = hapticFeedback,
+                onEditFinished = onEditFinished,
+                onValueChange = { v ->
+                    onAdjustmentsChanged {
+                        it.copy(blurMaskFeather = (v / 100f).coerceIn(0.10f, 1.0f))
                     }
                 }
             )
@@ -177,7 +398,9 @@ fun DepthLensBlurSection(
                                 it.copy(
                                     blurFocusX = 0.50f,
                                     blurFocusY = 0.42f,
-                                    blurFocusRadius = 0.32f
+                                    blurFocusRadius = 0.32f,
+                                    blurMaskAngle = 0f,
+                                    blurMaskFeather = 0.50f
                                 )
                             }
                             onEditFinished()
@@ -188,15 +411,17 @@ fun DepthLensBlurSection(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = Icons.Default.CenterFocusStrong,
-                            contentDescription = AppStrings.blurFocusHint(lang),
+                            contentDescription = AppStrings.blurResetFocusLabel(lang),
                             tint = TextPrimary,
                             modifier = Modifier.size(14.dp)
                         )
                         Spacer(modifier = Modifier.width(5.dp))
                         Text(
-                            text = AppStrings.blurFocusHint(lang),
+                            text = AppStrings.blurResetFocusLabel(lang),
                             color = TextPrimary,
                             fontSize = 11.sp,
+                            lineHeight = 16.sp,
+                            fontWeight = FontWeight.Medium,
                             maxLines = 1,
                             softWrap = false
                         )

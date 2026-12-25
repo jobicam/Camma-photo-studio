@@ -71,6 +71,7 @@ fun ProjectsLibrarySection(
     onRenameProject: (String, String) -> Unit,
     onDuplicateProject: (String) -> Unit,
     onDeleteProject: (String) -> Unit,
+    onCopyRecipe: (SavedProject) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var renamingProject by remember { mutableStateOf<SavedProject?>(null) }
@@ -171,7 +172,8 @@ fun ProjectsLibrarySection(
                         onOpen = { onOpenProject(project) },
                         onRequestRename = { renamingProject = project },
                         onDuplicate = { onDuplicateProject(project.id) },
-                        onDelete = { onDeleteProject(project.id) }
+                        onDelete = { onDeleteProject(project.id) },
+                        onCopyRecipe = { onCopyRecipe(project) }
                     )
                 }
             }
@@ -200,7 +202,8 @@ private fun SavedProjectCard(
     onOpen: () -> Unit,
     onRequestRename: () -> Unit,
     onDuplicate: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onCopyRecipe: () -> Unit = {}
 ) {
     var showMenu by remember { mutableStateOf(false) }
     val relTime = remember(project.updatedAtMillis, lang) {
@@ -302,6 +305,26 @@ private fun SavedProjectCard(
                         },
                         leadingIcon = {
                             Icon(Icons.Default.Edit, contentDescription = null, tint = AccentCyan, modifier = Modifier.size(17.dp))
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(AppStrings.recipeCopyLabel(lang), color = TextPrimary, fontSize = 13.sp) },
+                        onClick = {
+                            showMenu = false
+                            onCopyRecipe()
+                        },
+                        leadingIcon = {
+                            Icon(Icons.Default.ContentCopy, contentDescription = null, tint = AccentCyan, modifier = Modifier.size(17.dp))
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(AppStrings.recipeCopyLabel(lang), color = TextPrimary, fontSize = 13.sp) },
+                        onClick = {
+                            showMenu = false
+                            onCopyRecipe()
+                        },
+                        leadingIcon = {
+                            Icon(Icons.Default.ContentCopy, contentDescription = null, tint = AccentCyan, modifier = Modifier.size(17.dp))
                         }
                     )
                     DropdownMenuItem(

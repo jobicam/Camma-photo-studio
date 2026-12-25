@@ -30,6 +30,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -54,6 +55,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -144,6 +146,7 @@ class MainActivity : ComponentActivity() {
             CammaTheme {
                 val uiState by viewModel.uiState.collectAsStateWithLifecycle()
                 var visibleStatus by remember { mutableStateOf<String?>(null) }
+                var bannerSequence by remember { mutableLongStateOf(0L) }
                 var activeBiometricCancel by remember { mutableStateOf<CancellationSignal?>(null) }
                 var lockPromptAttempted by remember(uiState.isAppLocked) { mutableStateOf(false) }
 
@@ -211,17 +214,24 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                LaunchedEffect(uiState.statusMessage) {
+                LaunchedEffect(uiState.statusMessage, uiState.statusMessageId) {
                     val msg = uiState.statusMessage
                     if (msg != null) {
                         visibleStatus = msg
+                        bannerSequence += 1L
                         viewModel.clearStatusMessage()
+                    }
+                }
+
+                LaunchedEffect(bannerSequence) {
+                    if (bannerSequence > 0L) {
                         delay(2400L)
                         visibleStatus = null
                     }
                 }
 
-                Box(modifier = Modifier.fillMaxSize()) {
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    val isCompactHeight = maxHeight < 480.dp
                     Crossfade(
                         targetState = !uiState.hasCompletedIntro,
                         animationSpec = tween(durationMillis = 320),
@@ -397,7 +407,11 @@ class MainActivity : ComponentActivity() {
                                     .union(WindowInsets.displayCutout)
                                     .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
                             )
-                            .padding(top = 60.dp, start = 20.dp, end = 20.dp)
+                            .padding(
+                                top = if (isCompactHeight) 28.dp else 56.dp,
+                                start = 16.dp,
+                                end = 16.dp
+                            )
                     )
                 }
             }
@@ -426,7 +440,7 @@ private fun StudioStatusBanner(
                 .background(StudioSurface.copy(alpha = 0.94f))
                 .border(1.dp, AccentCyan.copy(alpha = 0.45f), RoundedCornerShape(24.dp))
                 .clickable(onClick = onDismiss)
-                .padding(horizontal = 14.dp, vertical = 9.dp)
+                .padding(horizontal = 14.dp, vertical = 10.dp)
                 .testTag("studio_status_banner"),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -449,6 +463,7 @@ private fun StudioStatusBanner(
                 text = text,
                 color = TextPrimary,
                 fontSize = 12.sp,
+                lineHeight = 18.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis

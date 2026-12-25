@@ -97,6 +97,7 @@ internal object ReleaseStatusHelper {
 
     fun milestoneBadgeColor(milestone: BetaMilestone, daysLeft: Long): Color = when {
         daysLeft <= 0L -> SuccessGreen
+        milestone.id == "v111" -> AccentPurple
         milestone.id == "v110" -> AccentCyan
         milestone.id == "rc1" -> SuccessGreen
         milestone.id == "beta5" -> AccentCyan

@@ -355,7 +355,7 @@ fun UpdateCheckerModal(
                                     AppUpdateChecker.createOpenReleasePageIntent(resolvedReleaseUrl)
                                 )
                             } catch (_: Exception) {
-                                Toast.makeText(context, "Unable to open update link", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, AppStrings.updateLinkOpenErrorToast(lang), Toast.LENGTH_SHORT).show()
                             }
                         }
                     }

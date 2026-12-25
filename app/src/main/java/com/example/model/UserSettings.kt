@@ -47,7 +47,8 @@ data class UserSettings(
     val biometricUnlockEnabled: Boolean = true,
     val lockOnBackground: Boolean = true,
     val stripSensitiveExif: Boolean = true,
-    val favoritePresetIds: Set<String> = emptySet()
+    val favoritePresetIds: Set<String> = emptySet(),
+    val customCropRatios: List<CustomCropRatio> = emptyList()
 ) {
     companion object {
         val DEFAULT_EDITOR_TAB_ORDER: List<EditorTab> = listOf(

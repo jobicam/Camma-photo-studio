@@ -191,6 +191,9 @@ object AppStrings {
         com.example.model.CropGridStyle.RULE_OF_THIRDS -> if (isKhmer(lang)) "ក្រឡា 1/3" else "3×3"
         com.example.model.CropGridStyle.GOLDEN_RATIO -> if (isKhmer(lang)) "សមាមាត្រមាស" else "Golden"
         com.example.model.CropGridStyle.SQUARE_GRID -> if (isKhmer(lang)) "ក្រឡា 4×4" else "4×4"
+        com.example.model.CropGridStyle.SAFE_4_5 -> if (isKhmer(lang)) "សុវត្ថិភាព 4:5" else "4:5 Safe"
+        com.example.model.CropGridStyle.SAFE_9_16 -> if (isKhmer(lang)) "សុវត្ថិភាព 9:16" else "9:16 Safe"
+        com.example.model.CropGridStyle.DIAGONAL_CROSS -> if (isKhmer(lang)) "អង្កត់ទ្រូង" else "Cross"
         com.example.model.CropGridStyle.NONE -> if (isKhmer(lang)) "បិទ" else "Off"
     }
     fun aspectRatio(lang: AppLanguage) = if (isKhmer(lang)) "សមាមាត្រ" else "Aspect Ratio"
@@ -970,6 +973,7 @@ object AppStrings {
     }
 
     fun betaMilestoneTitle(milestone: com.example.model.BetaMilestone, lang: AppLanguage): String = when (milestone.id) {
+        "v111" -> v111ScheduleTitle(lang)
         "rc4" -> rc4ScheduleTitle(lang)
         "v110" -> v110ScheduleTitle(lang)
         "rc3" -> rc3ScheduleTitle(lang)
@@ -982,6 +986,7 @@ object AppStrings {
     }
 
     fun betaMilestoneDateLabel(milestone: com.example.model.BetaMilestone, lang: AppLanguage): String = when (milestone.id) {
+        "v111" -> v111ReleaseDateLabel(lang)
         "rc4" -> rc4ReleaseDateLabel(lang)
         "v110" -> v110ReleaseDateLabel(lang)
         "rc3" -> rc3ReleaseDateLabel(lang)
@@ -994,6 +999,7 @@ object AppStrings {
     }
 
     fun betaMilestoneSummary(milestone: com.example.model.BetaMilestone, lang: AppLanguage): String = when (milestone.id) {
+        "v111" -> v111ScheduleSummary(lang)
         "rc4" -> rc4ScheduleSummary(lang)
         "v110" -> v110ScheduleSummary(lang)
         "rc3" -> rc3ScheduleSummary(lang)
@@ -1512,6 +1518,149 @@ object AppStrings {
     } else {
         "Cinema Darkroom aperture launch screen, Collage tile zoom/pan & borders/date stamps, split-line Before/After slider, synced ★ Favorites & search, Batch Film Look export, and safe cleanup with faster frame rendering."
     }
+
+    fun v111ScheduleTitle(lang: AppLanguage) =
+        if (isKhmer(lang)) "កំណែបន្ទាប់៖ v1.1.1 (Build 3)" else "Scheduled Release: v1.1.1 (Build 3)"
+
+    fun v111ReleaseDateLabel(lang: AppLanguage) =
+        if (isKhmer(lang)) "ថ្ងៃទី 15 មករា 2027 • កែលម្អ & ស្ថិរភាព" else "Target: Jan 15, 2027 · Polish & Pro Tools"
+
+    fun v111ScheduleSummary(lang: AppLanguage) = if (isKhmer(lang)) {
+        "ចែករំលែក & នាំចូលកញ្ចប់ Preset Pack, ចម្លង/បិទភ្ជាប់ការកែរូបឆ្លងគម្រោង, Blur Mask រាងរង្វង់ & បន្ទាត់ Tilt-Shift, សមាមាត្រផ្ទាល់ខ្លួន & Safe Guides, ជួសជុលផ្ទាំងសារ pop-up/ការបកប្រែ, លុបកូដស្ទួន និងកែលម្អ Blur (អូសចំណុចផ្ដោត, bokeh រលូន, គម្រូ Blur រហ័ស)។"
+    } else {
+        "Preset Pack import/export sharing, selective Copy/Paste edits across projects, Radial & Linear tilt-shift blur masks, custom aspect ratios with safe-area guides, pop-up text & Khmer localization fixes, duplicate cleanup, and upgraded optical blur with drag-to-focus & quick presets."
+    }
+
+    // --- v1.1.1 Preset Packs ---
+    fun presetPackExportLabel(lang: AppLanguage) =
+        if (isKhmer(lang)) "នាំចេញកញ្ចប់" else "Export Pack"
+
+    fun presetPackImportedStatus(count: Int, skipped: Int, lang: AppLanguage): String = if (isKhmer(lang)) {
+        if (skipped > 0) "បាននាំចូល $count តម្រង (រំលង $skipped ស្ទួន)" else "បាននាំចូល $count តម្រងពីកញ្ចប់ Preset Pack!"
+    } else {
+        if (skipped > 0) "Imported $count presets ($skipped duplicates skipped)" else "Imported $count presets from pack!"
+    }
+
+    fun presetPackEmptyError(lang: AppLanguage) =
+        if (isKhmer(lang)) "មិនមានតម្រងផ្ទាល់ខ្លួនសម្រាប់នាំចេញទេ" else "No custom presets saved to export yet"
+
+    fun presetPackImportDialogTitle(lang: AppLanguage) =
+        if (isKhmer(lang)) "នាំចូលកញ្ចប់ Preset Pack" else "Import Preset Pack"
+
+    fun presetPackImportCountLine(packName: String, count: Int, lang: AppLanguage): String =
+        if (isKhmer(lang)) "$packName • $count តម្រង" else "$packName • $count presets"
+
+    fun presetPackImportDuplicatesLine(dupCount: Int, dupSummary: String, lang: AppLanguage): String =
+        if (isKhmer(lang)) {
+            "រកឃើញឈ្មោះស្ទួន $dupCount៖ $dupSummary"
+        } else {
+            "$dupCount matching names found: $dupSummary"
+        }
+
+    fun presetPackImportKeepBoth(lang: AppLanguage) =
+        if (isKhmer(lang)) "រក្សាទុកទាំងពីរ" else "Keep Both"
+
+    fun presetPackImportSkipDupes(lang: AppLanguage) =
+        if (isKhmer(lang)) "រំលងឈ្មោះស្ទួន" else "Skip Duplicates"
+
+    fun presetsCountBadge(count: Int, lang: AppLanguage): String =
+        if (isKhmer(lang)) "$count តម្រង" else if (count == 1) "1 preset" else "$count presets"
+
+    fun updateLinkOpenErrorToast(lang: AppLanguage): String =
+        if (isKhmer(lang)) "មិនអាចបើកតំណអាប់ដេតបានទេ" else "Unable to open update link"
+
+    fun galleryOpenErrorToast(lang: AppLanguage): String =
+        if (isKhmer(lang)) "មិនអាចបើកកម្មវិធីវិចិត្រសាលបានទេ" else "Could not open gallery app"
+
+    // --- v1.1.1 Recipe Copy & Paste ---
+    fun recipeCopyLabel(lang: AppLanguage) =
+        if (isKhmer(lang)) "ចម្លងរូបមន្ត" else "Copy Edits"
+
+    fun recipePasteLabel(lang: AppLanguage) =
+        if (isKhmer(lang)) "បិទភ្ជាប់" else "Paste Edits"
+
+    fun recipeCopiedStatus(source: String, lang: AppLanguage) =
+        if (isKhmer(lang)) "បានចម្លងការកែពី «$source»" else "Copied edits from \"$source\""
+
+    fun recipePastedStatus(lang: AppLanguage) =
+        if (isKhmer(lang)) "បានបិទភ្ជាប់ការកែរូបភាពរួចរាល់" else "Edits pasted (Undo available)"
+
+    fun recipePasteDialogTitle(lang: AppLanguage) =
+        if (isKhmer(lang)) "បិទភ្ជាប់ការកែរូបភាព" else "Paste Copied Edits"
+
+    fun recipePasteAdjustments(lang: AppLanguage) =
+        if (isKhmer(lang)) "ការលៃតម្រូវ (Light, Color, Effects)" else "Adjustments (Light, Color, Effects)"
+
+    fun recipePasteFilterLut(lang: AppLanguage) =
+        if (isKhmer(lang)) "តម្រងហ្វីល & 3D LUT" else "Film Filter & 3D LUT"
+
+    fun recipePasteColorGrade(lang: AppLanguage) =
+        if (isKhmer(lang)) "Color Grade, Curves & HSL" else "Color Grade, Curves & HSL"
+
+    fun recipePasteFramesStamps(lang: AppLanguage) =
+        if (isKhmer(lang)) "ស៊ុម ត្រា & Watermark" else "Frame, Stamp & Watermark"
+
+    fun recipePasteApply(lang: AppLanguage) =
+        if (isKhmer(lang)) "បិទភ្ជាប់ឥឡូវ" else "Apply Paste"
+
+    // --- v1.1.1 Selective Blur Masks & Quick Presets ---
+    fun blurMaskShapeLabel(lang: AppLanguage) =
+        if (isKhmer(lang)) "រាង MASK" else "MASK SHAPE"
+
+    fun blurMaskRadial(lang: AppLanguage) =
+        if (isKhmer(lang)) "រង្វង់" else "Radial"
+
+    fun blurMaskLinear(lang: AppLanguage) =
+        if (isKhmer(lang)) "បន្ទាត់ (Tilt)" else "Linear"
+
+    fun blurMaskAngle(lang: AppLanguage) =
+        if (isKhmer(lang)) "មុំបន្ទាត់" else "Band Angle"
+
+    fun blurMaskFeather(lang: AppLanguage) =
+        if (isKhmer(lang)) "ភាពស្រទន់គែម" else "Feather"
+
+    fun blurResetFocusLabel(lang: AppLanguage) =
+        if (isKhmer(lang)) "កំណត់ផ្ដោតឡើងវិញ" else "Reset Focus"
+
+    fun blurDragFocusHint(lang: AppLanguage) =
+        if (isKhmer(lang)) "ចុច ឬ អូសដើម្បីប្ដូរចំណុចផ្ដោត" else "Tap or drag to move focus"
+
+    fun blurPresetsLabel(lang: AppLanguage) =
+        if (isKhmer(lang)) "គម្រូរហ័ស" else "QUICK"
+
+    fun blurPresetOff(lang: AppLanguage) =
+        if (isKhmer(lang)) "បិទ" else "Off"
+
+    fun blurPresetPortrait(lang: AppLanguage) =
+        if (isKhmer(lang)) "រូបបុគ្គល" else "Portrait"
+
+    fun blurPresetTiltShift(lang: AppLanguage) =
+        if (isKhmer(lang)) "Tilt-Shift" else "Tilt-Shift"
+
+    fun blurPresetSoftBokeh(lang: AppLanguage) =
+        if (isKhmer(lang)) "Bokeh ស្រទន់" else "Soft Bokeh"
+
+    // --- v1.1.1 Custom Aspect Ratio ---
+    fun customRatioChip(lang: AppLanguage) =
+        if (isKhmer(lang)) "+ ផ្ទាល់ខ្លួន" else "+ Custom"
+
+    fun customRatioDialogTitle(lang: AppLanguage) =
+        if (isKhmer(lang)) "សមាមាត្រផ្ទាល់ខ្លួន (W:H)" else "Custom Aspect Ratio (W:H)"
+
+    fun customRatioWidthLabel(lang: AppLanguage) =
+        if (isKhmer(lang)) "ទទឹង" else "Width"
+
+    fun customRatioHeightLabel(lang: AppLanguage) =
+        if (isKhmer(lang)) "កម្ពស់" else "Height"
+
+    fun customRatioErrorRange(lang: AppLanguage) =
+        if (isKhmer(lang)) "សូមបញ្ចូលតម្លៃរវាង 1:5 ដល់ 5:1" else "Enter valid positive numbers (1:5 to 5:1)"
+
+    fun customRatioPreviewLabel(ratioLabel: String, lang: AppLanguage): String =
+        if (isKhmer(lang)) "មើលជាមុន៖ $ratioLabel" else "Preview: $ratioLabel"
+
+    fun customRatioSaveApply(lang: AppLanguage) =
+        if (isKhmer(lang)) "រក្សាទុក & ប្រើ" else "Save & Apply"
 
     fun introReleaseBadge(
         versionName: String = com.example.BuildConfig.VERSION_NAME,

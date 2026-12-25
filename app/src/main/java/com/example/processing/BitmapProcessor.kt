@@ -228,7 +228,10 @@ object BitmapProcessor {
                 focusX = adjustments.blurFocusX,
                 focusY = adjustments.blurFocusY,
                 focusRadius = adjustments.blurFocusRadius,
-                protectSubject = adjustments.blurProtectSubject
+                protectSubject = adjustments.blurProtectSubject,
+                maskShape = adjustments.blurMaskShape,
+                maskAngle = adjustments.blurMaskAngle,
+                maskFeather = adjustments.blurMaskFeather
             )
         }
 

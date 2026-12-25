@@ -82,6 +82,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.AppLanguage
+import com.example.model.BlurMaskShape
 import com.example.model.CropGridStyle
 import com.example.model.CropRect
 import com.example.model.RetouchType
@@ -96,6 +97,7 @@ import com.example.ui.theme.TextDisabled
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.util.AppStrings
+import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
@@ -126,6 +128,9 @@ fun PhotoCanvas(
     blurFocusX: Float = 0.50f,
     blurFocusY: Float = 0.42f,
     blurFocusRadius: Float = 0.32f,
+    blurMaskShape: BlurMaskShape = BlurMaskShape.RADIAL,
+    blurMaskAngle: Float = 0f,
+    blurMaskFeather: Float = 0.50f,
     lang: AppLanguage = AppLanguage.SYSTEM,
     onCropRectChanged: (CropRect) -> Unit = {},
     onBlurFocusChanged: (Float, Float) -> Unit = { _, _ -> },
@@ -181,10 +186,25 @@ fun PhotoCanvas(
     var activeTouchPos by remember { mutableStateOf<Offset?>(null) }
     val currentPoints = remember { mutableStateListOf<StrokePoint>() }
 
+    // Live drag preview for Blur Focus mode + auto-fading instructional hint pill
+    var draggingFocusNorm by remember { mutableStateOf<Offset?>(null) }
+    var showBlurHint by remember { mutableStateOf(false) }
+
     LaunchedEffect(isRetouchMode) {
         if (!isRetouchMode) {
             currentPoints.clear()
             activeTouchPos = null
+        }
+    }
+
+    LaunchedEffect(isBlurFocusMode) {
+        if (isBlurFocusMode) {
+            showBlurHint = true
+            delay(2600L)
+            showBlurHint = false
+        } else {
+            showBlurHint = false
+            draggingFocusNorm = null
         }
     }
 
@@ -265,38 +285,28 @@ fun PhotoCanvas(
                             }
                         }
                     }
-                    .pointerInput(isRetouchMode, isSplitView, isCropMode, renderW, renderH, imgLeft, imgTop) {
-                        if (!isRetouchMode && !isSplitView && !isCropMode) {
+                    .pointerInput(isRetouchMode, isSplitView, isCropMode, isBlurFocusMode, renderW, renderH, imgLeft, imgTop) {
+                        if (!isRetouchMode && !isSplitView && !isCropMode && !isBlurFocusMode) {
                             detectTapGestures(
                                 onPress = {
-                                    if (!latestBlurFocusMode) {
-                                        var comparingStarted = false
-                                        try {
-                                            val quickRelease = kotlinx.coroutines.withTimeoutOrNull(360L) {
-                                                tryAwaitRelease()
-                                            } != null
-                                            if (!quickRelease) {
-                                                comparingStarted = true
-                                                latestOnCompare(true)
-                                                tryAwaitRelease()
-                                            }
-                                        } finally {
-                                            if (comparingStarted) {
-                                                latestOnCompare(false)
-                                            }
+                                    var comparingStarted = false
+                                    try {
+                                        val quickRelease = kotlinx.coroutines.withTimeoutOrNull(360L) {
+                                            tryAwaitRelease()
+                                        } != null
+                                        if (!quickRelease) {
+                                            comparingStarted = true
+                                            latestOnCompare(true)
+                                            tryAwaitRelease()
+                                        }
+                                    } finally {
+                                        if (comparingStarted) {
+                                            latestOnCompare(false)
                                         }
                                     }
                                 },
-                                onTap = { tapPos ->
-                                    if (latestBlurFocusMode) {
-                                        val cx = containerWidth / 2f
-                                        val cy = containerHeight / 2f
-                                        val contentX = (tapPos.x - cx - offset.x) / scale + cx
-                                        val contentY = (tapPos.y - cy - offset.y) / scale + cy
-                                        val normX = ((contentX - imgLeft) / renderW.coerceAtLeast(1f)).coerceIn(0f, 1f)
-                                        val normY = ((contentY - imgTop) / renderH.coerceAtLeast(1f)).coerceIn(0f, 1f)
-                                        latestOnBlurFocusChanged(normX, normY)
-                                    } else if (latestIsComparing) {
+                                onTap = {
+                                    if (latestIsComparing) {
                                         latestOnCompare(false)
                                     }
                                 },
@@ -324,8 +334,8 @@ fun PhotoCanvas(
                             )
                         }
                     }
-                    .pointerInput(isRetouchMode, isSplitView, isCropMode, renderW, renderH) {
-                        if (!isRetouchMode && !isSplitView && !isCropMode) {
+                    .pointerInput(isRetouchMode, isSplitView, isCropMode, isBlurFocusMode, renderW, renderH) {
+                        if (!isRetouchMode && !isSplitView && !isCropMode && !isBlurFocusMode) {
                             detectTransformGestures { _, pan, zoom, _ ->
                                 useSpringZoom = false
                                 val nextScale = (scale * zoom).coerceIn(MIN_CANVAS_ZOOM, MAX_CANVAS_ZOOM)
@@ -344,6 +354,78 @@ fun PhotoCanvas(
                                         containerH = containerHeight
                                     )
                                 }
+                            }
+                        }
+                    }
+                    .pointerInput(isBlurFocusMode, isRetouchMode, isSplitView, isCropMode, renderW, renderH, imgLeft, imgTop) {
+                        if (isBlurFocusMode && !isRetouchMode && !isSplitView && !isCropMode) {
+                            // Supports 1-finger tap or drag focus positioning AND 2-finger pinch-to-zoom + pan
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                down.consume()
+                                showBlurHint = false
+
+                                fun screenToNormFocus(screenPos: Offset): Offset {
+                                    val cx = containerWidth / 2f
+                                    val cy = containerHeight / 2f
+                                    val contentX = (screenPos.x - cx - offset.x) / scale + cx
+                                    val contentY = (screenPos.y - cy - offset.y) / scale + cy
+                                    val nx = ((contentX - imgLeft) / renderW.coerceAtLeast(1f)).coerceIn(0f, 1f)
+                                    val ny = ((contentY - imgTop) / renderH.coerceAtLeast(1f)).coerceIn(0f, 1f)
+                                    return Offset(nx, ny)
+                                }
+
+                                var isMultiTouchZoom = false
+                                var lastNorm = screenToNormFocus(down.position)
+                                draggingFocusNorm = lastNorm
+
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Main)
+                                    val activeChanges = event.changes.filter { it.pressed }
+                                    if (activeChanges.isEmpty()) {
+                                        event.changes.forEach { it.consume() }
+                                        break
+                                    }
+
+                                    if (activeChanges.size >= 2) {
+                                        useSpringZoom = false
+                                        if (!isMultiTouchZoom) {
+                                            isMultiTouchZoom = true
+                                            draggingFocusNorm = null
+                                        }
+                                        val zoomChange = event.calculateZoom()
+                                        val panChange = event.calculatePan()
+                                        val nextScale = (scale * zoomChange).coerceIn(MIN_CANVAS_ZOOM, MAX_CANVAS_ZOOM)
+                                        if (nextScale <= 1.01f) {
+                                            scale = 1f
+                                            offset = Offset.Zero
+                                        } else {
+                                            val ratio = if (scale > 0.01f) nextScale / scale else 1f
+                                            scale = nextScale
+                                            offset = clampCanvasOffset(
+                                                candidate = offset * ratio + panChange,
+                                                targetScale = nextScale,
+                                                renderW = renderW,
+                                                renderH = renderH,
+                                                containerW = containerWidth,
+                                                containerH = containerHeight
+                                            )
+                                        }
+                                        event.changes.forEach { it.consume() }
+                                    } else if (!isMultiTouchZoom) {
+                                        val change = activeChanges.first()
+                                        change.consume()
+                                        lastNorm = screenToNormFocus(change.position)
+                                        draggingFocusNorm = lastNorm
+                                    } else {
+                                        activeChanges.forEach { it.consume() }
+                                    }
+                                }
+
+                                if (!isMultiTouchZoom) {
+                                    latestOnBlurFocusChanged(lastNorm.x, lastNorm.y)
+                                }
+                                draggingFocusNorm = null
                             }
                         }
                     }
@@ -699,32 +781,90 @@ fun PhotoCanvas(
                         }
                     }
                 }
-                // Interactive Background Blur Focus Ring
+                // Interactive Background Blur Focus Guide (high-contrast dual-stroke halo)
                 if (isBlurFocusMode && !isRetouchMode && !isSplitView && !isCropMode && !isComparing) {
+                    val activeNormX = (draggingFocusNorm?.x ?: blurFocusX).coerceIn(0f, 1f)
+                    val activeNormY = (draggingFocusNorm?.y ?: blurFocusY).coerceIn(0f, 1f)
+                    val isDraggingFocus = draggingFocusNorm != null
                     Canvas(
                         modifier = Modifier
                             .fillMaxSize()
                             .testTag("blur_focus_overlay")
                     ) {
-                        val fCx = imgLeft + blurFocusX.coerceIn(0f, 1f) * renderW
-                        val fCy = imgTop + blurFocusY.coerceIn(0f, 1f) * renderH
-                        val rx = (blurFocusRadius.coerceIn(0.15f, 0.70f) * min(renderW, renderH)).coerceAtLeast(16f)
-                        val ry = rx * 1.15f
-                        drawOval(
-                            color = AccentCyan.copy(alpha = 0.55f),
-                            topLeft = Offset(fCx - rx, fCy - ry),
-                            size = Size(rx * 2f, ry * 2f),
-                            style = Stroke(width = 1.6.dp.toPx())
+                        val fCx = imgLeft + activeNormX * renderW
+                        val fCy = imgTop + activeNormY * renderH
+                        val haloColor = Color.Black.copy(alpha = if (isDraggingFocus) 0.58f else 0.42f)
+                        val guideColor = AccentCyan.copy(alpha = if (isDraggingFocus) 0.95f else 0.78f)
+                        val featherHalo = Color.Black.copy(alpha = 0.25f)
+                        val featherColor = AccentCyan.copy(alpha = if (isDraggingFocus) 0.50f else 0.36f)
+                        if (blurMaskShape == BlurMaskShape.LINEAR) {
+                            val halfBand = (blurFocusRadius.coerceIn(0.15f, 0.70f) * 0.72f * renderH).coerceAtLeast(14f)
+                            val featherBand = ((0.08f + blurMaskFeather.coerceIn(0.10f, 1.0f) * 0.42f) * renderH * 0.45f)
+                            val lineSpan = kotlin.math.hypot(renderW, renderH)
+                            val rad = Math.toRadians(blurMaskAngle.coerceIn(-90f, 90f).toDouble())
+                            val dirX = kotlin.math.cos(rad).toFloat()
+                            val dirY = kotlin.math.sin(rad).toFloat()
+                            val normX = -dirY
+                            val normY = dirX
+                            for (sign in listOf(-1f, 1f)) {
+                                val offX = normX * halfBand * sign
+                                val offY = normY * halfBand * sign
+                                val lineStart = Offset(fCx + offX - dirX * lineSpan, fCy + offY - dirY * lineSpan)
+                                val lineEnd = Offset(fCx + offX + dirX * lineSpan, fCy + offY + dirY * lineSpan)
+                                drawLine(color = haloColor, start = lineStart, end = lineEnd, strokeWidth = 3.2.dp.toPx())
+                                drawLine(color = guideColor, start = lineStart, end = lineEnd, strokeWidth = 1.6.dp.toPx())
+
+                                val fOffX = normX * (halfBand + featherBand) * sign
+                                val fOffY = normY * (halfBand + featherBand) * sign
+                                val fStart = Offset(fCx + fOffX - dirX * lineSpan, fCy + fOffY - dirY * lineSpan)
+                                val fEnd = Offset(fCx + fOffX + dirX * lineSpan, fCy + fOffY + dirY * lineSpan)
+                                drawLine(color = featherHalo, start = fStart, end = fEnd, strokeWidth = 2.0.dp.toPx())
+                                drawLine(color = featherColor, start = fStart, end = fEnd, strokeWidth = 1.0.dp.toPx())
+                            }
+                        } else {
+                            val rx = (blurFocusRadius.coerceIn(0.15f, 0.70f) * min(renderW, renderH)).coerceAtLeast(16f)
+                            val ry = rx * 1.15f
+                            val featherScale = 1f + (0.14f + blurMaskFeather.coerceIn(0.10f, 1.0f) * 0.34f)
+                            drawOval(
+                                color = featherHalo,
+                                topLeft = Offset(fCx - rx * featherScale, fCy - ry * featherScale),
+                                size = Size(rx * 2f * featherScale, ry * 2f * featherScale),
+                                style = Stroke(width = 2.0.dp.toPx())
+                            )
+                            drawOval(
+                                color = featherColor,
+                                topLeft = Offset(fCx - rx * featherScale, fCy - ry * featherScale),
+                                size = Size(rx * 2f * featherScale, ry * 2f * featherScale),
+                                style = Stroke(width = 1.0.dp.toPx())
+                            )
+                            drawOval(
+                                color = haloColor,
+                                topLeft = Offset(fCx - rx, fCy - ry),
+                                size = Size(rx * 2f, ry * 2f),
+                                style = Stroke(width = 3.2.dp.toPx())
+                            )
+                            drawOval(
+                                color = guideColor,
+                                topLeft = Offset(fCx - rx, fCy - ry),
+                                size = Size(rx * 2f, ry * 2f),
+                                style = Stroke(width = 1.6.dp.toPx())
+                            )
+                        }
+                        drawCircle(
+                            color = Color.Black.copy(alpha = 0.55f),
+                            radius = if (isDraggingFocus) 11.dp.toPx() else 8.5.dp.toPx(),
+                            center = Offset(fCx, fCy),
+                            style = Stroke(width = 2.8.dp.toPx())
                         )
                         drawCircle(
-                            color = Color.White.copy(alpha = 0.85f),
-                            radius = 6.dp.toPx(),
+                            color = Color.White.copy(alpha = 0.92f),
+                            radius = if (isDraggingFocus) 11.dp.toPx() else 8.5.dp.toPx(),
                             center = Offset(fCx, fCy),
                             style = Stroke(width = 1.5.dp.toPx())
                         )
                         drawCircle(
                             color = AccentCyan,
-                            radius = 2.5.dp.toPx(),
+                            radius = if (isDraggingFocus) 3.5.dp.toPx() else 2.8.dp.toPx(),
                             center = Offset(fCx, fCy)
                         )
                     }
@@ -795,6 +935,37 @@ fun PhotoCanvas(
                         .background(Color.Black.copy(alpha = 0.62f), shape = RoundedCornerShape(6.dp))
                         .padding(horizontal = 8.dp, vertical = 4.dp)
                         .testTag("split_compare_after_badge")
+                )
+            }
+        }
+
+        // Auto-fading Blur Focus Hint Pill (fades after 2.6s or immediately on first touch)
+        AnimatedVisibility(
+            visible = showBlurHint && isBlurFocusMode && !isRetouchMode && !isSplitView && !isCropMode && !isComparing,
+            enter = fadeIn(tween(180)) + slideInVertically { -it / 2 },
+            exit = fadeOut(tween(260)) + slideOutVertically { -it / 2 },
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(StudioSurface.copy(alpha = 0.82f))
+                    .border(1.dp, AccentCyan.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
+                    .clickable { showBlurHint = false }
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                    .testTag("blur_focus_hint_pill")
+            ) {
+                Text(
+                    text = AppStrings.blurDragFocusHint(lang),
+                    color = AccentCyan,
+                    fontSize = 11.sp,
+                    lineHeight = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
         }
@@ -1141,20 +1312,68 @@ private fun InteractiveCropOverlay(
                 style = Stroke(width = 1.5.dp.toPx())
             )
 
-            // Crop Interior Guide Lines (Rule of Thirds / Golden Ratio / 4x4 Grid / Off)
+            // Crop Interior Guide Lines (Rule of Thirds / Golden Ratio / 4x4 Grid / Safe Guides / Cross / Off)
             val gridColor = Color.White.copy(alpha = 0.44f)
+            val safeColor = AccentAmber.copy(alpha = 0.72f)
             val gridStroke = 1.dp.toPx()
-            val fractions = when (cropGridStyle) {
-                CropGridStyle.RULE_OF_THIRDS -> listOf(1f / 3f, 2f / 3f)
-                CropGridStyle.GOLDEN_RATIO -> listOf(0.382f, 0.618f)
-                CropGridStyle.SQUARE_GRID -> listOf(0.25f, 0.50f, 0.75f)
-                CropGridStyle.NONE -> emptyList()
-            }
-            for (f in fractions) {
-                val gx = cLeft + cW * f
-                drawLine(gridColor, Offset(gx, cTop), Offset(gx, cBottom), strokeWidth = gridStroke)
-                val gy = cTop + cH * f
-                drawLine(gridColor, Offset(cLeft, gy), Offset(cRight, gy), strokeWidth = gridStroke)
+            when (cropGridStyle) {
+                CropGridStyle.RULE_OF_THIRDS -> {
+                    for (f in listOf(1f / 3f, 2f / 3f)) {
+                        drawLine(gridColor, Offset(cLeft + cW * f, cTop), Offset(cLeft + cW * f, cBottom), strokeWidth = gridStroke)
+                        drawLine(gridColor, Offset(cLeft, cTop + cH * f), Offset(cRight, cTop + cH * f), strokeWidth = gridStroke)
+                    }
+                }
+                CropGridStyle.GOLDEN_RATIO -> {
+                    for (f in listOf(0.382f, 0.618f)) {
+                        drawLine(gridColor, Offset(cLeft + cW * f, cTop), Offset(cLeft + cW * f, cBottom), strokeWidth = gridStroke)
+                        drawLine(gridColor, Offset(cLeft, cTop + cH * f), Offset(cRight, cTop + cH * f), strokeWidth = gridStroke)
+                    }
+                }
+                CropGridStyle.SQUARE_GRID -> {
+                    for (f in listOf(0.25f, 0.50f, 0.75f)) {
+                        drawLine(gridColor, Offset(cLeft + cW * f, cTop), Offset(cLeft + cW * f, cBottom), strokeWidth = gridStroke)
+                        drawLine(gridColor, Offset(cLeft, cTop + cH * f), Offset(cRight, cTop + cH * f), strokeWidth = gridStroke)
+                    }
+                }
+                CropGridStyle.SAFE_4_5, CropGridStyle.SAFE_9_16 -> {
+                    val target = if (cropGridStyle == CropGridStyle.SAFE_4_5) 4f / 5f else 9f / 16f
+                    val curRatio = cW / cH.coerceAtLeast(1f)
+                    val safeW: Float
+                    val safeH: Float
+                    if (curRatio > target) {
+                        safeH = cH
+                        safeW = safeH * target
+                    } else {
+                        safeW = cW
+                        safeH = safeW / target
+                    }
+                    val sx = cLeft + (cW - safeW) / 2f
+                    val sy = cTop + (cH - safeH) / 2f
+                    drawRect(
+                        color = safeColor,
+                        topLeft = Offset(sx, sy),
+                        size = Size(safeW, safeH),
+                        style = Stroke(width = 1.6.dp.toPx())
+                    )
+                    // Inner title-safe margin (10%)
+                    val mx = safeW * 0.08f
+                    val my = safeH * 0.08f
+                    drawRect(
+                        color = Color.White.copy(alpha = 0.35f),
+                        topLeft = Offset(sx + mx, sy + my),
+                        size = Size((safeW - mx * 2f).coerceAtLeast(1f), (safeH - my * 2f).coerceAtLeast(1f)),
+                        style = Stroke(width = 1.dp.toPx())
+                    )
+                }
+                CropGridStyle.DIAGONAL_CROSS -> {
+                    drawLine(gridColor, Offset(cLeft, cTop), Offset(cRight, cBottom), strokeWidth = gridStroke)
+                    drawLine(gridColor, Offset(cRight, cTop), Offset(cLeft, cBottom), strokeWidth = gridStroke)
+                    val midX = (cLeft + cRight) / 2f
+                    val midY = (cTop + cBottom) / 2f
+                    drawLine(gridColor.copy(alpha = 0.30f), Offset(midX, cTop), Offset(midX, cBottom), strokeWidth = gridStroke)
+                    drawLine(gridColor.copy(alpha = 0.30f), Offset(cLeft, midY), Offset(cRight, midY), strokeWidth = gridStroke)
+                }
+                CropGridStyle.NONE -> Unit
             }
 
             // Subtle horizon leveling guide when straightening

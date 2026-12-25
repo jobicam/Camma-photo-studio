@@ -72,7 +72,7 @@ class Beta4ReleaseChecksRobolectricTest {
             "No upcoming beta/RC pre-release milestone should remain once v1.0.0 is installed",
             upcoming.none { it.versionName.contains("-") }
         )
-        assertEquals(listOf(BetaReleaseSchedule.V1_1_0), upcoming)
+        assertEquals(listOf(BetaReleaseSchedule.V1_1_0, BetaReleaseSchedule.V1_1_1), upcoming)
     }
 
     @Test

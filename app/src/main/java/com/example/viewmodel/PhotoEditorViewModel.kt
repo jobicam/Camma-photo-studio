@@ -30,6 +30,7 @@ import com.example.model.ColorWheelValue
 import com.example.model.CropAspectRatio
 import com.example.model.CropGridStyle
 import com.example.model.CropRect
+import com.example.model.CustomCropRatio
 import com.example.model.CurveChannel
 import com.example.model.CurvePreset
 import com.example.model.CurvesState
@@ -46,6 +47,7 @@ import com.example.model.HslState
 import com.example.model.Lut3D
 import com.example.model.MotionBlurTarget
 import com.example.model.ProjectRecipe
+import com.example.model.RecipePasteOptions
 import com.example.model.RetouchStroke
 import com.example.model.RetouchToolSettings
 import com.example.model.RetouchType
@@ -74,6 +76,7 @@ import com.example.processing.BuiltInLuts
 import com.example.processing.ImageExporter
 import com.example.processing.PresetLutImportResult
 import com.example.processing.PresetLutRepository
+import com.example.processing.PresetPackPreview
 import com.example.processing.SmartSceneAnalyzer
 import com.example.security.AppLockManager
 import com.example.util.AppStrings
@@ -160,6 +163,7 @@ data class EditorUiState(
     val lutIntensity: Float = 1.0f,
     val transform: TransformState = TransformState(),
     val selectedCropRatio: CropAspectRatio = CropAspectRatio.FREE,
+    val activeCustomCropRatio: CustomCropRatio? = null,
     val isCropRatioInverted: Boolean = false,
     val pendingCropRect: CropRect = CropRect(),
     val pendingStraightenDegrees: Float = 0f,
@@ -195,6 +199,7 @@ data class EditorUiState(
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
     val statusMessage: String? = null,
+    val statusMessageId: Long = 0L,
     // App Update Checker & Upgrade Migration state (v2.4 - v2.5)
     val updateStatus: UpdateStatus = UpdateStatus.Idle,
     val lastUpdateCheckMillis: Long = 0L,
@@ -221,7 +226,12 @@ data class EditorUiState(
     val showEditorPhotoPicker: Boolean = false,
     val settingsCategory: SettingsCategory = SettingsCategory.ALL,
     val isAppLocked: Boolean = false,
-    val hasStudioPin: Boolean = false
+    val hasStudioPin: Boolean = false,
+    // v1.1.1: Preset Packs & Cross-Project Recipe Clipboard
+    val pendingPresetPackPreview: PresetPackPreview? = null,
+    val copiedRecipe: ProjectRecipe? = null,
+    val copiedRecipeSourceLabel: String? = null,
+    val showPasteRecipeDialog: Boolean = false
 ) {
     val isWorkspaceWarmedUp: Boolean
         get() = areLutsLoaded && areProjectsLoaded && isSampleEngineReady
@@ -1020,6 +1030,7 @@ class PhotoEditorViewModel @JvmOverloads constructor(
                 hsl = HslState(),
                 transform = TransformState(),
                 selectedCropRatio = CropAspectRatio.FREE,
+                activeCustomCropRatio = null,
                 isCropRatioInverted = false,
                 pendingCropRect = CropRect(),
                 pendingStraightenDegrees = 0f,
@@ -1197,6 +1208,7 @@ class PhotoEditorViewModel @JvmOverloads constructor(
                 hsl = previous.hsl,
                 transform = previous.transform,
                 selectedCropRatio = CropAspectRatio.FREE,
+                activeCustomCropRatio = null,
                 isCropRatioInverted = false,
                 pendingCropRect = CropRect(),
                 pendingStraightenDegrees = 0f,
@@ -1278,6 +1290,7 @@ class PhotoEditorViewModel @JvmOverloads constructor(
                 hsl = next.hsl,
                 transform = next.transform,
                 selectedCropRatio = CropAspectRatio.FREE,
+                activeCustomCropRatio = null,
                 isCropRatioInverted = false,
                 pendingCropRect = CropRect(),
                 pendingStraightenDegrees = 0f,
@@ -1444,48 +1457,143 @@ class PhotoEditorViewModel @JvmOverloads constructor(
         val lang = _uiState.value.settings.appLanguage
         viewModelScope.launch {
             _uiState.update { it.copy(isProcessing = true) }
-            val result = withContext(Dispatchers.IO) {
-                PresetLutRepository.importFromUri(getApplication(), uri)
+            val ctx = getApplication<Application>()
+            val readResult = withContext(Dispatchers.IO) {
+                runCatching { PresetLutRepository.readTextFromUriSafely(ctx, uri) }.getOrNull()
             }
-            when (result) {
-                is PresetLutImportResult.ImportedLut -> {
-                    val luts = withContext(Dispatchers.IO) { PresetLutRepository.loadAllLuts(getApplication()) }
-                    pushHistory()
+            if (readResult == null) {
+                _uiState.update {
+                    it.copy(
+                        isProcessing = false,
+                        statusMessage = AppStrings.statusImportFailed("Unable to read file or exceeds 5 MB", lang)
+                    )
+                }
+                return@launch
+            }
+            val (displayName, content) = readResult
+            // Check for preset pack with duplicates first so user can choose Keep Both / Skip Duplicates
+            if (content.contains("\"presets\"")) {
+                val preview = withContext(Dispatchers.IO) {
+                    PresetLutRepository.previewPresetPack(ctx, content)
+                }
+                if (preview != null && preview.duplicateNames.isNotEmpty()) {
                     _uiState.update {
                         it.copy(
                             isProcessing = false,
-                            availableLuts = luts,
-                            activeLut = result.lut,
-                            lutIntensity = 1.0f,
-                            filterBrowserMode = FilterBrowserMode.LUTS,
-                            statusMessage = AppStrings.statusLutImported(result.lut.name, lang)
+                            pendingPresetPackPreview = preview
                         )
                     }
-                    triggerRender()
+                    return@launch
                 }
-                is PresetLutImportResult.ImportedPreset -> {
-                    val ctx = getApplication<Application>()
-                    val presets = withContext(Dispatchers.IO) { PresetLutRepository.loadCustomPresets(ctx) }
-                    val luts = withContext(Dispatchers.IO) { PresetLutRepository.loadAllLuts(ctx) }
-                    _uiState.update {
-                        it.copy(
-                            isProcessing = false,
-                            customPresets = presets,
-                            availableLuts = luts,
-                            filterBrowserMode = FilterBrowserMode.PRESETS,
-                            statusMessage = AppStrings.statusPresetImported(result.preset.name, lang)
+            }
+            val result = withContext(Dispatchers.IO) {
+                PresetLutRepository.importFromText(ctx, displayName, content)
+            }
+            handlePresetLutImportResult(result, lang)
+        }
+    }
+
+    fun confirmImportPresetPack(skipDuplicates: Boolean) {
+        val preview = _uiState.value.pendingPresetPackPreview ?: return
+        val lang = _uiState.value.settings.appLanguage
+        _uiState.update { it.copy(pendingPresetPackPreview = null, isProcessing = true) }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                PresetLutRepository.importPresetPack(
+                    context = getApplication(),
+                    pack = preview.pack,
+                    skipDuplicates = skipDuplicates
+                )
+            }
+            handlePresetLutImportResult(result, lang)
+        }
+    }
+
+    fun dismissPresetPackPreview() {
+        _uiState.update { it.copy(pendingPresetPackPreview = null) }
+    }
+
+    private suspend fun handlePresetLutImportResult(result: PresetLutImportResult, lang: AppLanguage) {
+        val ctx = getApplication<Application>()
+        when (result) {
+            is PresetLutImportResult.ImportedLut -> {
+                val luts = withContext(Dispatchers.IO) { PresetLutRepository.loadAllLuts(ctx) }
+                pushHistory()
+                _uiState.update {
+                    it.copy(
+                        isProcessing = false,
+                        availableLuts = luts,
+                        activeLut = result.lut,
+                        lutIntensity = 1.0f,
+                        filterBrowserMode = FilterBrowserMode.LUTS,
+                        statusMessage = AppStrings.statusLutImported(result.lut.name, lang)
+                    )
+                }
+                triggerRender()
+            }
+            is PresetLutImportResult.ImportedPreset -> {
+                val presets = withContext(Dispatchers.IO) { PresetLutRepository.loadCustomPresets(ctx) }
+                val luts = withContext(Dispatchers.IO) { PresetLutRepository.loadAllLuts(ctx) }
+                _uiState.update {
+                    it.copy(
+                        isProcessing = false,
+                        customPresets = presets,
+                        availableLuts = luts,
+                        filterBrowserMode = FilterBrowserMode.PRESETS,
+                        statusMessage = AppStrings.statusPresetImported(result.preset.name, lang)
+                    )
+                }
+                applyCustomPreset(result.preset)
+            }
+            is PresetLutImportResult.ImportedPresetPack -> {
+                val presets = withContext(Dispatchers.IO) { PresetLutRepository.loadCustomPresets(ctx) }
+                val luts = withContext(Dispatchers.IO) { PresetLutRepository.loadAllLuts(ctx) }
+                _uiState.update {
+                    it.copy(
+                        isProcessing = false,
+                        customPresets = presets,
+                        availableLuts = luts,
+                        filterBrowserMode = FilterBrowserMode.PRESETS,
+                        statusMessage = AppStrings.presetPackImportedStatus(
+                            count = result.importedPresets.size,
+                            skipped = result.skippedDuplicates,
+                            lang = lang
                         )
-                    }
-                    applyCustomPreset(result.preset)
+                    )
                 }
-                is PresetLutImportResult.Error -> {
-                    _uiState.update {
-                        it.copy(
-                            isProcessing = false,
-                            statusMessage = AppStrings.statusImportFailed(result.message, lang)
-                        )
-                    }
+            }
+            is PresetLutImportResult.Error -> {
+                _uiState.update {
+                    it.copy(
+                        isProcessing = false,
+                        statusMessage = AppStrings.statusImportFailed(result.message, lang)
+                    )
                 }
+            }
+        }
+    }
+
+    fun sharePresetPack(packName: String, onIntentReady: (android.content.Intent) -> Unit) {
+        val state = _uiState.value
+        val lang = state.settings.appLanguage
+        if (state.customPresets.isEmpty()) {
+            _uiState.update { it.copy(statusMessage = AppStrings.presetPackEmptyError(lang)) }
+            return
+        }
+        viewModelScope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    PresetLutRepository.createSharePresetPackIntent(
+                        context = getApplication(),
+                        packName = packName,
+                        presets = state.customPresets,
+                        allLuts = state.availableLuts
+                    )
+                }
+            }.onSuccess { intent ->
+                onIntentReady(intent)
+            }.onFailure { err ->
+                _uiState.update { it.copy(statusMessage = AppStrings.statusShareFailed(lang, err.localizedMessage)) }
             }
         }
     }
@@ -1572,7 +1680,8 @@ class PhotoEditorViewModel @JvmOverloads constructor(
                 } else {
                     state.adjustments
                 },
-                statusMessage = AppStrings.statusBackgroundBlurEnabled(lang)
+                statusMessage = AppStrings.statusBackgroundBlurEnabled(lang),
+                statusMessageId = state.statusMessageId + 1L
             )
         }
         if (needsInitialBlur) {
@@ -1880,6 +1989,81 @@ class PhotoEditorViewModel @JvmOverloads constructor(
         )
     }
 
+    // --- v1.1.1: Cross-Project Edit Recipe Copy & Paste ---
+    fun copyCurrentRecipe() {
+        val state = _uiState.value
+        val lang = state.settings.appLanguage
+        val source = state.currentProjectTitle.ifBlank {
+            AppStrings.sessionSourceLabel(state.sessionSource, lang)
+        }
+        val recipe = buildCurrentProjectRecipe(state)
+        _uiState.update {
+            it.copy(
+                copiedRecipe = recipe,
+                copiedRecipeSourceLabel = source,
+                statusMessage = AppStrings.recipeCopiedStatus(source, lang),
+                statusMessageId = it.statusMessageId + 1L
+            )
+        }
+    }
+
+    fun copyProjectRecipe(project: SavedProject) {
+        val lang = _uiState.value.settings.appLanguage
+        _uiState.update {
+            it.copy(
+                copiedRecipe = project.recipe,
+                copiedRecipeSourceLabel = project.title,
+                statusMessage = AppStrings.recipeCopiedStatus(project.title, lang),
+                statusMessageId = it.statusMessageId + 1L
+            )
+        }
+    }
+
+    fun openPasteRecipeDialog() {
+        if (_uiState.value.copiedRecipe == null) return
+        _uiState.update { it.copy(showPasteRecipeDialog = true) }
+    }
+
+    fun dismissPasteRecipeDialog() {
+        _uiState.update { it.copy(showPasteRecipeDialog = false) }
+    }
+
+    fun pasteCopiedRecipe(options: RecipePasteOptions) {
+        val state = _uiState.value
+        val copied = state.copiedRecipe ?: return
+        val lang = state.settings.appLanguage
+        pushHistory()
+        val resolvedPreset = if (options.includeFilterAndLut) {
+            FilterPresets.ALL_PRESETS.firstOrNull { it.id == copied.filterId } ?: FilterPresets.NONE
+        } else {
+            state.activePreset
+        }
+        val resolvedLut = if (options.includeFilterAndLut) {
+            copied.lutId?.let { id -> state.availableLuts.firstOrNull { it.id == id } }
+        } else {
+            state.activeLut
+        }
+        _uiState.update {
+            it.copy(
+                showPasteRecipeDialog = false,
+                adjustments = if (options.includeAdjustments) copied.adjustments else it.adjustments,
+                activePreset = resolvedPreset,
+                filterIntensity = if (options.includeFilterAndLut) copied.filterIntensity else it.filterIntensity,
+                activeLut = resolvedLut,
+                lutIntensity = if (options.includeFilterAndLut) copied.lutIntensity else it.lutIntensity,
+                colorGrade = if (options.includeColorGradeCurvesHsl) copied.colorGrade else it.colorGrade,
+                curves = if (options.includeColorGradeCurvesHsl) copied.curves else it.curves,
+                hsl = if (options.includeColorGradeCurvesHsl) copied.hsl else it.hsl,
+                activeFrame = if (options.includeFrameStampWatermark) copied.activeFrame else it.activeFrame,
+                stamp = if (options.includeFrameStampWatermark) copied.stamp else it.stamp,
+                watermark = if (options.includeFrameStampWatermark) copied.watermark else it.watermark,
+                statusMessage = AppStrings.recipePastedStatus(lang),
+                statusMessageId = it.statusMessageId + 1L
+            )
+        }
+        triggerRender()
+    }
+
     private fun resolveActiveLookLabel(state: EditorUiState): String {
         return state.activeLut?.name
             ?: state.activePreset.takeIf { it != FilterPresets.NONE }?.name
@@ -2028,6 +2212,7 @@ class PhotoEditorViewModel @JvmOverloads constructor(
                         isMagicEnhanced = r.isMagicEnhanced,
                         transform = TransformState(),
                         selectedCropRatio = CropAspectRatio.FREE,
+                        activeCustomCropRatio = null,
                         isCropRatioInverted = false,
                         pendingCropRect = CropRect(),
                         pendingStraightenDegrees = 0f,
@@ -2686,24 +2871,76 @@ class PhotoEditorViewModel @JvmOverloads constructor(
         _uiState.update {
             it.copy(
                 selectedCropRatio = ratio,
+                activeCustomCropRatio = null,
                 isCropRatioInverted = resetInverted,
                 pendingCropRect = fitted
             )
         }
     }
 
+    fun selectCustomCropRatio(ratio: CustomCropRatio) {
+        if (!ratio.isValid) return
+        val working = _uiState.value.workingBitmap
+        val fitted = if (working != null) {
+            CropRect.fittedForNumericRatio(
+                bitmapWidth = working.width,
+                bitmapHeight = working.height,
+                targetRatio = ratio.numericRatio,
+                invertOrientation = false
+            )
+        } else {
+            CropRect()
+        }
+        _uiState.update {
+            it.copy(
+                selectedCropRatio = CropAspectRatio.FREE,
+                activeCustomCropRatio = ratio,
+                isCropRatioInverted = false,
+                pendingCropRect = fitted
+            )
+        }
+    }
+
+    fun addCustomCropRatio(ratio: CustomCropRatio) {
+        if (!ratio.isValid) return
+        updateSettings { s ->
+            val updated = (listOf(ratio) + s.customCropRatios.filterNot { it.label == ratio.label }).take(6)
+            s.copy(customCropRatios = updated)
+        }
+        selectCustomCropRatio(ratio)
+    }
+
+    fun removeCustomCropRatio(label: String) {
+        updateSettings { s ->
+            s.copy(customCropRatios = s.customCropRatios.filterNot { it.label == label })
+        }
+        if (_uiState.value.activeCustomCropRatio?.label == label) {
+            resetPendingCropRect()
+        }
+    }
+
     fun swapCropRatioOrientation() {
         val state = _uiState.value
         val working = state.workingBitmap
-        if (state.selectedCropRatio == CropAspectRatio.FREE) return
+        val custom = state.activeCustomCropRatio
+        if (custom == null && state.selectedCropRatio == CropAspectRatio.FREE) return
         val nextInverted = !state.isCropRatioInverted
         val fitted = if (working != null) {
-            CropRect.fittedForAspectRatio(
-                bitmapWidth = working.width,
-                bitmapHeight = working.height,
-                aspectRatio = state.selectedCropRatio,
-                invertOrientation = nextInverted
-            )
+            if (custom != null) {
+                CropRect.fittedForNumericRatio(
+                    bitmapWidth = working.width,
+                    bitmapHeight = working.height,
+                    targetRatio = custom.numericRatio,
+                    invertOrientation = nextInverted
+                )
+            } else {
+                CropRect.fittedForAspectRatio(
+                    bitmapWidth = working.width,
+                    bitmapHeight = working.height,
+                    aspectRatio = state.selectedCropRatio,
+                    invertOrientation = nextInverted
+                )
+            }
         } else {
             CropRect()
         }
@@ -2736,6 +2973,7 @@ class PhotoEditorViewModel @JvmOverloads constructor(
         _uiState.update {
             it.copy(
                 selectedCropRatio = CropAspectRatio.FREE,
+                activeCustomCropRatio = null,
                 isCropRatioInverted = false,
                 pendingCropRect = CropRect(),
                 pendingStraightenDegrees = 0f
@@ -2772,6 +3010,7 @@ class PhotoEditorViewModel @JvmOverloads constructor(
                         workingBitmap = croppedWork,
                         transform = TransformState(),
                         selectedCropRatio = CropAspectRatio.FREE,
+                        activeCustomCropRatio = null,
                         isCropRatioInverted = false,
                         pendingCropRect = CropRect(),
                         pendingStraightenDegrees = 0f,
@@ -2987,6 +3226,7 @@ class PhotoEditorViewModel @JvmOverloads constructor(
                 hsl = HslState(),
                 transform = TransformState(),
                 selectedCropRatio = CropAspectRatio.FREE,
+                activeCustomCropRatio = null,
                 isCropRatioInverted = false,
                 pendingCropRect = CropRect(),
                 pendingStraightenDegrees = 0f,
@@ -3047,6 +3287,7 @@ class PhotoEditorViewModel @JvmOverloads constructor(
                         workingBitmap = transformedWorking,
                         transform = TransformState(),
                         selectedCropRatio = CropAspectRatio.FREE,
+                        activeCustomCropRatio = null,
                         isCropRatioInverted = false,
                         pendingCropRect = CropRect(),
                         pendingStraightenDegrees = 0f,

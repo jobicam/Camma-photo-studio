@@ -1015,7 +1015,9 @@ fun SettingsScreen(
                                 Spacer(modifier = Modifier.height(10.dp))
 
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     CropGridStyle.values().forEach { style ->
@@ -1032,7 +1034,6 @@ fun SettingsScreen(
                                         )
                                         Box(
                                             modifier = Modifier
-                                                .weight(1f)
                                                 .minimumInteractiveComponentSize()
                                                 .heightIn(min = 42.dp)
                                                 .clip(RoundedCornerShape(9.dp))
@@ -1045,7 +1046,7 @@ fun SettingsScreen(
                                                 .bounceClickable(pressedScale = 0.95f) {
                                                     viewModel.updateSettings { it.copy(defaultCropGridStyle = style) }
                                                 }
-                                                .padding(vertical = 8.dp)
+                                                .padding(horizontal = 12.dp, vertical = 8.dp)
                                                 .testTag("settings_crop_grid_${style.name.lowercase()}"),
                                             contentAlignment = Alignment.Center
                                         ) {

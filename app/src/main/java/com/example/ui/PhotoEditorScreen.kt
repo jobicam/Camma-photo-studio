@@ -75,6 +75,8 @@ import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.CenterFocusWeak
 import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.Compare
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -92,6 +94,8 @@ import androidx.compose.material3.DropdownMenuItem
 import com.example.BuildConfig
 import com.example.ui.components.CameraCaptureView
 import com.example.ui.components.ColorGradePanel
+import com.example.ui.components.PasteRecipeDialog
+import com.example.ui.components.PresetPackImportDialog
 import com.example.ui.components.SavePresetDialog
 import com.example.ui.components.UpdateCheckerModal
 import com.example.ui.components.WhatsNewModal
@@ -271,12 +275,18 @@ fun PhotoEditorScreen(
         val isCropMode = uiState.activeTab == EditorTab.CROP
         val cropSourceBmp = uiState.workingBitmap ?: uiState.displayBitmap
         val lockedCropRatio = cropSourceBmp?.let { bmp ->
-            com.example.model.CropRect.effectiveRatio(
-                bitmapWidth = bmp.width,
-                bitmapHeight = bmp.height,
-                aspectRatio = uiState.selectedCropRatio,
-                invertOrientation = uiState.isCropRatioInverted
-            )
+            val custom = uiState.activeCustomCropRatio
+            if (custom != null) {
+                val base = custom.numericRatio
+                if (uiState.isCropRatioInverted && base > 0f) 1f / base else base
+            } else {
+                com.example.model.CropRect.effectiveRatio(
+                    bitmapWidth = bmp.width,
+                    bitmapHeight = bmp.height,
+                    aspectRatio = uiState.selectedCropRatio,
+                    invertOrientation = uiState.isCropRatioInverted
+                )
+            }
         }
 
         val isBlurFocusMode = uiState.activeTab == EditorTab.ADJUST &&
@@ -324,6 +334,9 @@ fun PhotoEditorScreen(
                     blurFocusX = uiState.adjustments.blurFocusX,
                     blurFocusY = uiState.adjustments.blurFocusY,
                     blurFocusRadius = uiState.adjustments.blurFocusRadius,
+                    blurMaskShape = uiState.adjustments.blurMaskShape,
+                    blurMaskAngle = uiState.adjustments.blurMaskAngle,
+                    blurMaskFeather = uiState.adjustments.blurMaskFeather,
                     lang = lang,
                     onCropRectChanged = { viewModel.updatePendingCropRect(it) },
                     onBlurFocusChanged = { nx, ny -> viewModel.setBlurFocusPoint(nx, ny) },
@@ -440,6 +453,76 @@ fun PhotoEditorScreen(
                                     overflow = TextOverflow.Ellipsis,
                                     softWrap = false
                                 )
+                            }
+                        }
+
+                        // v1.1.1: Copy Edits pill
+                        Box(
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .bounceClickable(pressedScale = 0.94f) { viewModel.copyCurrentRecipe() }
+                                .testTag("copy_recipe_pill"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(DarkroomGlass)
+                                    .border(1.dp, DarkroomPillBorder, RoundedCornerShape(18.dp))
+                                    .padding(horizontal = 9.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.ContentCopy,
+                                    contentDescription = AppStrings.recipeCopyLabel(lang),
+                                    tint = AccentAmber,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = AppStrings.recipeCopyLabel(lang),
+                                    color = TextPrimary,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+
+                        // v1.1.1: Paste Edits pill (visible when a recipe is copied)
+                        if (uiState.copiedRecipe != null) {
+                            Box(
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .bounceClickable(pressedScale = 0.94f) { viewModel.openPasteRecipeDialog() }
+                                    .testTag("paste_recipe_pill"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .background(AccentCyan.copy(alpha = 0.16f))
+                                        .border(1.dp, AccentCyan.copy(alpha = 0.65f), RoundedCornerShape(18.dp))
+                                        .padding(horizontal = 9.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.ContentPaste,
+                                        contentDescription = AppStrings.recipePasteLabel(lang),
+                                        tint = AccentCyan,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = AppStrings.recipePasteLabel(lang),
+                                        color = AccentCyan,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
                             }
                         }
 
@@ -705,6 +788,13 @@ fun PhotoEditorScreen(
                         },
                         onDeleteLut = { viewModel.deleteCustomLut(it) },
                         onSavePresetClick = { showSavePresetDialog = true },
+                        onExportPackClick = {
+                            viewModel.sharePresetPack("Camma Studio Pack") { intent ->
+                                viewModel.suppressNextBackgroundLock()
+                                runCatching { context.startActivity(intent) }
+                                    .onFailure { viewModel.clearBackgroundLockSuppression() }
+                            }
+                        },
                         onImportPresetOrLutClick = {
                             viewModel.suppressNextBackgroundLock()
                             runCatching { importPresetLutLauncher.launch(arrayOf("*/*")) }
@@ -787,11 +877,16 @@ fun PhotoEditorScreen(
                         onFlipH = { viewModel.flipHorizontal() },
                         onFlipV = { viewModel.flipVertical() },
                         selectedRatio = uiState.selectedCropRatio,
+                        customRatios = uiState.settings.customCropRatios,
+                        activeCustomRatio = uiState.activeCustomCropRatio,
                         isRatioInverted = uiState.isCropRatioInverted,
                         cropRect = uiState.pendingCropRect,
                         straightenDegrees = uiState.pendingStraightenDegrees,
                         cropGridStyle = uiState.cropGridStyle,
                         onSelectRatio = { viewModel.selectCropRatio(it) },
+                        onSelectCustomRatio = { viewModel.selectCustomCropRatio(it) },
+                        onAddCustomRatio = { viewModel.addCustomCropRatio(it) },
+                        onRemoveCustomRatio = { viewModel.removeCustomCropRatio(it) },
                         onSwapRatioOrientation = { viewModel.swapCropRatioOrientation() },
                         onStraightenChanged = { viewModel.setPendingStraighten(it) },
                         onCycleGridStyle = { viewModel.cycleCropGridStyle() },
@@ -1379,7 +1474,7 @@ fun PhotoEditorScreen(
                             EditorTab.ADJUST -> if (
                                 uiState.activeAdjustCategory == com.example.model.AdjustCategory.EFFECTS &&
                                 (uiState.adjustments.backgroundBlur > 0f || uiState.adjustments.motionBlurIntensity > 0f)
-                            ) 292.dp else 226.dp
+                            ) 332.dp else 226.dp
                             EditorTab.HSL -> 215.dp
                             EditorTab.FILTERS -> when {
                                 uiState.filterBrowserMode == com.example.model.FilterBrowserMode.FILTERS &&
@@ -1563,6 +1658,27 @@ fun PhotoEditorScreen(
                     viewModel.saveCurrentAsCustomPreset(presetName)
                 },
                 onDismiss = { showSavePresetDialog = false }
+            )
+        }
+
+        // v1.1.1: Preset Pack Duplicate Conflict Dialog
+        uiState.pendingPresetPackPreview?.let { preview ->
+            PresetPackImportDialog(
+                preview = preview,
+                lang = lang,
+                onImportKeepBoth = { viewModel.confirmImportPresetPack(skipDuplicates = false) },
+                onImportSkipDuplicates = { viewModel.confirmImportPresetPack(skipDuplicates = true) },
+                onDismiss = { viewModel.dismissPresetPackPreview() }
+            )
+        }
+
+        // v1.1.1: Selective Recipe Paste Dialog
+        if (uiState.showPasteRecipeDialog && uiState.copiedRecipe != null) {
+            PasteRecipeDialog(
+                sourceLabel = uiState.copiedRecipeSourceLabel.orEmpty(),
+                lang = lang,
+                onApply = { options -> viewModel.pasteCopiedRecipe(options) },
+                onDismiss = { viewModel.dismissPasteRecipeDialog() }
             )
         }
 

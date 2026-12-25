@@ -204,8 +204,8 @@ fun SaveSuccessModal(
                             val intent = ImageExporter.createViewInGalleryIntent(savedInfo.uri, savedInfo.mimeType)
                             onBeforeExternalLaunch()
                             context.startActivity(intent)
-                        } catch (e: Exception) {
-                            Toast.makeText(context, "Could not open gallery app: ${e.message}", Toast.LENGTH_SHORT).show()
+                        } catch (_: Exception) {
+                            Toast.makeText(context, com.example.util.AppStrings.galleryOpenErrorToast(lang), Toast.LENGTH_SHORT).show()
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = AccentCyan),

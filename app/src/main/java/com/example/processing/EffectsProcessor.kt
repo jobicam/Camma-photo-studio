@@ -2,6 +2,7 @@ package com.example.processing
 
 import android.graphics.Bitmap
 import android.graphics.Color
+import com.example.model.BlurMaskShape
 import com.example.model.ColorGradeState
 import com.example.model.ColorWheelValue
 import com.example.model.MotionBlurTarget
@@ -29,7 +30,10 @@ object EffectsProcessor {
         focusX: Float = 0.50f,
         focusY: Float = 0.42f,
         focusRadius: Float = 0.32f,
-        protectSubject: Boolean = true
+        protectSubject: Boolean = true,
+        maskShape: BlurMaskShape = BlurMaskShape.RADIAL,
+        maskAngle: Float = 0f,
+        maskFeather: Float = 0.50f
     ) {
         val strengthNorm = (blurStrength / 100f).coerceIn(0f, 1f)
         if (strengthNorm <= 0.01f) return
@@ -37,8 +41,8 @@ object EffectsProcessor {
         val width = bitmap.width
         val height = bitmap.height
         val maxDim = max(width, height)
-        // Downscale blur buffer so optical disc bokeh stays fast (~15-30ms) even on 1800px photos
-        val workScale = (360f / maxDim.toFloat()).coerceIn(0.20f, 1.0f)
+        // Adaptive downscale buffer balances silky optical bokeh with snappy real-time preview drags
+        val workScale = (440f / maxDim.toFloat()).coerceIn(0.22f, 1.0f)
         val smallW = (width * workScale).roundToInt().coerceAtLeast(16)
         val smallH = (height * workScale).roundToInt().coerceAtLeast(16)
 
@@ -79,20 +83,26 @@ object EffectsProcessor {
         val origPixels = IntArray(width * height)
         bitmap.getPixels(origPixels, 0, width, 0, 0, width, height)
 
+        val featherNorm = maskFeather.coerceIn(0.10f, 1.0f)
         val innerR = focusRadius.coerceIn(0.10f, 0.72f) * 0.72f
-        val outerR = (innerR + 0.30f).coerceAtMost(1.15f)
+        val featherSpan = (0.08f + featherNorm * 0.42f)
+        val outerR = (innerR + featherSpan).coerceAtMost(1.35f)
         val invSpan = 1f / (outerR - innerR).coerceAtLeast(0.05f)
         val aspectRatio = width.toFloat() / height.toFloat().coerceAtLeast(1f)
         val focusCx = focusX.coerceIn(0f, 1f)
         val focusCy = focusY.coerceIn(0f, 1f)
+        val angleRad = Math.toRadians(maskAngle.coerceIn(-90f, 90f).toDouble())
+        val normalX = -sin(angleRad).toFloat()
+        val normalY = cos(angleRad).toFloat()
+        val isLinearMask = maskShape == BlurMaskShape.LINEAR
         val scaleXToSmall = (smallW - 1f) / (width - 1).coerceAtLeast(1)
         val scaleYToSmall = (smallH - 1f) / (height - 1).coerceAtLeast(1)
 
         for (y in 0 until height) {
             val ny = y.toFloat() / height
             val dy = ny - focusCy
-            // Subtle foreground/background depth gradient: background planes blur naturally stronger
-            val depthBoost = (1.0f + (focusCy - ny) * 0.16f).coerceIn(0.88f, 1.15f)
+            // Subtle foreground/background depth gradient for radial mode only
+            val depthBoost = if (isLinearMask) 1.0f else (1.0f + (focusCy - ny) * 0.16f).coerceIn(0.88f, 1.15f)
             val sy = y * scaleYToSmall
             val sy0 = sy.toInt().coerceIn(0, smallH - 1)
             val sy1 = min(sy0 + 1, smallH - 1)
@@ -104,9 +114,14 @@ object EffectsProcessor {
             for (x in 0 until width) {
                 val nx = x.toFloat() / width
                 val dx = (nx - focusCx) * aspectRatio
-                val dist = sqrt(dx * dx + dy * dy)
+                val dist = if (isLinearMask) {
+                    abs(dx * normalX + dy * normalY)
+                } else {
+                    sqrt(dx * dx + dy * dy)
+                }
                 val radialT = ((dist - innerR) * invSpan).coerceIn(0f, 1f)
-                var blurAlpha = radialT * radialT * (3f - 2f * radialT)
+                // Quintic smootherstep for seamless, band-free optical mask transitions
+                var blurAlpha = radialT * radialT * radialT * (radialT * (radialT * 6f - 15f) + 10f)
                 blurAlpha = (blurAlpha * depthBoost).coerceIn(0f, 1f)
 
                 if (blurAlpha > 0.004f) {
@@ -431,17 +446,21 @@ object EffectsProcessor {
         bloomBoost: Float
     ): IntArray {
         val out = IntArray(w * h)
-        // 25-point golden-angle Vogel disc kernel for realistic circular aperture bokeh
-        val numTaps = 25
+        // 37-point golden-angle Vogel disc kernel for smoother, creamier circular aperture bokeh
+        val numTaps = 37
         val tapX = IntArray(numTaps)
         val tapY = IntArray(numTaps)
+        val tapFalloff = FloatArray(numTaps)
         val goldenAngle = 2.3999632f
         for (i in 0 until numTaps) {
             val frac = (i + 0.5f) / numTaps
-            val r = radius * sqrt(frac)
+            val radialFrac = sqrt(frac)
+            val r = radius * radialFrac
             val theta = i * goldenAngle
             tapX[i] = (cos(theta) * r).roundToInt()
             tapY[i] = (sin(theta) * r).roundToInt()
+            // Subtle edge softening avoids harsh disc-ring artifacts while preserving circular bokeh feel
+            tapFalloff[i] = 1f - 0.18f * (radialFrac * radialFrac)
         }
 
         for (y in 0 until h) {
@@ -460,11 +479,13 @@ object EffectsProcessor {
                     val sg = (sample shr 8) and 0xFF
                     val sb = sample and 0xFF
                     val lum = (sr * 0.299f + sg * 0.587f + sb * 0.114f) / 255f
-                    val weight = if (bloomBoost > 0f && lum > 0.68f) {
-                        val spec = (lum - 0.68f) / 0.32f
-                        1f + bloomBoost * spec * spec
+                    val baseW = tapFalloff[k]
+                    val weight = if (bloomBoost > 0f && lum > 0.62f) {
+                        val spec = ((lum - 0.62f) / 0.38f).coerceIn(0f, 1f)
+                        val softKnee = spec * spec * (1.25f - 0.25f * spec)
+                        baseW * (1f + bloomBoost * softKnee)
                     } else {
-                        1f
+                        baseW
                     }
                     sumR += sr * weight
                     sumG += sg * weight

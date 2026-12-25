@@ -8,7 +8,43 @@ enum class CropAspectRatio(val label: String, val ratio: Float?) {
     STORY_9_16("9:16", 9f / 16f),
     LANDSCAPE_16_9("16:9", 16f / 9f),
     STANDARD_3_4("3:4", 3f / 4f),
-    CLASSIC_2_3("2:3", 2f / 3f)
+    CLASSIC_2_3("2:3", 2f / 3f),
+    ULTRAWIDE_21_9("21:9", 21f / 9f),
+    CINEMA_239_1("2.39:1", 2.39f)
+}
+
+data class CustomCropRatio(
+    val widthRatio: Float,
+    val heightRatio: Float
+) {
+    val label: String
+        get() {
+            val w = if (widthRatio % 1f == 0f) widthRatio.toInt().toString() else String.format(java.util.Locale.US, "%.1f", widthRatio)
+            val h = if (heightRatio % 1f == 0f) heightRatio.toInt().toString() else String.format(java.util.Locale.US, "%.1f", heightRatio)
+            return "$w:$h"
+        }
+
+    val numericRatio: Float get() = widthRatio / heightRatio
+
+    val isValid: Boolean
+        get() = widthRatio > 0f && heightRatio > 0f && numericRatio in 0.20f..5.0f
+
+    companion object {
+        fun serializeList(list: List<CustomCropRatio>): String =
+            list.filter { it.isValid }.distinctBy { it.label }.take(6)
+                .joinToString(",") { "${it.widthRatio}:${it.heightRatio}" }
+
+        fun parseList(raw: String?): List<CustomCropRatio> {
+            if (raw.isNullOrBlank()) return emptyList()
+            return raw.split(",").mapNotNull { token ->
+                val parts = token.trim().split(":")
+                if (parts.size != 2) return@mapNotNull null
+                val w = parts[0].toFloatOrNull() ?: return@mapNotNull null
+                val h = parts[1].toFloatOrNull() ?: return@mapNotNull null
+                CustomCropRatio(w, h).takeIf { it.isValid }
+            }.distinctBy { it.label }.take(6)
+        }
+    }
 }
 
 enum class FrameStyle(val label: String, val isLightMatte: Boolean = false) {
@@ -27,6 +63,9 @@ enum class CropGridStyle(val label: String) {
     RULE_OF_THIRDS("3×3"),
     GOLDEN_RATIO("Golden"),
     SQUARE_GRID("Grid"),
+    SAFE_4_5("4:5 Safe"),
+    SAFE_9_16("9:16 Safe"),
+    DIAGONAL_CROSS("Cross"),
     NONE("Off")
 }
 
@@ -100,6 +139,30 @@ data class CropRect(
                 right = left + normW,
                 bottom = top + normH
             )
+        }
+
+        fun fittedForNumericRatio(
+            bitmapWidth: Int,
+            bitmapHeight: Int,
+            targetRatio: Float,
+            invertOrientation: Boolean = false
+        ): CropRect {
+            if (bitmapWidth <= 0 || bitmapHeight <= 0 || targetRatio <= 0f) return CropRect()
+            val effective = if (invertOrientation) 1f / targetRatio else targetRatio
+            val imgRatio = bitmapWidth.toFloat() / bitmapHeight.toFloat()
+            if (kotlin.math.abs(imgRatio - effective) <= 0.005f) return CropRect()
+            val normW: Float
+            val normH: Float
+            if (imgRatio > effective) {
+                normH = 1f
+                normW = (effective / imgRatio).coerceIn(0.12f, 1f)
+            } else {
+                normW = 1f
+                normH = (imgRatio / effective).coerceIn(0.12f, 1f)
+            }
+            val left = (1f - normW) / 2f
+            val top = (1f - normH) / 2f
+            return CropRect(left, top, left + normW, top + normH)
         }
 
         /**

@@ -19,6 +19,16 @@ data class ProjectRecipe(
     val isMagicEnhanced: Boolean = false
 )
 
+data class RecipePasteOptions(
+    val includeAdjustments: Boolean = true,
+    val includeFilterAndLut: Boolean = true,
+    val includeColorGradeCurvesHsl: Boolean = true,
+    val includeFrameStampWatermark: Boolean = true
+) {
+    val hasAnySelected: Boolean
+        get() = includeAdjustments || includeFilterAndLut || includeColorGradeCurvesHsl || includeFrameStampWatermark
+}
+
 data class SavedProject(
     val id: String,
     val title: String,

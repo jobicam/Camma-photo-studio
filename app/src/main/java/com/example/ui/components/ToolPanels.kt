@@ -90,6 +90,7 @@ import com.example.model.AppLanguage
 import com.example.model.CropAspectRatio
 import com.example.model.CropGridStyle
 import com.example.model.CropRect
+import com.example.model.CustomCropRatio
 import com.example.model.CurveChannel
 import com.example.model.CurvePreset
 import com.example.model.CurvesState
@@ -141,6 +142,7 @@ fun FiltersPanel(
     onShareLut: (Lut3D) -> Unit = {},
     onDeleteLut: (String) -> Unit = {},
     onSavePresetClick: () -> Unit = {},
+    onExportPackClick: () -> Unit = {},
     onImportPresetOrLutClick: () -> Unit = {},
     favoritePresetIds: Set<String> = emptySet(),
     onToggleFavoritePreset: (String) -> Unit = {}
@@ -194,6 +196,7 @@ fun FiltersPanel(
                     onSharePreset = onShareCustomPreset,
                     onDeletePreset = onDeleteCustomPreset,
                     onSaveNewClick = onSavePresetClick,
+                    onExportPackClick = onExportPackClick,
                     lang = lang
                 )
             }
@@ -1400,11 +1403,16 @@ fun CropPanel(
     onFlipH: () -> Unit,
     onFlipV: () -> Unit,
     selectedRatio: CropAspectRatio = CropAspectRatio.FREE,
+    customRatios: List<CustomCropRatio> = emptyList(),
+    activeCustomRatio: CustomCropRatio? = null,
     isRatioInverted: Boolean = false,
     cropRect: CropRect = CropRect(),
     straightenDegrees: Float = 0f,
     cropGridStyle: CropGridStyle = CropGridStyle.RULE_OF_THIRDS,
     onSelectRatio: (CropAspectRatio) -> Unit,
+    onSelectCustomRatio: (CustomCropRatio) -> Unit = {},
+    onAddCustomRatio: (CustomCropRatio) -> Unit = {},
+    onRemoveCustomRatio: (String) -> Unit = {},
     onSwapRatioOrientation: () -> Unit = {},
     onStraightenChanged: (Float) -> Unit = {},
     onCycleGridStyle: () -> Unit = {},
@@ -1414,10 +1422,11 @@ fun CropPanel(
     lang: AppLanguage = AppLanguage.SYSTEM,
     hapticFeedback: Boolean = true
 ) {
+    var showCustomRatioDialog by remember { mutableStateOf(false) }
     val hasStraighten = kotlin.math.abs(straightenDegrees) >= 0.1f
     val canApplyCrop = !cropRect.isFull || hasStraighten
-    val canResetCrop = !cropRect.isFull || hasStraighten || selectedRatio != CropAspectRatio.FREE || isRatioInverted
-    val canSwapOrientation = selectedRatio != CropAspectRatio.FREE && selectedRatio != CropAspectRatio.SQUARE
+    val canResetCrop = !cropRect.isFull || hasStraighten || selectedRatio != CropAspectRatio.FREE || activeCustomRatio != null || isRatioInverted
+    val canSwapOrientation = activeCustomRatio != null || (selectedRatio != CropAspectRatio.FREE && selectedRatio != CropAspectRatio.SQUARE)
     val haptic = LocalHapticFeedback.current
     var lastHapticHalfDeg by remember { mutableIntStateOf(0) }
 
@@ -1725,7 +1734,7 @@ fun CropPanel(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             CropAspectRatio.values().forEach { r ->
-                val isSelected = selectedRatio == r
+                val isSelected = activeCustomRatio == null && selectedRatio == r
                 val ratioBg by animateColorAsState(
                     targetValue = if (isSelected) AccentCyan else StudioCard,
                     animationSpec = tween(160),
@@ -1765,7 +1774,85 @@ fun CropPanel(
                     )
                 }
             }
+
+            // Saved custom aspect ratio chips
+            customRatios.forEach { cr ->
+                val isSelected = activeCustomRatio?.label == cr.label
+                val chipLabel = if (isSelected && isRatioInverted) {
+                    cr.label.split(':').reversed().joinToString(":")
+                } else {
+                    cr.label
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (isSelected) AccentAmber else StudioCard)
+                        .border(
+                            width = if (isSelected) 1.5.dp else 1.dp,
+                            color = if (isSelected) AccentAmber else AccentAmber.copy(alpha = 0.55f),
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                        .bounceClickable(pressedScale = 0.93f) { onSelectCustomRatio(cr) }
+                        .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp)
+                        .testTag("custom_crop_ratio_${cr.label.replace(':', '_')}")
+                ) {
+                    Text(
+                        text = chipLabel,
+                        color = if (isSelected) Color.Black else AccentAmber,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    IconButton(
+                        onClick = { onRemoveCustomRatio(cr.label) },
+                        modifier = Modifier.testTag("delete_custom_ratio_${cr.label.replace(':', '_')}")
+                    ) {
+                        Text(
+                            text = "×",
+                            color = if (isSelected) Color.Black else TextSecondary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+
+            // + Custom ratio chip
+            Box(
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(AccentAmber.copy(alpha = 0.14f))
+                    .border(1.dp, AccentAmber.copy(alpha = 0.65f), RoundedCornerShape(12.dp))
+                    .bounceClickable(pressedScale = 0.93f) { showCustomRatioDialog = true }
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .testTag("add_custom_crop_ratio_button")
+            ) {
+                Text(
+                    text = AppStrings.customRatioChip(lang),
+                    color = AccentAmber,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
         }
+    }
+
+    if (showCustomRatioDialog) {
+        CustomCropRatioDialog(
+            lang = lang,
+            onSave = { ratio ->
+                showCustomRatioDialog = false
+                onAddCustomRatio(ratio)
+            },
+            onDismiss = { showCustomRatioDialog = false }
+        )
     }
 }
 

@@ -13,6 +13,11 @@ enum class MotionBlurTarget {
     SUBJECT
 }
 
+enum class BlurMaskShape {
+    RADIAL,
+    LINEAR
+}
+
 data class AdjustmentState(
     // Light
     val exposure: Float = 0f,       // -100f to 100f
@@ -36,6 +41,9 @@ data class AdjustmentState(
     val blurFocusRadius: Float = 0.32f, // 0.15f to 0.70f
     val blurFocusX: Float = 0.50f,      // 0f to 1f
     val blurFocusY: Float = 0.42f,      // 0f to 1f
+    val blurMaskShape: BlurMaskShape = BlurMaskShape.RADIAL,
+    val blurMaskAngle: Float = 0f,      // -90f to 90f degrees (Linear band tilt)
+    val blurMaskFeather: Float = 0.50f, // 0.1f to 1.0f transition softness
     val blurProtectSubject: Boolean = true,
     val motionBlurTarget: MotionBlurTarget = MotionBlurTarget.BACKGROUND,
     val motionBlurIntensity: Float = 0f, // 0f to 100f

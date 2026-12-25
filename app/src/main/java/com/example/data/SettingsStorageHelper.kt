@@ -8,6 +8,7 @@ import com.example.model.CameraEnhanceLevel
 import com.example.model.CameraResolutionTier
 import com.example.model.CameraWhiteBalance
 import com.example.model.CropGridStyle
+import com.example.model.CustomCropRatio
 import com.example.model.ExportFormat
 import com.example.model.StampInkColor
 import com.example.model.StampPosition
@@ -93,7 +94,8 @@ object SettingsStorageHelper {
             biometricUnlockEnabled = prefs.getBoolean("biometric_unlock_enabled", true),
             lockOnBackground = prefs.getBoolean("lock_on_background", true),
             stripSensitiveExif = prefs.getBoolean("strip_sensitive_exif", true),
-            favoritePresetIds = prefs.getStringSet("favorite_preset_ids", emptySet())?.toSet() ?: emptySet()
+            favoritePresetIds = prefs.getStringSet("favorite_preset_ids", emptySet())?.toSet() ?: emptySet(),
+            customCropRatios = CustomCropRatio.parseList(prefs.getString("custom_crop_ratios", null))
         )
     }
 
@@ -129,6 +131,7 @@ object SettingsStorageHelper {
             .putBoolean("lock_on_background", s.lockOnBackground)
             .putBoolean("strip_sensitive_exif", s.stripSensitiveExif)
             .putStringSet("favorite_preset_ids", s.favoritePresetIds.toSet())
+            .putString("custom_crop_ratios", CustomCropRatio.serializeList(s.customCropRatios))
             .apply()
     }
 }

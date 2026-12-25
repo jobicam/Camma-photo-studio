@@ -122,7 +122,17 @@ object BetaReleaseSchedule {
         targetDay = 1
     )
 
-    val MILESTONES: List<BetaMilestone> = listOf(BETA_2, BETA_3, BETA_4, BETA_5, RC_1, RC_2, RC_3, RC_4, V1_1_0)
+    val V1_1_1 = BetaMilestone(
+        id = "v111",
+        versionName = "1.1.1",
+        versionCode = 3L,
+        targetDateIso = "2027-01-15",
+        targetYear = 2027,
+        targetMonth = 1,
+        targetDay = 15
+    )
+
+    val MILESTONES: List<BetaMilestone> = listOf(BETA_2, BETA_3, BETA_4, BETA_5, RC_1, RC_2, RC_3, RC_4, V1_1_0, V1_1_1)
 
     fun isMilestoneAheadOf(
         milestone: BetaMilestone,
