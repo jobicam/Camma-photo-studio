@@ -108,6 +108,7 @@ import com.example.model.SingleCurve
 import com.example.ui.theme.AccentAmber
 import com.example.ui.theme.AccentCyan
 import com.example.ui.theme.AccentPurple
+import com.example.ui.theme.MonoFontFamily
 import com.example.ui.theme.StudioBorder
 import com.example.ui.theme.StudioCard
 import com.example.ui.theme.StudioSurfaceVariant
@@ -1007,7 +1008,8 @@ private fun AdjustSliderItem(
         ) {
             Text(
                 text = "${if (value > 0 && range.start < 0f) "+" else ""}${value.toInt()}",
-                fontSize = 12.sp,
+                fontFamily = MonoFontFamily,
+                fontSize = 11.sp,
                 color = if (isModified) AccentCyan else TextSecondary,
                 fontWeight = if (isModified) FontWeight.Bold else FontWeight.Normal,
                 maxLines = 1

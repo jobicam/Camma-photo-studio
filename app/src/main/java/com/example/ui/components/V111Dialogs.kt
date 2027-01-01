@@ -44,8 +44,10 @@ import com.example.processing.PresetPackPreview
 import com.example.ui.theme.AccentAmber
 import com.example.ui.theme.AccentCyan
 import com.example.ui.theme.ErrorRed
+import com.example.ui.theme.MonoFontFamily
 import com.example.ui.theme.StudioBorder
 import com.example.ui.theme.StudioCard
+import com.example.ui.theme.StudioSheetSurface
 import com.example.ui.theme.StudioSurface
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
@@ -67,7 +69,8 @@ fun PasteRecipeDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = StudioSurface,
+        containerColor = StudioSheetSurface,
+        shape = RoundedCornerShape(24.dp),
         title = {
             Column {
                 Text(
@@ -204,7 +207,8 @@ fun PresetPackImportDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = StudioSurface,
+        containerColor = StudioSheetSurface,
+        shape = RoundedCornerShape(24.dp),
         title = {
             Text(
                 text = AppStrings.presetPackImportDialogTitle(lang),
@@ -279,7 +283,8 @@ fun CustomCropRatioDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = StudioSurface,
+        containerColor = StudioSheetSurface,
+        shape = RoundedCornerShape(24.dp),
         title = {
             Text(
                 text = AppStrings.customRatioDialogTitle(lang),
@@ -342,6 +347,7 @@ fun CustomCropRatioDialog(
                 } else {
                     Text(
                         text = AppStrings.customRatioPreviewLabel(candidate?.label.orEmpty(), lang),
+                        fontFamily = MonoFontFamily,
                         color = AccentCyan,
                         fontSize = 12.sp,
                         lineHeight = 18.sp,

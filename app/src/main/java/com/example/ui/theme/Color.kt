@@ -2,26 +2,33 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Pro Dark Studio 3.0 Darkroom Palette
-val StudioBackground = Color(0xFF0B0D12)
-val StudioSurface = Color(0xFF141720)
-val StudioSurfaceVariant = Color(0xFF1E2230)
-val StudioCard = Color(0xFF1A1E2A)
-val StudioBorder = Color(0xFF2B3142)
-val DarkroomGlass = Color(0xDB141720)
-val DarkroomPillBorder = Color(0x36FFFFFF)
+// Refined Cinematic Darkroom Palette
+val StudioBackground = Color(0xFF090B10)
+val StudioSurface = Color(0xFF12151E)
+val StudioSurfaceVariant = Color(0xFF1C202E)
+val StudioCard = Color(0xFF171B26)
+val StudioCardElevated = Color(0xFF1E2332)
+val StudioSheetSurface = Color(0xFF131620)
+val StudioBorder = Color(0xFF282E40)
+val StudioBorderSubtle = Color(0xFF1F2433)
+val StudioSpecularBorder = Color(0x14FFFFFF)
+val DarkroomGlass = Color(0xDF10131C)
+val DarkroomGlassStrong = Color(0xEC10131C)
+val DarkroomPillBorder = Color(0x38FFFFFF)
 
 // Accent Colors
 val AccentCyan = Color(0xFF00E5FF)
 val AccentCyanGlow = Color(0x3300E5FF)
+val AccentCyanSoft = Color(0x1F00E5FF)
 val AccentAmber = Color(0xFFFFAB00)
 val AccentPink = Color(0xFFFF2D75)
 val AccentPurple = Color(0xFF9D4EDD)
 
 // Text & Content
-val TextPrimary = Color(0xFFF0F3FA)
-val TextSecondary = Color(0xFF9AA3B8)
-val TextDisabled = Color(0xFF555D71)
+val TextPrimary = Color(0xFFF2F5FC)
+val TextSecondary = Color(0xFF9AA4BA)
+val TextTertiary = Color(0xFF77819A)
+val TextDisabled = Color(0xFF535B70)
 
 // Status
 val SuccessGreen = Color(0xFF00E676)

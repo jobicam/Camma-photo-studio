@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -129,6 +130,7 @@ import com.example.ui.components.SettingsCategoryChip
 import com.example.ui.components.SettingsGroupCard
 import com.example.ui.components.SettingsHairlineDivider
 import com.example.ui.components.SettingsIconBadge
+import com.example.ui.components.SettingsRailCategoryItem
 import com.example.ui.components.SettingsSectionHeader
 import com.example.ui.components.SettingsSwitchRow
 import com.example.ui.components.StudioPinSetupDialog
@@ -142,7 +144,9 @@ import com.example.ui.components.pressBounce
 import com.example.ui.theme.AccentAmber
 import com.example.ui.theme.AccentCyan
 import com.example.ui.theme.AccentPurple
+import com.example.ui.theme.DisplayFontFamily
 import com.example.ui.theme.ErrorRed
+import com.example.ui.theme.MonoFontFamily
 import com.example.ui.theme.StudioBackground
 import com.example.ui.theme.StudioBorder
 import com.example.ui.theme.StudioCard
@@ -223,22 +227,163 @@ fun SettingsScreen(
             )
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val isWideScreen = maxWidth >= 760.dp
-            Column(
+            val isWideScreen = maxWidth >= 700.dp || (maxWidth > maxHeight && maxWidth >= 600.dp)
+            Row(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .widthIn(max = if (isWideScreen) 880.dp else 640.dp)
+                    .widthIn(max = if (isWideScreen) 1080.dp else 640.dp)
                     .fillMaxSize()
             ) {
-                // ----------------------------------------------------
-                // 1. STICKY FROSTED HEADER + QUICK CATEGORY CHIPS
-                // ----------------------------------------------------
+                if (isWideScreen) {
+                    Column(
+                        modifier = Modifier
+                            .width(228.dp)
+                            .fillMaxHeight()
+                            .background(StudioSurface.copy(alpha = 0.72f))
+                            .navigationBarsPadding()
+                            .padding(horizontal = 16.dp, vertical = 14.dp)
+                            .testTag("settings_wide_sidebar"),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(bottom = 10.dp)
+                        ) {
+                            val sideBackInteraction = remember { MutableInteractionSource() }
+                            IconButton(
+                                onClick = { viewModel.navigateTo(AppScreen.HOME) },
+                                interactionSource = sideBackInteraction,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .pressBounce(sideBackInteraction, pressedScale = 0.90f)
+                                    .testTag("settings_back_button")
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(CircleShape)
+                                        .background(StudioCard)
+                                        .border(1.dp, StudioBorder, CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = AppStrings.backToHome(lang),
+                                        tint = TextPrimary
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = AppStrings.tabSettings(lang),
+                                    fontFamily = DisplayFontFamily,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = TextPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "v${BuildConfig.VERSION_NAME}",
+                                    fontFamily = MonoFontFamily,
+                                    fontSize = 10.sp,
+                                    color = AccentCyan,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("settings_category_tabs"),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            SettingsRailCategoryItem(
+                                label = AppStrings.settingsCategoryAll(lang),
+                                icon = Icons.Default.Tune,
+                                selected = selectedCategory == SettingsCategory.ALL,
+                                onClick = { viewModel.selectSettingsCategory(SettingsCategory.ALL) },
+                                testTag = "settings_category_all"
+                            )
+                            SettingsRailCategoryItem(
+                                label = AppStrings.settingsCategoryCamera(lang),
+                                icon = Icons.Default.Camera,
+                                selected = selectedCategory == SettingsCategory.CAMERA,
+                                onClick = { viewModel.selectSettingsCategory(SettingsCategory.CAMERA) },
+                                testTag = "settings_category_camera"
+                            )
+                            SettingsRailCategoryItem(
+                                label = AppStrings.settingsCategoryExport(lang),
+                                icon = Icons.Default.SaveAlt,
+                                selected = selectedCategory == SettingsCategory.EXPORT,
+                                onClick = { viewModel.selectSettingsCategory(SettingsCategory.EXPORT) },
+                                testTag = "settings_category_export"
+                            )
+                            SettingsRailCategoryItem(
+                                label = AppStrings.settingsCategoryStudio(lang),
+                                icon = Icons.Default.AutoAwesome,
+                                selected = selectedCategory == SettingsCategory.STUDIO,
+                                onClick = { viewModel.selectSettingsCategory(SettingsCategory.STUDIO) },
+                                testTag = "settings_category_studio"
+                            )
+                            SettingsRailCategoryItem(
+                                label = AppStrings.settingsCategorySystem(lang),
+                                icon = Icons.Default.Security,
+                                selected = selectedCategory == SettingsCategory.SYSTEM,
+                                onClick = { viewModel.selectSettingsCategory(SettingsCategory.SYSTEM) },
+                                testTag = "settings_category_system"
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.weight(1f))
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(11.dp))
+                                .background(AccentCyan.copy(alpha = 0.12f))
+                                .border(1.dp, AccentCyan.copy(alpha = 0.34f), RoundedCornerShape(11.dp))
+                                .bounceClickable(pressedScale = 0.96f, haptic = true) { showWhatsNew = true }
+                                .padding(horizontal = 12.dp, vertical = 9.dp)
+                                .testTag("settings_version_pill"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = AppStrings.whatsNew(lang),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = AccentCyan,
+                                maxLines = 1
+                            )
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .width(1.dp)
+                            .fillMaxHeight()
+                            .background(StudioBorder.copy(alpha = 0.72f))
+                    )
+                }
+
                 Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .background(StudioSurface.copy(alpha = headerBgAlpha))
-                        .padding(horizontal = 20.dp)
+                        .weight(1f)
+                        .fillMaxSize()
                 ) {
+                    if (!isWideScreen) {
+                        // ----------------------------------------------------
+                        // 1. STICKY FROSTED HEADER + QUICK CATEGORY CHIPS
+                        // ----------------------------------------------------
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(StudioSurface.copy(alpha = headerBgAlpha))
+                                .padding(horizontal = 20.dp)
+                        ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -298,7 +443,8 @@ fun SettingsScreen(
                         ) {
                             Text(
                                 text = "v${BuildConfig.VERSION_NAME}",
-                                fontSize = 11.sp,
+                                fontFamily = MonoFontFamily,
+                                fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = AccentCyan
                             )
@@ -347,14 +493,15 @@ fun SettingsScreen(
                     }
                 }
 
-                if (headerBorderDp > 0.dp) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(headerBorderDp)
-                            .background(StudioBorder.copy(alpha = 0.8f))
-                    )
-                }
+                        if (headerBorderDp > 0.dp) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(headerBorderDp)
+                                    .background(StudioBorder.copy(alpha = 0.8f))
+                            )
+                        }
+                    }
 
                 // ----------------------------------------------------
                 // 2. SCROLLABLE SETTINGS CONTENT
@@ -1945,6 +2092,7 @@ fun SettingsScreen(
                     }
                 }
             }
+        }
         }
         }
 

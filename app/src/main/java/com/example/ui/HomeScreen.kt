@@ -128,11 +128,14 @@ import com.example.ui.components.SaveSuccessModal
 import com.example.ui.components.UpdateCheckerModal
 import com.example.ui.components.WhatsNewModal
 import com.example.ui.components.bounceClickable
+import com.example.ui.components.darkroomSurface
 import com.example.ui.components.pressBounce
 import com.example.ui.theme.AccentAmber
 import com.example.ui.theme.AccentCyan
 import com.example.ui.theme.AccentPink
 import com.example.ui.theme.AccentPurple
+import com.example.ui.theme.DisplayFontFamily
+import com.example.ui.theme.MonoFontFamily
 import com.example.ui.theme.StudioBackground
 import com.example.ui.theme.StudioBorder
 import com.example.ui.theme.StudioCard
@@ -286,7 +289,10 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
                     Box(
                         modifier = Modifier
                             .size(44.dp)
@@ -294,7 +300,7 @@ fun HomeScreen(
                             .background(
                                 Brush.linearGradient(listOf(AccentCyan, AccentPurple))
                             )
-                            .padding(2.dp)
+                            .padding(1.75.dp)
                             .clip(CircleShape)
                             .background(StudioBackground),
                         contentAlignment = Alignment.Center
@@ -303,45 +309,56 @@ fun HomeScreen(
                             imageVector = Icons.Default.CameraAlt,
                             contentDescription = "Camma Logo",
                             tint = AccentCyan,
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(21.dp)
                         )
                     }
 
                     Spacer(modifier = Modifier.width(12.dp))
 
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 text = "Camma",
+                                fontFamily = DisplayFontFamily,
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = TextPrimary
+                                color = TextPrimary,
+                                letterSpacing = (-0.3).sp,
+                                maxLines = 1
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = "Studio",
-                                fontSize = 20.sp,
+                                fontFamily = DisplayFontFamily,
+                                fontSize = 19.sp,
                                 fontWeight = FontWeight.Light,
-                                color = AccentCyan
+                                color = AccentCyan,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                         Text(
                             text = AppStrings.appSubtitle(lang),
                             fontSize = 11.sp,
-                            color = TextSecondary
+                            color = TextSecondary,
+                            lineHeight = 16.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
+
+                Spacer(modifier = Modifier.width(8.dp))
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (uiState.settings.appLockEnabled) {
                         Box(
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(10.dp))
                                 .background(AccentCyan.copy(alpha = 0.14f))
-                                .border(1.dp, AccentCyan.copy(alpha = 0.42f), RoundedCornerShape(12.dp))
-                                .bounceClickable(pressedScale = 0.94f) {
+                                .border(1.dp, AccentCyan.copy(alpha = 0.42f), RoundedCornerShape(10.dp))
+                                .bounceClickable(pressedScale = 0.94f, haptic = true) {
                                     viewModel.openSettings(SettingsCategory.SYSTEM)
                                 }
                                 .padding(horizontal = 8.dp, vertical = 6.dp)
@@ -372,10 +389,8 @@ fun HomeScreen(
                     Box(
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(StudioCard)
-                            .border(1.dp, StudioBorder, RoundedCornerShape(12.dp))
-                            .bounceClickable(pressedScale = 0.94f) { showWhatsNew = true }
+                            .darkroomSurface(shape = RoundedCornerShape(10.dp))
+                            .bounceClickable(pressedScale = 0.94f, haptic = true) { showWhatsNew = true }
                             .padding(horizontal = 9.dp, vertical = 6.dp)
                             .testTag("home_version_badge")
                     ) {
@@ -384,14 +399,17 @@ fun HomeScreen(
                                 imageVector = Icons.Default.AutoAwesome,
                                 contentDescription = "What's New",
                                 tint = AccentCyan,
-                                modifier = Modifier.size(13.dp)
+                                modifier = Modifier.size(12.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = "v${BuildConfig.VERSION_NAME}",
-                                fontSize = 11.sp,
+                                fontFamily = MonoFontFamily,
+                                fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = TextPrimary
+                                color = TextPrimary,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }
@@ -551,14 +569,24 @@ fun HomeScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Text(
+                text = if (AppStrings.isKhmer(lang)) "ឧបករណ៍ស្ទូឌីយោ" else "STUDIO TOOLS",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = TextSecondary,
+                letterSpacing = 1.1.sp,
+                lineHeight = 16.sp
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // Action: Face Retouch
-                StudioActionCard(
+                StudioCompactToolCard(
                     title = AppStrings.faceRetouch(lang),
                     subtitle = AppStrings.faceRetouchSubtitle(lang),
                     icon = Icons.Default.Face,
@@ -575,8 +603,7 @@ fun HomeScreen(
                         .testTag("home_retouch_card")
                 )
 
-                // Action: Color & Curves Lab
-                StudioActionCard(
+                StudioCompactToolCard(
                     title = AppStrings.curvesAndFilters(lang),
                     subtitle = AppStrings.curvesSubtitle(lang),
                     icon = Icons.AutoMirrored.Filled.ShowChart,
@@ -594,13 +621,13 @@ fun HomeScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                StudioActionCard(
+                StudioCompactToolCard(
                     title = AppStrings.collageCardTitle(lang),
                     subtitle = AppStrings.collageCardSubtitle(lang),
                     icon = Icons.Default.GridView,
@@ -611,7 +638,7 @@ fun HomeScreen(
                         .testTag("home_collage_studio_card")
                 )
 
-                StudioActionCard(
+                StudioCompactToolCard(
                     title = AppStrings.batchExportCardTitle(lang),
                     subtitle = AppStrings.batchExportCardSubtitle(lang),
                     icon = Icons.Default.Collections,
@@ -632,7 +659,14 @@ fun HomeScreen(
                 onRenameProject = { id, newTitle -> viewModel.renameSavedProject(id, newTitle) },
                 onDuplicateProject = { viewModel.duplicateSavedProject(it) },
                 onDeleteProject = { viewModel.deleteSavedProject(it) },
-                onCopyRecipe = { viewModel.copyProjectRecipe(it) }
+                onCopyRecipe = { viewModel.copyProjectRecipe(it) },
+                onOpenCamera = { viewModel.openCamera() },
+                onImportPhoto = {
+                    viewModel.suppressNextBackgroundLock()
+                    photoPickerLauncher.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
+                }
             )
 
             Spacer(modifier = Modifier.height(22.dp))
@@ -712,6 +746,13 @@ fun HomeScreen(
                 )
 
                 FeatureBanner(
+                    title = AppStrings.darkroomBannerTitle(lang),
+                    description = AppStrings.darkroomBannerDesc(lang),
+                    icon = Icons.Default.Tune,
+                    accent = AccentPink
+                )
+
+                FeatureBanner(
                     title = AppStrings.projectsBannerTitle(lang),
                     description = AppStrings.projectsBannerDesc(lang),
                     icon = Icons.Default.BookmarkAdd,
@@ -726,65 +767,9 @@ fun HomeScreen(
                 )
 
                 FeatureBanner(
-                    title = AppStrings.darkroomBannerTitle(lang),
-                    description = AppStrings.darkroomBannerDesc(lang),
-                    icon = Icons.Default.Tune,
-                    accent = AccentPink
-                )
-
-                FeatureBanner(
-                    title = AppStrings.stampsSectionLabel(lang),
-                    description = AppStrings.stampsSubtitle(lang),
-                    icon = Icons.Default.Verified,
-                    accent = AccentPurple
-                )
-
-                FeatureBanner(
-                    title = AppStrings.skinSmoothBannerTitle(lang),
-                    description = AppStrings.skinSmoothBannerDesc(lang),
-                    icon = Icons.Default.Face,
-                    accent = AccentPink
-                )
-
-                FeatureBanner(
-                    title = AppStrings.updateBannerTitle(lang),
-                    description = AppStrings.updateBannerDesc(lang),
-                    icon = Icons.Default.SystemUpdate,
-                    accent = AccentCyan
-                )
-
-                FeatureBanner(
-                    title = AppStrings.cropBannerTitle(lang),
-                    description = AppStrings.cropBannerDesc(lang),
-                    icon = Icons.Default.Crop,
-                    accent = AccentCyan
-                )
-
-                FeatureBanner(
                     title = AppStrings.cameraFilterBannerTitle(lang),
                     description = AppStrings.cameraFilterBannerDesc(lang),
                     icon = Icons.Default.PhotoCamera,
-                    accent = AccentCyan
-                )
-
-                FeatureBanner(
-                    title = AppStrings.autoEnhanceBannerTitle(lang),
-                    description = AppStrings.autoEnhanceBannerDesc(lang),
-                    icon = Icons.Default.AutoAwesome,
-                    accent = AccentCyan
-                )
-
-                FeatureBanner(
-                    title = AppStrings.studioFramesBannerTitle(lang),
-                    description = AppStrings.studioFramesBannerDesc(lang),
-                    icon = Icons.Default.Filter,
-                    accent = AccentAmber
-                )
-
-                FeatureBanner(
-                    title = AppStrings.retouchStudioTitle(lang),
-                    description = AppStrings.retouchStudioDesc(lang),
-                    icon = Icons.Default.AutoFixHigh,
                     accent = AccentCyan
                 )
 
@@ -793,13 +778,6 @@ fun HomeScreen(
                     description = AppStrings.curvesDesc(lang),
                     icon = Icons.AutoMirrored.Filled.ShowChart,
                     accent = Color(0xFF69F0AE)
-                )
-
-                FeatureBanner(
-                    title = AppStrings.filtersTitle(lang),
-                    description = AppStrings.filtersDesc(lang),
-                    icon = Icons.Default.Filter,
-                    accent = AccentAmber
                 )
             }
         }
@@ -1786,6 +1764,7 @@ private fun CameraHeroTelemetryPill(
     ) {
         Text(
             text = text,
+            fontFamily = MonoFontFamily,
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
             color = accentColor,
@@ -1807,29 +1786,27 @@ private fun StudioActionCard(
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(18.dp))
-            .background(StudioCard)
+            .darkroomSurface(shape = RoundedCornerShape(18.dp))
             .drawBehind {
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(accentColor.copy(alpha = 0.10f), Color.Transparent),
-                        center = Offset(36.dp.toPx(), 36.dp.toPx()),
-                        radius = 84.dp.toPx()
+                        colors = listOf(accentColor.copy(alpha = 0.13f), Color.Transparent),
+                        center = Offset(34.dp.toPx(), 34.dp.toPx()),
+                        radius = 90.dp.toPx()
                     ),
-                    center = Offset(36.dp.toPx(), 36.dp.toPx()),
-                    radius = 84.dp.toPx()
+                    center = Offset(34.dp.toPx(), 34.dp.toPx()),
+                    radius = 90.dp.toPx()
                 )
             }
-            .border(1.dp, StudioBorder, RoundedCornerShape(18.dp))
-            .bounceClickable(pressedScale = 0.95f, onClick = onClick)
+            .bounceClickable(pressedScale = 0.96f, haptic = true, onClick = onClick)
             .padding(16.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(42.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .size(44.dp)
+                .clip(RoundedCornerShape(13.dp))
                 .background(accentColor.copy(alpha = 0.16f))
-                .border(1.dp, accentColor.copy(alpha = 0.30f), RoundedCornerShape(12.dp)),
+                .border(1.dp, accentColor.copy(alpha = 0.34f), RoundedCornerShape(13.dp)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -1848,7 +1825,8 @@ private fun StudioActionCard(
             fontWeight = FontWeight.Bold,
             color = TextPrimary,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
+            lineHeight = 20.sp
         )
 
         Spacer(modifier = Modifier.height(2.dp))
@@ -1858,8 +1836,65 @@ private fun StudioActionCard(
             fontSize = 11.sp,
             color = TextSecondary,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
+            lineHeight = 16.sp
         )
+    }
+}
+
+@Composable
+private fun StudioCompactToolCard(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    accentColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .darkroomSurface(shape = RoundedCornerShape(15.dp))
+            .bounceClickable(pressedScale = 0.96f, haptic = true, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(RoundedCornerShape(11.dp))
+                .background(accentColor.copy(alpha = 0.14f))
+                .border(1.dp, accentColor.copy(alpha = 0.28f), RoundedCornerShape(11.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = title,
+                tint = accentColor,
+                modifier = Modifier.size(19.dp)
+            )
+        }
+
+        Spacer(modifier = Modifier.width(10.dp))
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = TextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                lineHeight = 18.sp
+            )
+            Text(
+                text = subtitle,
+                fontSize = 10.sp,
+                color = TextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                lineHeight = 14.sp
+            )
+        }
     }
 }
 
@@ -1874,16 +1909,14 @@ private fun SamplePhotoHomeCard(
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(StudioCard)
-            .border(1.dp, StudioBorder, RoundedCornerShape(16.dp))
-            .bounceClickable(pressedScale = 0.95f, onClick = onClick)
+            .darkroomSurface(shape = RoundedCornerShape(18.dp))
+            .bounceClickable(pressedScale = 0.96f, haptic = true, onClick = onClick)
             .padding(10.dp)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(120.dp)
+                .height(122.dp)
                 .clip(RoundedCornerShape(12.dp))
         ) {
             Image(
@@ -1896,11 +1929,11 @@ private fun SamplePhotoHomeCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(44.dp)
+                    .height(46.dp)
                     .align(Alignment.BottomCenter)
                     .background(
                         Brush.verticalGradient(
-                            colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f))
+                            colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.62f))
                         )
                     )
             )
@@ -1909,14 +1942,15 @@ private fun SamplePhotoHomeCard(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(6.dp)
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(RoundedCornerShape(7.dp))
                     .background(Color.Black.copy(alpha = 0.72f))
-                    .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(6.dp))
+                    .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(7.dp))
                     .padding(horizontal = 7.dp, vertical = 2.dp)
             ) {
                 Text(
                     text = badge,
-                    fontSize = 10.sp,
+                    fontFamily = MonoFontFamily,
+                    fontSize = 9.sp,
                     fontWeight = FontWeight.Bold,
                     color = AccentCyan
                 )
@@ -1932,12 +1966,15 @@ private fun SamplePhotoHomeCard(
                 tint = AccentCyan,
                 modifier = Modifier.size(14.dp)
             )
-            Spacer(modifier = Modifier.width(4.dp))
+            Spacer(modifier = Modifier.width(5.dp))
             Text(
                 text = title,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
-                color = TextPrimary
+                color = TextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                lineHeight = 18.sp
             )
         }
     }
@@ -1952,18 +1989,17 @@ private fun FeatureBanner(
 ) {
     Row(
         modifier = Modifier
-            .width(260.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(StudioCard)
-            .border(1.dp, StudioBorder, RoundedCornerShape(14.dp))
+            .width(256.dp)
+            .darkroomSurface(shape = RoundedCornerShape(15.dp))
             .padding(14.dp),
         verticalAlignment = Alignment.Top
     ) {
         Box(
             modifier = Modifier
                 .size(36.dp)
-                .clip(CircleShape)
-                .background(accent.copy(alpha = 0.15f)),
+                .clip(RoundedCornerShape(11.dp))
+                .background(accent.copy(alpha = 0.14f))
+                .border(1.dp, accent.copy(alpha = 0.28f), RoundedCornerShape(11.dp)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -1981,14 +2017,19 @@ private fun FeatureBanner(
                 text = title,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
-                color = TextPrimary
+                color = TextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                lineHeight = 18.sp
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = description,
                 fontSize = 11.sp,
                 color = TextSecondary,
-                lineHeight = 15.sp
+                lineHeight = 16.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

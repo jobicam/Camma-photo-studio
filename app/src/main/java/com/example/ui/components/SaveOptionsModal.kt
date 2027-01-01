@@ -77,6 +77,8 @@ import com.example.ui.theme.AccentPurple
 import com.example.ui.theme.StudioBackground
 import com.example.ui.theme.StudioBorder
 import com.example.ui.theme.StudioCard
+import com.example.ui.theme.StudioSheetSurface
+import com.example.ui.theme.StudioSpecularBorder
 import com.example.ui.theme.StudioSurfaceVariant
 import com.example.ui.theme.TextDisabled
 import com.example.ui.theme.TextPrimary
@@ -142,10 +144,16 @@ fun SaveOptionsModal(
             modifier = Modifier
                 .safeDrawingPadding()
                 .fillMaxWidth(0.92f)
-                .clip(RoundedCornerShape(24.dp))
-                .border(1.dp, StudioBorder, RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(26.dp))
+                .border(
+                    width = 1.dp,
+                    brush = androidx.compose.ui.graphics.Brush.verticalGradient(
+                        listOf(StudioSpecularBorder, StudioBorder)
+                    ),
+                    shape = RoundedCornerShape(26.dp)
+                )
                 .testTag("save_options_modal"),
-            color = StudioBackground
+            color = StudioSheetSurface
         ) {
             Column(
                 modifier = Modifier

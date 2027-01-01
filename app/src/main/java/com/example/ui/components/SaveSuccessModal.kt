@@ -53,6 +53,8 @@ import com.example.ui.theme.AccentCyan
 import com.example.ui.theme.StudioBackground
 import com.example.ui.theme.StudioBorder
 import com.example.ui.theme.StudioCard
+import com.example.ui.theme.StudioSheetSurface
+import com.example.ui.theme.StudioSpecularBorder
 import com.example.ui.theme.StudioSurfaceVariant
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
@@ -75,10 +77,16 @@ fun SaveSuccessModal(
             modifier = Modifier
                 .safeDrawingPadding()
                 .fillMaxWidth(0.9f)
-                .clip(RoundedCornerShape(24.dp))
-                .border(1.dp, StudioBorder, RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(26.dp))
+                .border(
+                    width = 1.dp,
+                    brush = androidx.compose.ui.graphics.Brush.verticalGradient(
+                        listOf(StudioSpecularBorder, StudioBorder)
+                    ),
+                    shape = RoundedCornerShape(26.dp)
+                )
                 .testTag("save_success_modal"),
-            color = StudioBackground
+            color = StudioSheetSurface
         ) {
             Column(
                 modifier = Modifier

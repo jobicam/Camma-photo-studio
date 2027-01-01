@@ -189,6 +189,8 @@ import com.example.processing.CameraPhotoQualityProcessor
 import com.example.ui.theme.AccentAmber
 import com.example.ui.theme.AccentCyan
 import com.example.ui.theme.AccentPurple
+import com.example.ui.theme.DarkroomGlassStrong
+import com.example.ui.theme.MonoFontFamily
 import com.example.ui.theme.StudioBackground
 import com.example.ui.theme.StudioBorder
 import com.example.ui.theme.StudioCard
@@ -2661,7 +2663,7 @@ fun CameraCaptureView(
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(22.dp))
-                    .background(Color(0xE010131C))
+                    .background(DarkroomGlassStrong)
                     .border(1.dp, AccentCyan.copy(alpha = 0.65f), RoundedCornerShape(22.dp))
                     .padding(horizontal = 14.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -2952,10 +2954,11 @@ private fun CameraShutterButton(
     onClick: () -> Unit
 ) {
     val shutterInteraction = remember { MutableInteractionSource() }
+    val haptic = LocalHapticFeedback.current
     val ringColor = when {
         countdownSeconds > 0 -> AccentAmber
         hasActiveFilter -> AccentCyan
-        else -> Color.White.copy(alpha = 0.28f)
+        else -> Color.White.copy(alpha = 0.34f)
     }
     Box(
         modifier = Modifier
@@ -2971,7 +2974,10 @@ private fun CameraShutterButton(
                 interactionSource = shutterInteraction,
                 indication = null,
                 enabled = !isCapturing,
-                onClick = onClick
+                onClick = {
+                    haptic.studioPress()
+                    onClick()
+                }
             )
             .testTag("camera_shutter_button"),
         contentAlignment = Alignment.Center
@@ -3068,16 +3074,17 @@ private fun CameraStatusPillsRow(
             modifier = Modifier
                 .minimumInteractiveComponentSize()
                 .clip(RoundedCornerShape(16.dp))
-                .background(Color.Black.copy(alpha = 0.62f))
+                .background(DarkroomGlassStrong)
                 .border(1.dp, modeAccent.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
                 .clickable(onClick = onToggleProDrawer)
-                .padding(horizontal = 8.dp, vertical = 6.dp)
+                .padding(horizontal = 9.dp, vertical = 6.dp)
                 .testTag("camera_quality_telemetry_pill"),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = "${captureMode.shortBadge}•${resolutionTier.badge}",
+                fontFamily = MonoFontFamily,
                 color = modeAccent,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
@@ -3087,6 +3094,7 @@ private fun CameraStatusPillsRow(
             if (whiteBalance != CameraWhiteBalance.AUTO) {
                 Text(
                     text = whiteBalance.shortBadge,
+                    fontFamily = MonoFontFamily,
                     color = AccentAmber,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
@@ -3106,16 +3114,17 @@ private fun CameraStatusPillsRow(
             modifier = Modifier
                 .minimumInteractiveComponentSize()
                 .clip(RoundedCornerShape(16.dp))
-                .background(Color.Black.copy(alpha = 0.62f))
+                .background(DarkroomGlassStrong)
                 .border(1.dp, afAccent.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
                 .clickable(onClick = onToggleProDrawer)
-                .padding(horizontal = 8.dp, vertical = 6.dp)
+                .padding(horizontal = 9.dp, vertical = 6.dp)
                 .testTag("camera_status_af_pill"),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = if (!isAfSupported) "AE" else focusMode.shortBadge,
+                fontFamily = MonoFontFamily,
                 color = afAccent,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
@@ -3129,14 +3138,15 @@ private fun CameraStatusPillsRow(
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(AccentAmber.copy(alpha = 0.90f))
+                    .background(AccentAmber.copy(alpha = 0.92f))
                     .clickable(onClick = onToggleProDrawer)
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                    .padding(horizontal = 9.dp, vertical = 6.dp)
                     .testTag("camera_status_ev_pill"),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = CameraStudioUtils.formatExposureEv(exposureIndex, exposureStep),
+                    fontFamily = MonoFontFamily,
                     color = Color.Black,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.ExtraBold,

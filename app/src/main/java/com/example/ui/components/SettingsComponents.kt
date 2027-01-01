@@ -59,9 +59,11 @@ import com.example.model.UserSettings
 import com.example.ui.theme.AccentAmber
 import com.example.ui.theme.AccentCyan
 import com.example.ui.theme.AccentPurple
+import com.example.ui.theme.MonoFontFamily
 import com.example.ui.theme.StudioBackground
 import com.example.ui.theme.StudioBorder
 import com.example.ui.theme.StudioCard
+import com.example.ui.theme.StudioSheetSurface
 import com.example.ui.theme.StudioSurface
 import com.example.ui.theme.StudioSurfaceVariant
 import com.example.ui.theme.TextDisabled
@@ -101,9 +103,11 @@ fun SettingsSectionHeader(
         if (!trailingBadge.isNullOrBlank()) {
             Text(
                 text = trailingBadge,
+                fontFamily = MonoFontFamily,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = accentColor
+                color = accentColor,
+                lineHeight = 15.sp
             )
         }
     }
@@ -117,9 +121,7 @@ fun SettingsGroupCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(StudioCard.copy(alpha = 0.94f))
-            .border(1.dp, StudioBorder, RoundedCornerShape(18.dp)),
+            .darkroomSurface(shape = RoundedCornerShape(18.dp)),
         content = content
     )
 }
@@ -191,13 +193,14 @@ fun SettingsSwitchRow(
                     text = title,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = TextPrimary
+                    color = TextPrimary,
+                    lineHeight = 20.sp
                 )
                 Text(
                     text = subtitle,
                     fontSize = 11.sp,
                     color = TextSecondary,
-                    lineHeight = 15.sp
+                    lineHeight = 17.sp
                 )
             }
         }
@@ -300,8 +303,10 @@ fun StudioProfileHeroCard(
                     )
                     Text(
                         text = "Camma Photo Studio · Build ${BuildConfig.VERSION_CODE}",
-                        fontSize = 11.sp,
-                        color = TextSecondary
+                        fontFamily = MonoFontFamily,
+                        fontSize = 10.sp,
+                        color = TextSecondary,
+                        lineHeight = 16.sp
                     )
                 }
             }
@@ -427,9 +432,11 @@ private fun HeroSummaryPill(
         }
         Text(
             text = label,
+            fontFamily = MonoFontFamily,
             fontSize = 10.sp,
             fontWeight = FontWeight.SemiBold,
-            color = TextPrimary
+            color = TextPrimary,
+            lineHeight = 14.sp
         )
     }
 }
@@ -477,6 +484,57 @@ fun SettingsCategoryChip(
 }
 
 @Composable
+fun SettingsRailCategoryItem(
+    label: String,
+    icon: ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit,
+    testTag: String,
+    modifier: Modifier = Modifier
+) {
+    val bg by animateColorAsState(
+        targetValue = if (selected) AccentCyan.copy(alpha = 0.16f) else Color.Transparent,
+        animationSpec = tween(180),
+        label = "settings_rail_bg"
+    )
+    val border by animateColorAsState(
+        targetValue = if (selected) AccentCyan.copy(alpha = 0.48f) else Color.Transparent,
+        animationSpec = tween(180),
+        label = "settings_rail_border"
+    )
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .minimumInteractiveComponentSize()
+            .heightIn(min = 46.dp)
+            .clip(RoundedCornerShape(13.dp))
+            .background(bg)
+            .border(1.dp, border, RoundedCornerShape(13.dp))
+            .bounceClickable(pressedScale = 0.96f, haptic = true, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .testTag(testTag),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (selected) AccentCyan else TextSecondary,
+            modifier = Modifier.size(18.dp)
+        )
+        Text(
+            text = label,
+            fontSize = 13.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = if (selected) AccentCyan else TextSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            lineHeight = 18.sp
+        )
+    }
+}
+
+@Composable
 fun ResetPreferencesConfirmDialog(
     lang: AppLanguage,
     onConfirm: () -> Unit,
@@ -484,7 +542,8 @@ fun ResetPreferencesConfirmDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = StudioSurface,
+        containerColor = StudioSheetSurface,
+        shape = RoundedCornerShape(24.dp),
         titleContentColor = TextPrimary,
         textContentColor = TextSecondary,
         modifier = Modifier.testTag("reset_settings_confirm_dialog"),
