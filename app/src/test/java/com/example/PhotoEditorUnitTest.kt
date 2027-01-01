@@ -500,6 +500,65 @@ class PhotoEditorUnitTest {
     }
 
     @Test
+    fun testUpdateChecker_503FallbackAndFriendlyErrors() {
+        val checker = com.example.processing.AppUpdateChecker
+        val ghLatestUrl = "https://api.github.com/repos/jobicam/Camma-photo-studio/releases/latest"
+
+        // Fallback-eligible HTTP codes
+        assertTrue(checker.isFallbackEligibleHttpCode(503))
+        assertTrue(checker.isFallbackEligibleHttpCode(502))
+        assertTrue(checker.isFallbackEligibleHttpCode(504))
+        assertTrue(checker.isFallbackEligibleHttpCode(500))
+        assertTrue(checker.isFallbackEligibleHttpCode(429))
+        assertTrue(checker.isFallbackEligibleHttpCode(403))
+        assertTrue(checker.isFallbackEligibleHttpCode(404))
+        assertFalse(checker.isFallbackEligibleHttpCode(200))
+        assertFalse(checker.isFallbackEligibleHttpCode(400))
+        assertFalse(checker.isFallbackEligibleHttpCode(401))
+
+        // On 503/5xx/429/403, skip api.github.com and use CDN mirrors directly
+        val skipApi = checker.buildGitHubFallbackCandidates(ghLatestUrl, skipApiEndpoints = true)
+        assertTrue(skipApi != null)
+        assertEquals("https://github.com/jobicam/Camma-photo-studio/releases", skipApi!!.first)
+        assertTrue(skipApi.second.none { it.contains("api.github.com") })
+        assertTrue(skipApi.second.contains("https://github.com/jobicam/Camma-photo-studio/releases/latest/download/version.json"))
+        assertTrue(skipApi.second.contains("https://raw.githubusercontent.com/jobicam/Camma-photo-studio/HEAD/version.json"))
+        assertTrue(skipApi.second.contains("https://raw.githubusercontent.com/jobicam/Camma-photo-studio/main/version.json"))
+        assertTrue(skipApi.second.contains("https://raw.githubusercontent.com/jobicam/Camma-photo-studio/master/version.json"))
+
+        // On 404, include releases and tags API endpoints before CDN mirrors
+        val withApi = checker.buildGitHubFallbackCandidates(ghLatestUrl, skipApiEndpoints = false)
+        assertTrue(withApi != null)
+        assertEquals(
+            "https://api.github.com/repos/jobicam/Camma-photo-studio/releases?per_page=1",
+            withApi!!.second[0]
+        )
+        assertEquals(
+            "https://api.github.com/repos/jobicam/Camma-photo-studio/tags?per_page=1",
+            withApi.second[1]
+        )
+        assertTrue(withApi.second.contains("https://raw.githubusercontent.com/jobicam/Camma-photo-studio/main/version.json"))
+
+        // Friendly HTTP error messages
+        val msg503 = checker.buildFriendlyHttpErrorMessage(ghLatestUrl, 503)
+        assertTrue(msg503.contains("503"))
+        assertTrue(msg503.contains("temporarily unavailable", ignoreCase = true))
+        assertTrue(msg503.contains("Releases"))
+
+        val msg429 = checker.buildFriendlyHttpErrorMessage(ghLatestUrl, 429)
+        assertTrue(msg429.contains("429"))
+
+        val msg403 = checker.buildFriendlyHttpErrorMessage(ghLatestUrl, 403)
+        assertTrue(msg403.contains("403"))
+        assertTrue(msg403.contains("rate limit", ignoreCase = true))
+
+        val enLabel = com.example.util.AppStrings.openReleasesPageLabel(com.example.model.AppLanguage.ENGLISH)
+        val kmLabel = com.example.util.AppStrings.openReleasesPageLabel(com.example.model.AppLanguage.KHMER)
+        assertTrue(enLabel.isNotBlank() && kmLabel.isNotBlank())
+        assertFalse(enLabel == kmLabel)
+    }
+
+    @Test
     fun testBackgroundBlur_stateDefaultsAndBilingualStrings() {
         val base = AdjustmentState()
         assertTrue(base.isDefault)

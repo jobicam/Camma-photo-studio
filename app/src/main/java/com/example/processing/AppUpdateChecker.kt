@@ -454,37 +454,69 @@ object AppUpdateChecker {
         }
 
         return try {
-            val primaryResult = fetchManifest(trimmedUrl, currentName)
-            val resolvedManifest = if (primaryResult.httpCode == 404) {
-                val fallback = tryGitHub404Fallback(trimmedUrl, currentName)
-                if (fallback != null) {
-                    fallback
-                } else {
-                    val repoAccessible = checkGitHubRepoAccessible(trimmedUrl, currentName)
+            val primaryResult = runCatching { fetchManifest(trimmedUrl, currentName) }.getOrNull()
+            var usedFallback = false
+            val resolvedManifest = when {
+                primaryResult == null -> {
+                    // Transient network/timeout failure on primary endpoint: try non-API CDN mirrors first
+                    val fallback = tryGitHubFallback(trimmedUrl, currentName, skipApiEndpoints = true)
+                    if (fallback != null) {
+                        usedFallback = true
+                        fallback
+                    } else {
+                        return UpdateStatus.Error(
+                            message = buildFriendlyHttpErrorMessage(trimmedUrl, 503),
+                            checkedAtMillis = now
+                        )
+                    }
+                }
+                primaryResult.httpCode == 404 -> {
+                    val fallback = tryGitHubFallback(trimmedUrl, currentName, skipApiEndpoints = false)
+                    if (fallback != null) {
+                        usedFallback = true
+                        fallback
+                    } else {
+                        val repoAccessible = checkGitHubRepoAccessible(trimmedUrl, currentName)
+                        return UpdateStatus.Error(
+                            message = buildFriendly404Message(trimmedUrl, repoAccessible),
+                            checkedAtMillis = now
+                        )
+                    }
+                }
+                isFallbackEligibleHttpCode(primaryResult.httpCode) -> {
+                    // On HTTP 503/5xx/429/403 from api.github.com, bypass the API and read version.json from CDN
+                    val fallback = tryGitHubFallback(trimmedUrl, currentName, skipApiEndpoints = true)
+                    if (fallback != null) {
+                        usedFallback = true
+                        fallback
+                    } else {
+                        return UpdateStatus.Error(
+                            message = buildFriendlyHttpErrorMessage(trimmedUrl, primaryResult.httpCode),
+                            checkedAtMillis = now
+                        )
+                    }
+                }
+                !primaryResult.isSuccessful -> {
                     return UpdateStatus.Error(
-                        message = buildFriendly404Message(trimmedUrl, repoAccessible),
+                        message = buildFriendlyHttpErrorMessage(trimmedUrl, primaryResult.httpCode),
                         checkedAtMillis = now
                     )
                 }
-            } else if (!primaryResult.isSuccessful) {
-                return UpdateStatus.Error(
-                    message = "Update server returned HTTP ${primaryResult.httpCode}",
-                    checkedAtMillis = now
-                )
-            } else {
-                val parsed = parseManifestJson(primaryResult.body)
-                    ?: return UpdateStatus.Error(
-                        message = "Invalid update manifest format",
-                        checkedAtMillis = now
-                    )
-                // If running a pre-release channel (e.g. 3.0.0-beta.1) and GitHub /releases/latest returned
-                // an older stable release (e.g. 2.12.4), also check recent releases so beta.2 is discovered.
-                if (currentName.contains('-') && !isUpdateAvailable(currentCode, currentName, parsed)) {
-                    tryGitHub404Fallback(trimmedUrl, currentName)?.takeIf {
-                        isUpdateAvailable(currentCode, currentName, it)
-                    } ?: parsed
-                } else {
-                    parsed
+                else -> {
+                    val parsed = parseManifestJson(primaryResult.body)
+                        ?: return UpdateStatus.Error(
+                            message = "Invalid update manifest format",
+                            checkedAtMillis = now
+                        )
+                    // If running a pre-release channel (e.g. 3.0.0-beta.1) and GitHub /releases/latest returned
+                    // an older stable release (e.g. 2.12.4), also check recent releases so beta.2 is discovered.
+                    if (currentName.contains('-') && !isUpdateAvailable(currentCode, currentName, parsed)) {
+                        tryGitHubFallback(trimmedUrl, currentName, skipApiEndpoints = false)?.takeIf {
+                            isUpdateAvailable(currentCode, currentName, it)
+                        } ?: parsed
+                    } else {
+                        parsed
+                    }
                 }
             }
 
@@ -504,7 +536,7 @@ object AppUpdateChecker {
                     currentVersionName = currentName,
                     currentVersionCode = currentCode,
                     checkedAtMillis = now,
-                    sourceLabel = "Remote Manifest Verified"
+                    sourceLabel = if (usedFallback) "Mirror Manifest Verified" else "Remote Manifest Verified"
                 )
             }
         } catch (e: Exception) {
@@ -524,7 +556,8 @@ object AppUpdateChecker {
     private fun fetchManifest(url: String, currentName: String): HttpFetchResult {
         val request = Request.Builder()
             .url(url)
-            .header("Accept", "application/json")
+            .header("Accept", "application/json, text/plain;q=0.8")
+            .header("Cache-Control", "no-cache")
             .header("User-Agent", "Camma/$currentName")
             .get()
             .build()
@@ -538,7 +571,13 @@ object AppUpdateChecker {
         }
     }
 
-    private fun tryGitHub404Fallback(url: String, currentName: String): UpdateManifest? {
+    internal fun isFallbackEligibleHttpCode(httpCode: Int): Boolean =
+        httpCode == 404 || httpCode == 403 || httpCode == 429 || httpCode in 500..599
+
+    internal fun buildGitHubFallbackCandidates(
+        url: String,
+        skipApiEndpoints: Boolean
+    ): Pair<String, List<String>>? {
         val ghLatestRegex = Regex(
             "^https://api\\.github\\.com/repos/([A-Za-z0-9._-]+)/([A-Za-z0-9._-]+)/releases/latest/?$",
             RegexOption.IGNORE_CASE
@@ -547,39 +586,49 @@ object AppUpdateChecker {
         val owner = match.groupValues[1]
         val repo = match.groupValues[2]
         val releasesPageUrl = "https://github.com/$owner/$repo/releases"
-
-        // 1. Check recent releases (includes pre-releases)
-        val releasesRes = fetchManifest("https://api.github.com/repos/$owner/$repo/releases?per_page=1", currentName)
-        if (releasesRes.isSuccessful) {
-            parseManifestJson(releasesRes.body, fallbackReleaseUrl = releasesPageUrl)?.let { return it }
+        val candidates = buildList {
+            if (!skipApiEndpoints) {
+                add("https://api.github.com/repos/$owner/$repo/releases?per_page=1")
+                add("https://api.github.com/repos/$owner/$repo/tags?per_page=1")
+            }
+            // Non-API GitHub CDN mirrors bypass api.github.com 503 outages and rate limits
+            add("https://github.com/$owner/$repo/releases/latest/download/version.json")
+            add("https://raw.githubusercontent.com/$owner/$repo/HEAD/version.json")
+            add("https://raw.githubusercontent.com/$owner/$repo/main/version.json")
+            add("https://raw.githubusercontent.com/$owner/$repo/master/version.json")
         }
+        return releasesPageUrl to candidates
+    }
 
-        // 2. Check repository tags (if tags exist without a formal Release)
-        val tagsRes = fetchManifest("https://api.github.com/repos/$owner/$repo/tags?per_page=1", currentName)
-        if (tagsRes.isSuccessful) {
-            parseManifestJson(tagsRes.body, fallbackReleaseUrl = releasesPageUrl)?.let { return it }
-        }
-
-        // 3. Check direct release download asset (works even if GitHub API rate-limits or differs)
-        val directAssetRes = fetchManifest("https://github.com/$owner/$repo/releases/latest/download/version.json", currentName)
-        if (directAssetRes.isSuccessful) {
-            parseManifestJson(directAssetRes.body, fallbackReleaseUrl = releasesPageUrl)?.let { return it }
-        }
-
-        // 4. Check raw version.json across HEAD / main / master branches
-        val rawCandidates = listOf(
-            "https://raw.githubusercontent.com/$owner/$repo/HEAD/version.json",
-            "https://raw.githubusercontent.com/$owner/$repo/main/version.json",
-            "https://raw.githubusercontent.com/$owner/$repo/master/version.json"
-        )
-        for (rawUrl in rawCandidates) {
-            val rawRes = fetchManifest(rawUrl, currentName)
-            if (rawRes.isSuccessful) {
-                parseManifestJson(rawRes.body, fallbackReleaseUrl = releasesPageUrl)?.let { return it }
+    private fun tryGitHubFallback(
+        url: String,
+        currentName: String,
+        skipApiEndpoints: Boolean
+    ): UpdateManifest? {
+        val (releasesPageUrl, candidates) = buildGitHubFallbackCandidates(url, skipApiEndpoints) ?: return null
+        for (candidateUrl in candidates) {
+            val res = runCatching { fetchManifest(candidateUrl, currentName) }.getOrNull() ?: continue
+            if (res.isSuccessful) {
+                parseManifestJson(res.body, fallbackReleaseUrl = releasesPageUrl)?.let { return it }
             }
         }
-
         return null
+    }
+
+    internal fun buildFriendlyHttpErrorMessage(url: String, httpCode: Int): String {
+        val isGitHub = url.contains("github.com", ignoreCase = true) ||
+            url.contains("githubusercontent.com", ignoreCase = true)
+        return when {
+            httpCode in 500..599 -> if (isGitHub) {
+                "GitHub update service is temporarily unavailable (HTTP $httpCode). Please try again shortly or open the Releases page."
+            } else {
+                "Update server is temporarily unavailable (HTTP $httpCode). Please try again shortly."
+            }
+            httpCode == 429 -> "Too many update requests (HTTP 429). Please wait a few minutes and try again."
+            httpCode == 403 && isGitHub ->
+                "GitHub API rate limit reached (HTTP 403). Please try again later or open the Releases page."
+            else -> "Update server returned HTTP $httpCode"
+        }
     }
 
     private fun checkGitHubRepoAccessible(url: String, currentName: String): Boolean? {

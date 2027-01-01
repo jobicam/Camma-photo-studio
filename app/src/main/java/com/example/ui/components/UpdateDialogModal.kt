@@ -45,6 +45,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -287,8 +288,37 @@ fun UpdateCheckerModal(
                             text = updateStatus.message,
                             fontSize = 12.sp,
                             color = ErrorRed,
-                            lineHeight = 17.sp
+                            lineHeight = 18.sp
                         )
+                        if (AppUpdateChecker.isCustomLinkEnabled()) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            TextButton(
+                                onClick = {
+                                    try {
+                                        onBeforeExternalLaunch()
+                                        context.startActivity(
+                                            AppUpdateChecker.createOpenReleasePageIntent(
+                                                "${AppUpdateChecker.DEFAULT_UPDATE_FEED_URL}/releases"
+                                            )
+                                        )
+                                    } catch (_: Exception) {
+                                        Toast.makeText(
+                                            context,
+                                            AppStrings.updateLinkOpenErrorToast(lang),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                },
+                                modifier = Modifier.testTag("error_open_releases_button")
+                            ) {
+                                Text(
+                                    text = AppStrings.openReleasesPageLabel(lang),
+                                    color = AccentCyan,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
                     }
                     else -> {}
                 }

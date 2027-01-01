@@ -1569,6 +1569,9 @@ object AppStrings {
     fun updateLinkOpenErrorToast(lang: AppLanguage): String =
         if (isKhmer(lang)) "មិនអាចបើកតំណអាប់ដេតបានទេ" else "Unable to open update link"
 
+    fun openReleasesPageLabel(lang: AppLanguage): String =
+        if (isKhmer(lang)) "បើកទំព័រ Releases" else "Open Releases Page"
+
     fun galleryOpenErrorToast(lang: AppLanguage): String =
         if (isKhmer(lang)) "មិនអាចបើកកម្មវិធីវិចិត្រសាលបានទេ" else "Could not open gallery app"
 
