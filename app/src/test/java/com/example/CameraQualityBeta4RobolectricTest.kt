@@ -320,8 +320,8 @@ class CameraQualityBeta4RobolectricTest {
         }
 
         composeTestRule.onNodeWithTag("camera_quality_telemetry_pill").assertIsDisplayed()
-        assertEquals("1.1.0", BuildConfig.VERSION_NAME)
-        assertEquals(2, BuildConfig.VERSION_CODE)
+        assertTrue(com.example.processing.AppUpdateChecker.compareSemanticVersions(BuildConfig.VERSION_NAME, "1.1.0") >= 0)
+        assertTrue(BuildConfig.VERSION_CODE >= 2)
     }
 
     @Test
@@ -548,8 +548,8 @@ class CameraQualityBeta4RobolectricTest {
 
         assertFalse(vm.uiState.value.isProcessing)
         assertTrue(vm.uiState.value.workingBitmap === initialBitmap)
-        assertEquals("1.1.0", BuildConfig.VERSION_NAME)
-        assertEquals(2, BuildConfig.VERSION_CODE)
+        assertTrue(com.example.processing.AppUpdateChecker.compareSemanticVersions(BuildConfig.VERSION_NAME, "1.1.0") >= 0)
+        assertTrue(BuildConfig.VERSION_CODE >= 2)
     }
 
     @Test

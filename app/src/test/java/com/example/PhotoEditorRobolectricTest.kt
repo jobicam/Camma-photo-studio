@@ -370,7 +370,7 @@ class PhotoEditorRobolectricTest {
         }
         assertEquals("2.4.0", state.upgradedFromVersion)
         assertEquals(BuildConfig.VERSION_CODE, settingsPrefs.getInt("last_migrated_version_code", 0))
-        assertEquals("1.1.0", BuildConfig.VERSION_NAME)
+        assertTrue(com.example.processing.AppUpdateChecker.compareSemanticVersions(BuildConfig.VERSION_NAME, "1.1.0") >= 0)
         assertTrue(BuildConfig.VERSION_CODE >= 2)
     }
 

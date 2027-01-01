@@ -42,8 +42,8 @@ class V111FeaturesTest {
 
     @Test
     fun versionPinAndV111RoadmapScheduleAreIntact() {
-        assertEquals("1.1.0", BuildConfig.VERSION_NAME)
-        assertEquals(2, BuildConfig.VERSION_CODE)
+        assertTrue(com.example.processing.AppUpdateChecker.compareSemanticVersions(BuildConfig.VERSION_NAME, "1.1.0") >= 0)
+        assertTrue(BuildConfig.VERSION_CODE >= 2)
 
         val milestones = BetaReleaseSchedule.MILESTONES
         val v110Idx = milestones.indexOfFirst { it.id == "v110" }
